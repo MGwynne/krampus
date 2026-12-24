@@ -7,6 +7,7 @@ __pycache__/
 *.pyc
 
 # Test output
+/tests/.lesson/
 test-results/
 playwright-report/
 *.log

@@ -1,20 +1,35 @@
-// The guide: every slide fits an iPad screen, nothing is missing, and the toys work.
+// Both guides: every slide shows and fits, nothing is missing, no picture is squashed, and the toys work.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, BASE } from './helpers.mjs';
-test('guide: all slides show, all pictures load, all answers open', async () => {
-  const b = await launch(), p = await b.newPage({ viewport: { width: 1180, height: 820 } }), errors = [];
-  p.on('pageerror', e => errors.push(e.message)); p.on('response', r => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
-  await p.goto(`${BASE}/guide/`); const n = await p.locator('.slide').count(); assert.ok(n >= 12);
+async function open(t, path) {
+  const b = await launch(); t.after(() => b.close()); const p = await b.newPage({ viewport: { width: 1180, height: 820 } }), errors = [];
+  p.on('pageerror', e => errors.push(e.message)); p.on('response', r => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`)); await p.goto(`${BASE}/guide/${path}`); return { p, errors };
+}
+const slideWith = (p, sel) => p.evaluate(s => { location.hash = [...document.querySelectorAll('.slide')].indexOf(document.querySelector(s).closest('.slide')) + 1; }, sel);
+for (const [name, path, least] of [['ideas', '', 20], ['first-level', 'first-level.html', 16]]) test(`${name}: all slides fit, all pictures load, all answers open`, async t => {
+  const { p, errors } = await open(t, path), n = await p.locator('.slide').count(), bad = []; assert.ok(n >= least);
+  const shot = async (i, k) => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${name}-${String(i).padStart(2, '0')}${k}.png` }); };
   for (let i = 1; i <= n; i++) {
     assert.equal(await p.locator('.slide.on').count(), 1); assert.equal(await p.locator('#where').textContent(), `${i} / ${n}`);
-    const wide = await p.evaluate(() => { const s = document.querySelector('.slide.on'); return s.scrollWidth - s.clientWidth; }); assert.ok(wide <= 1, `slide ${i} is too wide`);
-    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/guide-${String(i).padStart(2, '0')}a.png` });
-    let opened = 0; while (await p.locator('.slide.on .more:visible').count()) { await p.locator('.slide.on .more:visible').first().click(); opened++; }
-    if (opened && process.env.SHOTS) { await p.waitForTimeout(300); await p.screenshot({ path: `${process.env.SHOTS}/guide-${String(i).padStart(2, '0')}b.png` }); }
+    await p.waitForFunction(() => [...document.querySelectorAll('.slide.on img')].every(q => q.complete && (q.naturalWidth || q.loading === 'lazy')));
+    const look = when => p.evaluate(when => { const s = document.querySelector('.slide.on'), out = []; if (s.scrollWidth - s.clientWidth > 1) out.push(`${when}: too wide`); if (when === 'before' && s.scrollHeight - s.clientHeight > 40) out.push(`before: ${s.scrollHeight - s.clientHeight}px too tall`); for (const q of s.querySelectorAll('.blk')) if (q.offsetWidth && q.offsetWidth / (q.naturalWidth / 2) < 0.4) out.push(`${when}: blocks too small to read: ${q.getAttribute('src')}`); return out; }, when);
+    bad.push(...(await look('before')).map(x => `slide ${i} ${x}`)); await shot(i, 'a'); let k = 0;
+    while (await p.locator('.slide.on .more:visible').count()) { await p.locator('.slide.on .more:visible').first().click(); await p.waitForTimeout(300); await shot(i, 'bcde'[k++]); }
+    if (k) bad.push(...(await look('after')).map(x => `slide ${i} ${x}`));
     if (i < n) await p.keyboard.press('ArrowRight');
   }
-  await p.goto(`${BASE}/guide/#4`); await p.click('[data-go=right]'); await p.click('[data-go=down]'); assert.match(await p.locator('#xy-text').textContent(), /x: 40\s+y: -40/);
-  await p.goto(`${BASE}/guide/#5`); await p.locator('#reach').fill('100'); assert.match(await p.locator('#sw-say').textContent(), /HIT/); await p.locator('#reach').fill('290'); assert.match(await p.locator('#sw-say').textContent(), /Miss/);
-  assert.deepEqual(errors, []); await b.close();
+  assert.deepEqual([bad, errors], [[], []]);
+});
+test('the toys in the ideas guide work', async t => {
+  const { p, errors } = await open(t, '');
+  await slideWith(p, '#xy-elf'); await p.click('[data-go=right]'); await p.click('[data-go=down]'); assert.match(await p.locator('#xy-text').textContent(), /x: 90\s+y: 70/);
+  await slideWith(p, '#reach'); await p.locator('#reach').fill('100'); assert.match(await p.locator('#sw-say').textContent(), /HIT/); await p.locator('#reach').fill('290'); assert.match(await p.locator('#sw-say').textContent(), /Miss/);
+  await slideWith(p, '#loop'); const seen = new Set(); for (let i = 0; i < 5; i++) { seen.add(await p.locator('#loop-say').textContent()); await p.click('#loop-go'); } assert.equal(seen.size, 5);
+  assert.deepEqual(errors, []);
+});
+test('the drawing helper shows each sprite, and ticks are remembered', async t => {
+  const { p, errors } = await open(t, 'first-level.html'); await slideWith(p, '#dots');
+  const pic = () => p.evaluate(() => document.querySelector('#dots').toDataURL()), all = new Set(); for (const w of ['elf', 'gingerbread', 'pie', 'swing']) { await p.click(`[data-who=${w}]`); all.add(await pic()); } await p.click('[data-col="2"]'); all.add(await pic()); assert.equal(all.size, 5);
+  await slideWith(p, '#next-steps'); await p.locator('#next-steps input').nth(2).check(); await p.reload(); assert.ok(await p.locator('#next-steps input').nth(2).isChecked()); assert.deepEqual(errors, []);
 });

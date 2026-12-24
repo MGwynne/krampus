@@ -1,1 +1,1 @@
-{"name":"krampus-tests","private":true,"type":"module","scripts":{"test":"node run.mjs"},"devDependencies":{"esbuild":"^0.28.2","playwright":"1.59.1"}}
+{"name":"krampus-tests","private":true,"type":"module","scripts":{"test":"node run.mjs","lesson":"node lesson.mjs"},"devDependencies":{"esbuild":"^0.28.2","makecode":"^1.3.6","playwright":"1.59.1"}}
