@@ -37,3 +37,18 @@ test('WebKit: the pinch gesture is refused', async t => {
   await p.goto(`${BASE}/?manual`); await p.waitForFunction(() => window.krampus);
   assert.deepEqual(await p.evaluate(() => ['gesturestart', 'gesturechange', 'gestureend'].map(t => !document.querySelector('canvas').dispatchEvent(new Event(t, { bubbles: true, cancelable: true })))), [true, true, true]);
 });
+
+// Safari only keeps double-tap zoom switched off while the page exactly fits the screen.
+for (const phone of ['iPhone 14', 'iPhone 14 landscape', 'iPad Pro 11 landscape']) test(`${phone}: nothing sticks out of the screen, and nothing allows zooming`, async t => {
+  const b = await webkit.launch(); t.after(() => b.close());
+  const p = await (await b.newContext({ ...devices[phone], deviceScaleFactor: 1 })).newPage();
+  await p.goto(`${BASE}/?manual`); await p.waitForFunction(() => window.krampus); await p.tap('#btn-touch'); await p.tap('#btn-easy');
+  const r = await p.evaluate(() => {
+    for (let i = 0; i < 400; i++) krampus.step(1 / 60);
+    const all = [...document.querySelectorAll('html, body, body *')], name = e => e.id || e.className || e.tagName;
+    const out = () => all.filter(e => { const q = e.getBoundingClientRect(); return q.width && !e.closest('#floats') && (q.right > innerWidth + 1 || q.bottom > innerHeight + 1 || q.left < -1 || q.top < -1); }).map(name);
+    document.querySelectorAll('#toast').forEach(e => { e.style.transition = 'none'; });
+    const shown = out(); document.querySelector('#toast').className = ''; return { shown, hidden: out(), zoomable: all.filter(e => getComputedStyle(e).touchAction !== 'none').map(name) };
+  });
+  assert.deepEqual(r, { shown: [], hidden: [], zoomable: [] });
+});

@@ -11,6 +11,7 @@ const KEYS = {
 };
 // Some tablet keyboards report no "code", so fall back to the letter itself.
 const BY_LETTER = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', f: 'KeyF', p: 'KeyP', m: 'KeyM', ' ': 'Space', 1: 'Digit1', 2: 'Digit2', 3: 'Digit3' };
+export const VERSION = 'v3';      // shown on the title screen, to tell which copy a phone has loaded
 const DIRS = ['up', 'down', 'left', 'right'];
 
 export class Input {
@@ -32,6 +33,7 @@ export class Input {
     addEventListener('pointerdown', () => this.onAny(), true);
     addEventListener('pointerup', () => this.onAny(), true);
     this.stopZoom();
+    document.getElementById('version').textContent = VERSION;
   }
   // iPads and iPhones ignore "user-scalable=no", so two thumbs look like a pinch and fast taps like a
   // double-tap. Refuse both. Menu buttons are left alone, because they need their normal tap.
@@ -42,6 +44,14 @@ export class Input {
     for (const t of ['touchstart', 'touchend']) document.addEventListener(t, e => { if (!isMenu(e)) no(e); }, opts);
     document.addEventListener('touchmove', no, opts);
     document.addEventListener('dblclick', no, opts);
+    let last = 0, lastTarget = null;               // a menu button tapped twice, fast
+    document.addEventListener('touchend', e => { if (e.target === lastTarget && e.timeStamp - last < 350) no(e); last = e.timeStamp; lastTarget = e.target; }, opts);
+    // If a zoom still gets through, setting the page's scale again asks Safari to go back to normal.
+    const meta = document.querySelector('meta[name=viewport]'), normal = meta.content;
+    window.visualViewport?.addEventListener('resize', () => {
+      if (visualViewport.scale < 1.01) return;
+      meta.content = normal + ', minimum-scale=1'; setTimeout(() => { meta.content = normal; scrollTo(0, 0); }, 50);
+    });
   }
   actionFor(e) { return KEYS[e.code] || KEYS[e.key] || KEYS[BY_LETTER[(e.key || '').toLowerCase()]]; }
 
