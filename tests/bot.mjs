@@ -19,7 +19,7 @@ export function installBot() {
     return (x, z) => { const c = col(x), q = row(z), d = dist[q]?.[c] ?? 99; let best = d >= 99 ? 99 : d + 0.2 * Math.hypot(x - r.tileX(c), z - r.tileZ(q)); for (const [a, b] of Object.values(DIR)) { const e = dist[q + b]?.[c + a]; if (e < 99) best = Math.min(best, e + Math.abs(x - r.tileX(c + a)) + Math.abs(z - r.tileZ(q + b))); } return best; };
   };
   const steer = (want, radius) => {
-    const p = k.player, now = k.clock; bot.dangers = bot.dangers.filter(d => d.end > now - 0.1); let best = null, low = 1e9;
+    const p = k.player, now = k.clock; bot.dangers = bot.dangers.filter(d => d.end > now - 0.1); for (const h of k.hazards?.hot ?? []) if (!h.seen) { h.seen = true; bot.dangers.push({ s: h.shape, end: now + h.time }); } let best = null, low = 1e9;
     for (const dir of [null, 'up', 'down', 'left', 'right']) {
       const [vx, vz] = dir ? DIR[dir] : [0, 0]; let x = p.x, z = p.z, cost = 0, near = 1e9;
       for (let i = 1; i <= 8; i++) {
@@ -67,6 +67,10 @@ export function installBot() {
       if (g?.door) { const d = k.room.doors[g.door]; const v = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }[g.door], along = v[0] ? Math.abs(p.z - d.z) : Math.abs(p.x - d.x); dir = Math.hypot(p.x - d.x, p.z - d.z) < 1.9 && along < 1.1 ? { n: 'up', s: 'down', e: 'right', w: 'left' }[g.door] : goTo(d.x - v[0], d.z - v[1]); }
       else if (g) { if (g.use && at(g.x, g.z, g.near || 1.3) && k.near && Math.hypot(k.near.x - g.x, k.near.z - g.z) < 1) { if (!(bot.wait > k.clock)) { bot.wait = k.clock + 0.4; k.input.press('use'); } } else dir = goTo(g.x, g.z); }
     }
+    // Not moved for three seconds with nothing to fight? Do what a person does: try another way for a moment.
+    if (live.length || !bot.spot || Math.hypot(p.x - bot.spot.x, p.z - bot.spot.z) > 0.3) bot.spot = { x: p.x, z: p.z, since: k.clock };
+    else if (k.clock - bot.spot.since > 3) { bot.nudge = { dir: Object.keys(DIR)[Math.floor(Math.random() * 4)], end: k.clock + 0.5 }; bot.spot = null; }
+    if (bot.nudge?.end > k.clock && !live.length) dir = bot.nudge.dir;
     k.input.held = dir ? [dir] : [];
   };
   // Play for some seconds; stops early when a menu needs an answer.

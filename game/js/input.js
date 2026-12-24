@@ -11,7 +11,7 @@ const KEYS = {
 };
 // Some tablet keyboards report no "code", so fall back to the letter itself.
 const BY_LETTER = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', f: 'KeyF', p: 'KeyP', m: 'KeyM', ' ': 'Space', 1: 'Digit1', 2: 'Digit2', 3: 'Digit3' };
-export const VERSION = 'v4';      // shown on the title screen, to tell which copy a phone has loaded
+export const VERSION = 'v5';      // shown on the title screen, to tell which copy a phone has loaded
 const DIRS = ['up', 'down', 'left', 'right'];
 
 export class Input {

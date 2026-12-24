@@ -38,7 +38,7 @@ Game: `title → playing ⇄ paused / cards / moving`, `playing → falling → 
 | Any | → defeated |
 
 Bosses run a script from top to bottom, like Scratch: walk, warn, wait, hit, rest, repeat
-(`bosses.js`). Only Krampus changes script, at half health.
+(`bosses.js`). Only Krampus changes script: at half health, or on Extreme at two thirds and one third.
 
 **Fairness rule:** the red shape on the floor and the area that hurts are the same shape
 (`fx.warn` and `inside` in `actor.js`).
@@ -55,6 +55,10 @@ is a 40% chance of a chest. A boss always gives XP, a chest and an exit.
 - Hard: 125% damage, 10% shorter warnings, shorter rests, two more creatures in every fighting room, and
   "clever" creatures. Each kind has one extra trick (swing twice, aim ahead of the elf, charge twice), bosses
   repeat attacks and call for help at half health. Every trick still shows its warning shape first.
+- Extreme: locked until Hard is finished on the same device (`krampus-hard-done` in the browser's storage). 175% damage,
+  20% shorter warnings, 40% more creature health, three more creatures a room, everything from Hard, a third
+  Krampus form, and rooms that fight back (`hazards.js`): ice, sticky patches, icicles, a runaway train, flaming
+  brandy, blizzards and fairy lights. The speed rule bends here only: ice keeps you sliding and sticky patches slow you.
 - Monsters sometimes (16%) drop a small heart worth 12 health.
 - Holding Space swings again as soon as the cooldown ends.
 - P also pauses, because some iPad keyboards have no Escape key.

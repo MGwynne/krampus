@@ -6,9 +6,10 @@
 // ---------------------------------------------------------------------------
 import * as T from '../lib/three.module.js';
 import { BOSSES } from './config.js';
+import { Flash } from './actor.js';
 import { Enemy } from './enemies.js';
 import { angleTo, ahead, pick, turnTo } from './actor.js';
-import { add, pivot } from './models.js';
+import { add, pivot, mat } from './models.js';
 import { sfx } from './audio.js';
 
 const COLORS = { king: [0xc67a35, 0xfff6e8, 0xe2273b], general: [0x24439c, 0xf2c795, 0xffc93c], mimic: [0xe9ac52, 0x5d2f14, 0xd08a35], terror: [0xf0a03c, 0xd9542b, 0xfff0dc], krampus: [0x3d2b38, 0xc81e2e, 0x120a10] };
@@ -16,7 +17,7 @@ const COLORS = { king: [0xc67a35, 0xfff6e8, 0xe2273b], general: [0x24439c, 0xf2c
 export class Boss extends Enemy {
   constructor(game, type, x, z) {
     super(game, type, x, z, { ...BOSSES[type], damage: 0, brain: 'boss' });
-    this.isBoss = true; this.colors = COLORS[type]; this.tall = 2.8; this.angle = 0; this.act = 'idle'; this.phase = 1;
+    this.isBoss = true; this.colors = COLORS[type]; this.tall = 2.8; this.angle = 0; this.act = 'idle'; this.phase = 1; this.forms = type === 'krampus' ? game.diff.krampus : 1;
     this.set(type === 'mimic' ? 'hidden' : 'intro');
     this.script = null;
   }
@@ -41,8 +42,9 @@ export class Boss extends Enemy {
       this.helped = true; this.game.fx.text(this.x, 3.2, this.z, 'Help me!', 'xp');
       for (const s of [-1, 1]) this.game.addEnemy(this.cfg.helper, s * 6, -3.5);
     }
-    if (this.type === 'krampus' && this.phase === 1 && this.hp <= this.maxHp / 2) {     // the only boss with a second phase
-      this.hp = Math.round(this.maxHp / 2); this.phase = 2; this.invincible = true; this.warning?.remove(); this.y = 0; this.script = enrage(this);
+    const next = this.maxHp * (1 - this.phase / this.forms);                             // two forms change at half health; three at 2/3 and 1/3
+    if (this.phase < this.forms && this.hp <= next) {                                    // only Krampus has more than one form
+      this.hp = Math.round(next); this.phase++; this.invincible = true; this.warning?.remove(); this.y = 0; this.script = enrage(this);
     }
   }
   defeat() {
@@ -106,6 +108,13 @@ function fan(b, count, gap, speed, damage, make, trail) {
 }
 // On Hard, half of all attacks are followed by a second one (never a third).
 function again(b) { b.twice = b.clever && !b.twice && Math.random() < 0.5; return b.twice; }
+// Several warnings at once, which all land together.
+function* attackAll(b, shapes, seconds, damage, sound = 'ice') {
+  const time = seconds * b.game.diff.warning; b.doing('cast'); b.windupTime = time; shapes.forEach(s => b.game.fx.warn(s, time)); yield* wait(b, time);
+  b.doing('hit'); sfx(sound); b.game.fx.bump(0.25);
+  for (const s of shapes) { b.strike(s, damage); if (s.length) for (let d = 1; d < s.length; d += 1.1) b.game.fx.burst(s.x + Math.sin(s.angle) * d, 0.3, s.z + Math.cos(s.angle) * d, { n: 3, colors: ICY, speed: 2, up: 5 }); else b.game.fx.ring(s.x, s.z, s.r, 0xbfeaff); }
+}
+const ICY = [0xffffff, 0xbfeaff, 0x5cc8ff];
 // Pick an attack, but not the same one twice in a row.
 function next(b, list) { const c = list.filter(x => x !== b.last); return b.last = pick(c.length ? c : list); }
 
@@ -195,17 +204,30 @@ const SCRIPTS = {
   },
 };
 
+const FORMS = {
+  2: { title: 'The Dark Lord',   shout: 'Krampus is ENRAGED!',    text: 'The Dark Lord awakens',              aura: [0x8a1fa0, 0xff2b45], script: b => darkLord(b) },
+  3: { title: 'The Winter King', shout: 'Krampus turns to ICE!',  text: 'Beware the Winter King',             aura: [0xffffff, 0x5cc8ff], script: b => winterKing(b) },
+};
 function* enrage(b) {
   b.invincible = true; b.doing('roar'); b.game.items.clear();
-  b.game.hud.bossTitle('The Dark Lord'); b.game.hud.banner('Krampus is ENRAGED!', 'The Dark Lord awakens'); sfx('roar');
+  const form = FORMS[b.phase]; b.game.hud.bossTitle(form.title); b.game.hud.banner(form.shout, form.text); sfx('roar');
   for (let i = 0; i < 8; i++) {
-    b.game.fx.bump(0.25); b.game.fx.ring(b.x, b.z, 2 + i * 0.6, i % 2 ? 0xff2b45 : 0x6b0f5e, 0.5);
-    b.game.fx.burst(b.x, 1.5, b.z, { n: 14, colors: [0xff2b45, 0x120a10, 0x6b0f5e], speed: 5, up: 5, size: 0.14, life: 0.9 });
+    b.game.fx.bump(0.25); b.game.fx.ring(b.x, b.z, 2 + i * 0.6, form.aura[i % 2], 0.5);
+    b.game.fx.burst(b.x, 1.5, b.z, { n: 14, colors: form.aura, speed: 5, up: 5, size: 0.14, life: 0.9 });
     yield* wait(b, 0.28);
   }
-  if (!b.aura) { b.aura = pivot(b.root); for (let i = 0; i < 9; i++) add(b.aura, 'cone', [0.16, 0.7, 6], i % 2 ? 0xff2b45 : 0x8a1fa0, [Math.sin(i * 0.698) * 1.15, 0.3, Math.cos(i * 0.698) * 1.15], { glow: 1.1, opacity: 0.75 }); }
+  if (b.aura) b.root.remove(b.aura);
+  if (b.phase === 3) freezeOver(b);
+  b.aura = pivot(b.root); for (let i = 0; i < 9; i++) add(b.aura, 'cone', [0.16, 0.7, 6], form.aura[i % 2], [Math.sin(i * 0.698) * 1.15, 0.3, Math.cos(i * 0.698) * 1.15], { glow: 1.1, opacity: 0.75 });
   b.invincible = false; b.doing('idle');
-  yield* darkLord(b);
+  yield* form.script(b);
+}
+// The last form: fur turns to ice, crystals grow out of his shoulders, and the floor freezes.
+function freezeOver(b) {
+  const NEW = { 0x3d2b38: 0x3f7fb5, 0x573d4f: 0x8fd0f0, 0xc81e2e: 0xffffff, 0x9c4a45: 0xbfe3f5 };
+  b.flash.stop(); b.root.traverse(m => { const c = m.isMesh && !m.userData.outline && NEW[m.material.color.getHex()]; if (c) m.material = mat(c); });
+  for (const [x, y, s, r] of [[-0.42, 1.42, 1, 0.5], [0.42, 1.42, 1, -0.5], [-0.24, 1.5, 0.7, 0.15], [0.24, 1.5, 0.7, -0.15]]) add(b.p.body, 'cone', [0.13, 0.62, 6], 0xe4f7ff, [x, y, -0.12], { rot: [-0.3, 0, r], scale: [s, s, s], glow: 0.3 });
+  b.flash = new Flash(b.root); b.colors = ICY; b.game.hazards?.freeze(3);
 }
 function* darkLord(b) {                                             // phase 2
   while (true) {
@@ -225,6 +247,26 @@ function* darkLord(b) {                                             // phase 2
       }
       yield* wait(b, 0.6); yield* rest(b, 1.4);
     }
+  }
+}
+
+function* winterKing(b) {                                           // form 3: Extreme only
+  while (true) {
+    yield* walk(b, 2.6, 1.0, 2.2);
+    const move = next(b, b.far < 3 ? ['star', 'claw', 'vanish'] : ['star', 'spikes', 'vanish', 'charge']);
+    if (move === 'star') {                                          // a + of ice, then an x: stand in the gaps
+      for (const turned of [0, Math.PI / 4]) yield* attackAll(b, [0, 1, 2, 3].map(i => { const a = turned + i * Math.PI / 2; return { x: b.x, z: b.z, angle: a, length: b.game.room.reach(b.x, b.z, a, 0.2), width: 1.3 }; }), 1.15, 15);
+      yield* rest(b, 1.8);
+    } else if (move === 'spikes') {                                 // spikes march towards you in three lines
+      yield* turn(b); b.doing('cast'); sfx('ice');
+      for (let i = 1; i <= 6; i++) { for (const k of [-0.5, 0, 0.5]) { const a = b.angle + k, x = b.x + Math.sin(a) * i * 1.7, z = b.z + Math.cos(a) * i * 1.7; if (!b.game.room.blocked(x, z, 0.2)) b.game.groundBlast(x, z, 0.85, 14, 1.0 * b.game.diff.warning, 0x2f9bff, ICY); } yield* wait(b, 0.16); }
+      yield* wait(b, 0.8); yield* rest(b, 1.7);
+    } else if (move === 'vanish') {                                 // gone! ... and then he lands on the warning
+      b.invincible = true; b.root.visible = false; const size = b.radius; b.radius = 0; sfx('magic'); b.game.fx.burst(b.x, 1.2, b.z, { n: 40, colors: ICY, speed: 5, up: 4 });
+      const p = b.game.player, to = b.game.room.freeSpot(p.x, p.z, size); yield* attackAll(b, [{ ...to, r: 2 }], 1.3, 16, 'boom');
+      Object.assign(b, { x: to.x, z: to.z, radius: size, invincible: false }); b.root.visible = true; b.game.fx.burst(b.x, 0.6, b.z, { n: 40, colors: ICY, speed: 6, up: 5 }); yield* rest(b, 1.7);
+    } else if (move === 'claw') { do { yield* turn(b); yield* attack(b, { x: b.x, z: b.z, angle: b.angle, r: 3.1, half: 1.1 }, 0.85, 15, { sound: 'swing' }); } while (again(b)); yield* rest(b, 1.4); }
+    else { do yield* charge(b, 16, 13, 1.0, 1.9); while (again(b)); yield* rest(b, 1.8); }
   }
 }
 

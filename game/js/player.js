@@ -2,7 +2,7 @@
 // player.js: the Rogue Elf. Walking, facing, the candy-cane sword, health, XP.
 // ---------------------------------------------------------------------------
 import * as T from '../lib/three.module.js';
-import { PLAYER, XP_LEVELS } from './config.js';
+import { PLAYER, HAZARDS, XP_LEVELS } from './config.js';
 import { BUILD } from './models.js';
 import { Flash, turnTo, drawnAngle, LEAN } from './actor.js';
 import { sfx } from './audio.js';
@@ -22,7 +22,7 @@ export class Player {
     this.marker = new T.Mesh(new T.ConeGeometry(0.2, 0.34, 4), new T.MeshBasicMaterial({ color: 0x5bff9c, depthTest: false, transparent: true })); this.marker.rotation.x = Math.PI; this.marker.renderOrder = 9; this.marker.visible = false; root.add(this.marker);
     this.x = this.z = 0; this.radius = PLAYER.radius;
     this.angle = 0; this.swingWait = 0; this.swingAnim = 1; this.hurtWait = 0; this.itemWait = 0; this.shieldTime = 0;
-    this.walk = 0; this.moving = false; this.fallen = 0; this.flip = false; this.bumpX = this.bumpZ = 0;
+    this.walk = 0; this.moving = false; this.fallen = 0; this.flip = false; this.bumpX = this.bumpZ = 0; this.slideX = this.slideZ = 0;
   }
   get front() { return { x: Math.sin(this.angle), z: Math.cos(this.angle) }; }
   get nextLevelXp() { return XP_LEVELS[this.s.level - 1] ?? XP_LEVELS.at(-1) + (this.s.level - XP_LEVELS.length) * 600; }
@@ -37,11 +37,13 @@ export class Player {
     // --- walk: the newest direction key wins, always at the same speed ---
     const dir = input.dir;
     this.moving = !!dir;
-    if (dir) {
-      const [dx, dz, angle] = FACING[dir], step = PLAYER.speed * dt;
-      this.angle = angle;
+    const { hazards } = this.game, icy = hazards?.slippery(this.x, this.z);
+    if (icy) this.slide(dir, dt);
+    else if (dir) {
+      const [dx, dz, angle] = FACING[dir], step = PLAYER.speed * (hazards?.grip(this.x, this.z) ?? 1) * dt;
+      this.angle = angle; this.slideX = dx * PLAYER.speed; this.slideZ = dz * PLAYER.speed;
       if (room.move(this, dx * step, dz * step)) this.slipRoundCorner(dx, dz, step);
-    }
+    } else this.slideX = this.slideZ = 0;
     // a small shove after being hit
     if (this.bumpX || this.bumpZ) {
       room.move(this, this.bumpX * dt, this.bumpZ * dt);
@@ -57,6 +59,14 @@ export class Player {
     if ((input.take('attack') || input.attackHeld) && this.swingWait <= 0) this.swing();
     if (input.take('item')) this.game.items.use(this);
     this.animate(dt);
+  }
+
+  // On ice (Extreme only) you keep the speed you had, and only slowly get the speed you want.
+  slide(dir, dt) {
+    const [dx, dz, angle] = dir ? FACING[dir] : [0, 0, this.angle], k = Math.min(1, HAZARDS.iceGrip * dt), { room } = this.game;
+    this.angle = angle; this.slideX += (dx * PLAYER.speed - this.slideX) * k; this.slideZ += (dz * PLAYER.speed - this.slideZ) * k;
+    if (room.move(this, this.slideX * dt, 0)) this.slideX = 0;
+    if (room.move(this, 0, this.slideZ * dt)) this.slideZ = 0;
   }
 
   // If only a corner is in the way, slide round it instead of stopping dead.

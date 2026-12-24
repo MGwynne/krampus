@@ -9,7 +9,7 @@
 // can run the rules quickly without drawing anything.
 // ---------------------------------------------------------------------------
 import * as T from '../lib/three.module.js';
-import { DIFFICULTY, ITEMS, UPGRADES, ROOM_CHEST_CHANCE, HEART_DROP_CHANCE, HEART_DROP_HEAL, BOSSES } from './config.js';
+import { DIFFICULTY, HAZARDS, ITEMS, UPGRADES, ROOM_CHEST_CHANCE, HEART_DROP_CHANCE, HEART_DROP_HEAL, BOSSES } from './config.js';
 import { FLOORS } from './floors.js';
 import { BUILD, chest, heartShape, add, pivot, outline } from './models.js';
 import { throne } from './themes.js';
@@ -18,6 +18,7 @@ import { Player, newStats } from './player.js';
 import { Enemy } from './enemies.js';
 import { Boss } from './bosses.js';
 import { Items } from './items.js';
+import { Hazards } from './hazards.js';
 import { setupPuzzle, goalText } from './puzzles.js';
 import { FX } from './fx.js';
 import { HUD, ICONS } from './hud.js';
@@ -29,6 +30,9 @@ const $ = id => document.getElementById(id);
 const MONSTERS = { g: 'grunt', s: 'sprite', n: 'nutcracker', p: 'pudding', t: 'turkey', b: 'gremlin' };
 const SAVE = 'krampus-save';
 const load = () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.stats && FLOORS[s.floor] && DIFFICULTY[s.difficulty] ? s : null; } catch { return null; } };
+// Extreme stays locked until Hard has been finished on this device.
+const HARD_DONE = 'krampus-hard-done';
+const unlocked = mode => { if (mode !== 'extreme') return true; try { return localStorage.getItem(HARD_DONE) === '1'; } catch { return false; } };
 const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
 
 export class Game {
@@ -43,7 +47,7 @@ export class Game {
     this.lamps = [0, 1, 2, 3].map(() => new T.PointLight(0xffffff, 4, 6, 1.6));
     this.scene.add(this.sky, this.sun, this.sun.target, ...this.lamps);
     this.fx = new FX(this.scene, $('floats')); this.input = new Input(); this.hud = new HUD(this); this.items = new Items(this);
-    this.enemies = []; this.things = []; this.pickups = []; this.timers = []; this.cardQueue = [];
+    this.enemies = []; this.things = []; this.pickups = []; this.timers = []; this.cardQueue = []; this.hazards = null;
     this.levelUps = 0; this.clock = 0; this.difficulty = 'normal'; this.state = 'title'; this.target = new T.Vector3(); this.view = { x: 0, y: 0 };
     this.bindMenus();
     addEventListener('resize', () => this.resize()); this.resize();
@@ -64,6 +68,7 @@ export class Game {
       for (const e of [...this.enemies]) e.update(dt);
       this.keepApart();
       this.items.update(dt);
+      this.hazards?.update(dt);
       this.checkThings();
       this.checkDoors();
     } else player.animate(dt);
@@ -117,7 +122,7 @@ export class Game {
     if (this.player) this.scene.remove(this.player.root);
     this.player = new Player(this, this.stats); this.scene.add(this.player.root);
     this.hud.open(null); document.body.classList.add('in-game');
-    this.move(() => { this.enterRoom(this.floor.start, null); this.hud.banner(`Floor ${i + 1}`, this.floor.name); this.after(2.6, () => this.hud.toast(this.floor.intro, 5)); });
+    this.move(() => { this.enterRoom(this.floor.start, null); this.hud.banner(`Floor ${i + 1}`, this.floor.name); this.after(2.6, () => this.hud.toast(this.diff.hazards ? HAZARDS[this.floor.theme].text : this.floor.intro, 5)); });
   }
   // Fade to black, change something, fade back in.
   move(change) { this.state = 'moving'; this.fade = 0; this.change = change; }
@@ -130,6 +135,7 @@ export class Game {
   goThrough(d) { sfx('door'); this.move(() => this.enterRoom(d.to, d.dir)); }
 
   clearRoom() {
+    this.hazards?.dispose(); this.hazards = null;
     if (this.room) { this.scene.remove(this.room.group); this.room.dispose(); }
     this.fx.clear(); this.items.clear(); this.hud.toastTime = 0;
     this.enemies.forEach(e => this.scene.remove(e.root)); this.pickups.forEach(p => this.scene.remove(p.obj));
@@ -151,7 +157,8 @@ export class Game {
     this.roomId = id; this.roomState = st; room.cleared = st.cleared;
     // Put the elf just inside the door it came through.
     const at = dir ? room.doors[DIRS[dir].back] : room.mark('@'), v = dir ? DIRS[dir] : { x: 0, z: 0 };
-    Object.assign(this.player, { x: at.x + v.x * 1.25, z: at.z + v.z * 1.25, bumpX: 0, bumpZ: 0 });
+    Object.assign(this.player, { x: at.x + v.x * 1.25, z: at.z + v.z * 1.25, bumpX: 0, bumpZ: 0, slideX: 0, slideZ: 0 });
+    if (this.diff.hazards) this.hazards = new Hazards(this, room, this.floor.theme, this.floorIndex * 10 + ids.indexOf(id) + 1);
     if (dir) this.player.angle = Math.atan2(v.x, v.z);
     this.player.animate(0);
     if (id === 'boss' && this.floor.boss === 'krampus') { const g = new T.Group(); throne(g); outline(g); g.position.set(0, 0, -room.H / 2 + 1.3); room.group.add(g); }
@@ -243,7 +250,7 @@ export class Game {
       this.fx.play(obj, fuse, k => { obj.position.set(s.x, 0.14, s.z); obj.rotation.set(0, 0, 0); obj.scale.setScalar(1 + 0.35 * Math.abs(Math.sin(k * k * 26))); }, () => this.bang(shape, damage, colors));
     });
   }
-  groundBlast(x, z, r, damage, time) { const s = { x, z, r }; this.fx.warn(s, time, 0xc01fff); this.after(time, () => this.bang(s, damage, [0xff2b45, 0x6b0f5e, 0xffb0f0])); }
+  groundBlast(x, z, r, damage, time, color = 0xc01fff, sparks = [0xff2b45, 0x6b0f5e, 0xffb0f0]) { const s = { x, z, r }; this.fx.warn(s, time, color); this.after(time, () => this.bang(s, damage, sparks)); }
   bang(s, damage, colors) { sfx('boom'); this.fx.explosion(s.x, s.z, s.r, colors); if (inside(s, this.player.x, this.player.z, 0.1)) this.player.hurt(damage, s.x, s.z); }
 
   playerDefeated() { this.state = 'falling'; this.input.releaseAll(); sfx('bossDown'); music(null); this.after(1.5, () => { this.state = 'gameover'; this.save(); this.hud.open('gameover'); }); }
@@ -312,6 +319,9 @@ export class Game {
   victory() {
     if (this.state === 'victory') return;
     this.state = 'victory'; this.input.releaseAll(); try { localStorage.removeItem(SAVE); } catch { /* private mode */ }
+    const news = this.difficulty === 'hard' && !this.visiting && !unlocked('extreme');
+    if (news) try { localStorage.setItem(HARD_DONE, '1'); } catch { /* private mode */ }
+    $('victory-news').hidden = !news;
     music('victory'); this.party();
     const m = Math.floor(this.stats.time / 60), s = String(Math.floor(this.stats.time % 60)).padStart(2, '0');
     $('victory-stats').textContent = `${this.diff.label} · level ${this.stats.level} · ${this.stats.defeated} monsters defeated · ${m}:${s}`;
@@ -333,6 +343,7 @@ export class Game {
     const s = load(); $('btn-continue').hidden = !s;
     if (s) $('continue-info').textContent = `Floor ${s.floor + 1} · level ${s.stats.level} · ${DIFFICULTY[s.difficulty].label}`;
     for (const mode in DIFFICULTY) $(`btn-${mode}`).textContent = `${s ? 'New game' : 'Start'}: ${DIFFICULTY[mode].label}`;
+    const lock = $('btn-extreme'); lock.disabled = !unlocked('extreme'); if (lock.disabled) lock.innerHTML = '🔒 Extreme<small>Finish Hard to unlock</small>';
   }
   pause(on = this.state === 'playing') {
     if (on && this.state === 'playing') { this.state = 'paused'; this.input.releaseAll(); this.hud.open('pause'); }
@@ -394,7 +405,7 @@ export class Game {
   }
   // Jump to any floor (1-5) and room with sensible stats. Never saves, so it cannot spoil a real run.
   jump(floor, room = null, item = null, mode = 'normal') {
-    this.save = () => {};
+    this.save = () => {}; this.visiting = true;
     this.difficulty = DIFFICULTY[mode] ? mode : 'normal'; this.stats = newStats(); this.stats.item = item in ITEMS ? item : null;
     this.stats.swordDamage += (floor - 1) * 3; this.stats.maxHealth += (floor - 1) * 20; this.startFloor(floor - 1);
     const way = Object.values(this.floor.rooms).flatMap(r => Object.entries(r.doors)).find(([, d]) => d.to === room);

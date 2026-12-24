@@ -37,7 +37,7 @@ export class HUD {
     const b = game.boss;
     this.show('boss', b && b.state !== 'hidden' && b.state !== 'defeated');
     this.show('place', !b || b.state === 'hidden');
-    if (b) { this.width('boss-fill', b.hp / b.maxHp); this.set('boss', 'krampus', b.type === 'krampus', (e, x) => e.classList.toggle('two', x)); }
+    if (b) { this.width('boss-fill', b.hp / b.maxHp); this.set('boss', 'forms', b.type === 'krampus' ? b.forms : 1, (e, x) => { e.classList.toggle('two', x === 2); e.classList.toggle('three', x === 3); }); }
   }
   bossTitle(t) { $('boss-title').textContent = t; }
   bossStart(cfg) { $('boss-name').textContent = cfg.name; this.bossTitle(cfg.title); this.banner(cfg.name, cfg.title); }
@@ -54,7 +54,7 @@ export class HUD {
   // open('pause') shows <section id="pause">. Any button inside can be picked
   // with a tap, or with the arrow keys and Space / Enter.
   open(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id)); this.menu = id ? $(id) : null; this.at = 0; this.menuAt = performance.now(); this.mark(false); }
-  get buttons() { return this.menu ? [...this.menu.querySelectorAll('button:not([hidden]):not(.small)')] : []; }
+  get buttons() { return this.menu ? [...this.menu.querySelectorAll('button:not([hidden]):not(:disabled):not(.small)')] : []; }
   mark(on = true) { this.buttons.forEach((b, i) => b.classList.toggle('picked', on && i === this.at)); this.marked = on; }
   key(a) {
     const list = this.buttons;

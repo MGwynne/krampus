@@ -20,7 +20,7 @@ export class Enemy {
   constructor(game, type, x, z, cfg = ENEMIES[type]) {
     this.game = game; this.type = type; this.cfg = cfg;
     const grow = 1 + Math.max(0, game.floorIndex - (FIRST_FLOOR[type] ?? 9)) * 0.12;   // old monsters return a little tougher
-    this.maxHp = this.hp = Math.round(cfg.hp * grow); this.damage = cfg.damage;
+    this.maxHp = this.hp = Math.round(cfg.hp * grow * game.diff.health); this.damage = cfg.damage;
     const { root, p } = BUILD[type]();
     this.root = root; this.p = p; this.flash = new Flash(root); this.colors = COLORS[type];
     this.x = x; this.z = z; this.y = 0; this.radius = cfg.radius; this.flies = !!cfg.flies;

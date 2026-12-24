@@ -17,10 +17,25 @@ export const PLAYER = {
 
 // damage, warning and rest multiply the numbers below. extra = more creatures in every fighting room.
 // clever = creatures use their second trick: see "clever" in enemies.js and bosses.js.
+// health multiplies every creature's health. hazards = ice, falling icicles and worse (hazards.js).
+// krampus = how many forms Krampus has.
 export const DIFFICULTY = {
-  easy:   { label: 'Easy',   damage: 0.6,  warning: 1.4, rest: 1.35, extra: 0, clever: false },
-  normal: { label: 'Normal', damage: 1.0,  warning: 1.0, rest: 1.0,  extra: 0, clever: false },
-  hard:   { label: 'Hard',   damage: 1.25, warning: 0.9, rest: 0.75, extra: 2, clever: true },
+  easy:   { label: 'Easy',   damage: 0.6,  warning: 1.4, rest: 1.35, extra: 0, health: 1,    clever: false, hazards: false, krampus: 2 },
+  normal: { label: 'Normal', damage: 1.0,  warning: 1.0, rest: 1.0,  extra: 0, health: 1,    clever: false, hazards: false, krampus: 2 },
+  hard:   { label: 'Hard',   damage: 1.25, warning: 0.9, rest: 0.75, extra: 2, health: 1,    clever: true,  hazards: false, krampus: 2 },
+  extreme:{ label: 'Extreme',damage: 1.75, warning: 0.8, rest: 0.6,  extra: 3, health: 1.4,  clever: true,  hazards: true,  krampus: 3 },
+};
+
+// Extreme only: what the room itself does on each floor. "every" is in seconds.
+export const HAZARDS = {
+  stickySpeed: 0.55,   // walking through glue, icing or goo
+  iceGrip: 2.4,        // how quickly you can turn or stop on ice (bigger = easier)
+  wind: 2.3,           // how hard a blizzard pushes, in tiles a second
+  entrance: { patches: ['ice', 'ice'],                 events: ['icicles'],             every: 5,   text: 'EXTREME! The ice is slippery, and icicles fall.' },
+  workshop: { patches: ['glue', 'ice'],                events: ['train'],               every: 6,   text: 'EXTREME! Mind the sticky glue... and the runaway train.' },
+  kitchen:  { patches: ['icing', 'icing', 'icing'],    events: ['flames'],              every: 5,   text: 'EXTREME! Sticky icing, and flaming brandy that keeps burning.' },
+  frozen:   { patches: ['ice', 'ice', 'ice'],          events: ['icicles', 'blizzard'], every: 7,   text: 'EXTREME! Ice everywhere, and a blizzard that shoves you.' },
+  warrens:  { patches: ['goo', 'goo', 'ice'],          events: ['lights', 'icicles'],   every: 5.5, text: 'EXTREME! Sprout goo, and fairy lights that zap.' },
 };
 
 // Total XP needed to reach level 2, 3, 4 ...
