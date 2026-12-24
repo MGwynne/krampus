@@ -31,6 +31,17 @@ export class Input {
     addEventListener('blur', () => this.releaseAll());
     addEventListener('pointerdown', () => this.onAny(), true);
     addEventListener('pointerup', () => this.onAny(), true);
+    this.stopZoom();
+  }
+  // iPads and iPhones ignore "user-scalable=no", so two thumbs look like a pinch and fast taps like a
+  // double-tap. Refuse both. Menu buttons are left alone, because they need their normal tap.
+  stopZoom() {
+    const no = e => { if (e.cancelable) e.preventDefault(); }, opts = { passive: false };
+    const isMenu = e => e.target.closest?.('button:not(.round), a, input');
+    for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, no, opts);
+    for (const t of ['touchstart', 'touchend']) document.addEventListener(t, e => { if (!isMenu(e)) no(e); }, opts);
+    document.addEventListener('touchmove', no, opts);
+    document.addEventListener('dblclick', no, opts);
   }
   actionFor(e) { return KEYS[e.code] || KEYS[e.key] || KEYS[BY_LETTER[(e.key || '').toLowerCase()]]; }
 
