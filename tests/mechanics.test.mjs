@@ -35,8 +35,8 @@ test('defeating a monster gives its XP, and clearing the room opens the doors', 
   await get(page, k => { [...k.enemies].forEach(e => e.hurt(999, 'magic', 0, 0)); }); await step(page, 0.1);
   assert.deepEqual(await get(page, k => [k.stats.xp, k.enemies.length, k.room.doors.w.open, k.room.doors.e.open, k.room.doors.s.open]), [30, 0, true, true, false]);
 });
-test('getting hurt: damage, a short safe time, and Easy hurts less', async () => {
-  for (const [mode, hurt] of [['normal', 10], ['easy', 6]]) {
+test('getting hurt: damage, a short safe time, Easy hurts less and Hard hurts more', async () => {
+  for (const [mode, hurt] of [['normal', 10], ['easy', 6], ['hard', 13]]) {
     await go(1, null, null, mode); const r = await get(page, k => { k.player.hurt(10, 1, 1); k.player.hurt(10, 1, 1); return k.stats.health; }); assert.equal(r, 100 - hurt);
     await step(page, 0.7); await get(page, k => k.player.hurt(10, 1, 1)); assert.equal(await get(page, k => k.stats.health), 100 - 2 * hurt);
   }

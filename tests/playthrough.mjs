@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { launch, open, get } from './helpers.mjs';
 import { installBot } from './bot.mjs';
-// Used by play-easy.test.mjs and play-normal.test.mjs, so the two can run at the same time.
+// Used by play-easy, play-normal and play-hard.test.mjs, so they can run at the same time.
 
 export const playWholeGame = mode => test(`the whole game can be finished on ${mode}`, { timeout: 100000 }, async () => {
   const browser = await launch(), page = await open(browser); await page.evaluate(installBot); await page.click(`#btn-${mode}`);

@@ -22,7 +22,7 @@ import { setupPuzzle, goalText } from './puzzles.js';
 import { FX } from './fx.js';
 import { HUD, ICONS } from './hud.js';
 import { Input } from './input.js';
-import { pick, inside } from './actor.js';
+import { pick, inside, dist } from './actor.js';
 import { sfx, music, tickMusic, unlock, toggleMute, muted } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -158,6 +158,7 @@ export class Game {
 
     if (!st.cleared) {
       for (const m of room.marks) if (MONSTERS[m.ch]) this.addEnemy(MONSTERS[m.ch], m.x, m.z);
+      this.addExtras(room.marks.filter(m => MONSTERS[m.ch]));
       const x = room.mark('X');
       if (x) { this.boss = new Boss(this, this.floor.boss, x.x, x.z); this.enemies.push(this.boss); this.scene.add(this.boss.root); if (this.boss.state === 'hidden') this.hud.toast('What a lovely giant pudding. Nothing strange about it at all.', 4); else { this.bossIntro(this.boss); sfx('intro'); } }
     }
@@ -202,6 +203,14 @@ export class Game {
     const s = this.room.freeSpot(x, z), e = new Enemy(this, type, s.x, s.z);
     this.enemies.push(e); this.scene.add(e.root); e.pose(0);
     return e;
+  }
+  // Hard: more of the same creatures, each two steps from one that is on the map (and never next to the elf).
+  addExtras(marks) {
+    for (const m of marks.slice(0, this.diff.extra)) {
+      const spots = [[2, 0], [-2, 0], [0, 2], [0, -2]].map(([a, b]) => ({ x: m.x + a, z: m.z + b })).filter(s => !this.room.blocked(s.x, s.z, 0.45) && !this.enemies.some(e => dist(e, s) < 1));
+      const s = spots.sort((a, b) => dist(b, this.player) - dist(a, this.player))[0];
+      if (s) this.addEnemy(MONSTERS[m.ch], s.x, s.z);
+    }
   }
   enemyDefeated(e) {
     this.enemies = this.enemies.filter(x => x !== e);
@@ -323,7 +332,7 @@ export class Game {
   refreshTitle() {
     const s = load(); $('btn-continue').hidden = !s;
     if (s) $('continue-info').textContent = `Floor ${s.floor + 1} · level ${s.stats.level} · ${DIFFICULTY[s.difficulty].label}`;
-    $('btn-easy').textContent = s ? 'New game: Easy' : 'Start: Easy'; $('btn-normal').textContent = s ? 'New game: Normal' : 'Start: Normal';
+    for (const mode in DIFFICULTY) $(`btn-${mode}`).textContent = `${s ? 'New game' : 'Start'}: ${DIFFICULTY[mode].label}`;
   }
   pause(on = this.state === 'playing') {
     if (on && this.state === 'playing') { this.state = 'paused'; this.input.releaseAll(); this.hud.open('pause'); }
@@ -334,7 +343,7 @@ export class Game {
     // Starting again wipes the save, so ask once more first.
     const sure = (id, fn, needed = () => true) => { let armed = 0; click(id, () => { if (needed() && Date.now() > armed) { armed = Date.now() + 4000; const b = $(id), old = b.textContent; b.textContent = 'Sure? This wipes your save'; setTimeout(() => { if (b.textContent.startsWith('Sure')) b.textContent = old; }, 4000); } else { armed = 0; fn(); } }); };
     click('btn-continue', () => this.continueGame());
-    sure('btn-easy', () => this.newGame('easy'), () => !!load()); sure('btn-normal', () => this.newGame('normal'), () => !!load());
+    for (const mode in DIFFICULTY) sure(`btn-${mode}`, () => this.newGame(mode), () => !!load());
     click('btn-resume', () => this.pause(false)); click('btn-floor', () => this.startFloor(this.floorIndex)); click('btn-title', () => this.showTitle());
     sure('btn-restart', () => this.newGame(this.difficulty)); 
     click('btn-retry', () => this.startFloor(this.floorIndex)); click('btn-again', () => this.showTitle()); click('btn-over-title', () => this.showTitle());

@@ -52,6 +52,9 @@ is a 40% chance of a chest. A boss always gives XP, a chest and an exit.
 
 - Doors are walked through; F is only needed for the padlock, chests, switches and exits.
 - Losing restarts the floor with level and upgrades kept. Easy: 60% damage, 40% longer warnings.
+- Hard: 125% damage, 10% shorter warnings, shorter rests, two more creatures in every fighting room, and
+  "clever" creatures. Each kind has one extra trick (swing twice, aim ahead of the elf, charge twice), bosses
+  repeat attacks and call for help at half health. Every trick still shows its warning shape first.
 - Monsters sometimes (16%) drop a small heart worth 12 health.
 - Holding Space swings again as soon as the cooldown ends.
 - P also pauses, because some iPad keyboards have no Escape key.

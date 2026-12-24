@@ -5,10 +5,13 @@
 //
 // "t" counts how long it has been in that state. In Scratch: one variable
 // called "state", one called "timer", and some if-blocks inside a forever loop.
+//
+// On Hard, creatures are "clever": each kind has one extra trick. A trick always shows
+// its own warning first, so it can still be dodged.
 // ---------------------------------------------------------------------------
 import { ENEMIES } from './config.js';
 import { BUILD, mincePie } from './models.js';
-import { Flash, dist, angleTo, turnTo, inside, drawnAngle, LEAN } from './actor.js';
+import { Flash, dist, angleTo, ahead, turnTo, inside, drawnAngle, LEAN } from './actor.js';
 import { sfx } from './audio.js';
 
 const COLORS = { grunt: [0xc67a35, 0xfff6e8], sprite: [0xf0bd6e, 0x5a1f2b], nutcracker: [0xd1202f, 0xf2c795], pudding: [0xe9ac52, 0x5d2f14], turkey: [0xbd6224, 0xfff0dc], gremlin: [0x9bd35a, 0x3b7d28], sproutling: [0x9bd35a, 0x3b7d28] };
@@ -23,12 +26,14 @@ export class Enemy {
     this.x = x; this.z = z; this.y = 0; this.radius = cfg.radius; this.flies = !!cfg.flies;
     this.angle = angleTo(this, game.player); root.rotation.y = this.angle;
     this.walk = Math.random() * 6; this.moving = false; this.side = 0; this.sideTime = 0; this.blockWait = 1; this.blocking = 0;
+    this.flank = Math.random() < 0.5 ? -0.7 : 0.7; this.twice = false;     // for clever creatures
     this.warning = null; this.pushX = this.pushZ = 0;
     this.set(cfg.brain === 'ambush' ? 'hidden' : 'appear');
     this.wait = 0.6 + Math.random() * 0.6;
   }
   set(state) { this.state = state; this.t = 0; }
   get alive() { return this.state !== 'defeated'; }
+  get clever() { return this.game.diff.clever; }
   get far() { return dist(this, this.game.player); }
 
   update(dt) {
@@ -51,6 +56,16 @@ export class Enemy {
     this.shape = shape; this.windupTime = time * this.game.diff.warning;
     this.warning = this.game.fx.warn(shape, this.windupTime, color);
     return this.windupTime;
+  }
+  // Face the elf, lift the weapon and show where it will land.
+  aimSwing(speed = 1) {
+    const { cfg } = this; this.angle = angleTo(this, this.game.player); this.set('windup');
+    this.warn({ x: this.x + Math.sin(this.angle) * cfg.reach, z: this.z + Math.cos(this.angle) * cfg.reach, r: cfg.hitRadius }, cfg.windup * speed);
+  }
+  // Clever trick: the elf stepped aside but is still close? Turn and swing once more.
+  swingAgainOrRest() {
+    this.twice = this.clever && !this.twice && this.far < this.cfg.reach + 1.2;
+    if (this.twice) this.aimSwing(0.9); else this.set('rest');
   }
   strike(shape = this.shape, damage = this.damage) {
     this.warning = null;
@@ -134,19 +149,18 @@ const FIRST_FLOOR = { grunt: 0, sprite: 0, nutcracker: 1, pudding: 2, turkey: 3,
 // ------------------------------------------------------------------ brains ---
 const BRAINS = {
   // Walk up to the elf, lift the weapon, swing, have a rest.
+  // Clever: come round the side instead of straight on, and swing twice.
   melee(e, dt) {
     const { cfg } = e, player = e.game.player;
     if (e.state === 'approach') {
-      e.walkTowards(angleTo(e, player), cfg.speed, dt);
-      if (e.far < cfg.reach + 0.45 && e.wait <= 0) {
-        e.angle = angleTo(e, player); e.set('windup');
-        e.warn({ x: e.x + Math.sin(e.angle) * cfg.reach, z: e.z + Math.cos(e.angle) * cfg.reach, r: cfg.hitRadius }, cfg.windup);
-      }
-    } else if (e.state === 'windup') { if (e.t >= e.windupTime) { e.strike(); sfx('swing'); e.set('rest'); } }
+      e.walkTowards(angleTo(e, player) + (e.clever && e.far > 2 ? e.flank : 0), cfg.speed, dt);
+      if (e.far < cfg.reach + 0.45 && e.wait <= 0) e.aimSwing();
+    } else if (e.state === 'windup') { if (e.t >= e.windupTime) { e.strike(); sfx('swing'); e.swingAgainOrRest(); } }
     else if (e.t > cfg.rest * e.game.diff.rest) e.set('approach');
   },
 
   // Keep away, and lob an exploding mince pie at where the elf is standing.
+  // Clever: throw a second one at where the elf is running to.
   thrower(e, dt) {
     const { cfg, game } = e, player = game.player, a = angleTo(e, player);
     if (e.state === 'approach') {
@@ -158,12 +172,13 @@ const BRAINS = {
       if (e.t >= e.windupTime) {
         const x = player.x + (Math.random() - 0.5), z = player.z + (Math.random() - 0.5);
         game.lobPie(e.x, 1, e.z, x, z, cfg.blast, e.damage, cfg.fuse * game.diff.warning, mincePie());
+        if (e.clever && player.moving) { const to = ahead(player, 1); game.lobPie(e.x, 1, e.z, to.x, to.z, cfg.blast, e.damage, cfg.fuse * game.diff.warning, mincePie()); }
         e.wait = cfg.rest * game.diff.rest + Math.random() * 0.6; e.set('approach');
       }
     }
   },
 
-  // Pretend to be lunch. Then jump out.
+  // Pretend to be lunch. Then jump out. Clever: bite twice.
   ambush(e, dt) {
     const { cfg } = e, player = e.game.player;
     if (e.state === 'hidden') { if (e.far < cfg.wake) { e.set('reveal'); e.game.fx.text(e.x, 1.4, e.z, '!', 'hurt'); sfx('roar'); } }
@@ -172,15 +187,13 @@ const BRAINS = {
       const hop = (e.t * 1.9) % 1;                                     // only moves while in the air
       e.y = hop < 0.6 ? Math.sin(hop / 0.6 * Math.PI) * 0.45 : 0;
       if (hop < 0.6) e.walkTowards(angleTo(e, player), cfg.speed * 1.5, dt);
-      if (e.far < cfg.reach + 0.5 && e.y < 0.05) {
-        e.y = 0; e.angle = angleTo(e, player); e.set('windup');
-        e.warn({ x: e.x + Math.sin(e.angle) * cfg.reach, z: e.z + Math.cos(e.angle) * cfg.reach, r: cfg.hitRadius }, cfg.windup);
-      }
-    } else if (e.state === 'windup') { if (e.t >= e.windupTime) { e.strike(); sfx('hit'); e.pushX = Math.sin(e.angle) * 5; e.pushZ = Math.cos(e.angle) * 5; e.set('rest'); } }
+      if (e.far < cfg.reach + 0.5 && e.y < 0.05) { e.y = 0; e.aimSwing(); }
+    } else if (e.state === 'windup') { if (e.t >= e.windupTime) { e.strike(); sfx('hit'); e.pushX = Math.sin(e.angle) * 5; e.pushZ = Math.cos(e.angle) * 5; e.swingAgainOrRest(); } }
     else if (e.t > cfg.rest * e.game.diff.rest) e.set('approach');
   },
 
   // Shuffle about, aim, then run in a dead straight line.
+  // Clever: turn round at the end and charge once more before getting dizzy.
   charger(e, dt) {
     const { cfg, game } = e, player = game.player;
     if (e.state === 'approach') {
@@ -195,11 +208,12 @@ const BRAINS = {
       const step = cfg.chargeSpeed * dt, stuck = game.room.move(e, Math.sin(e.angle) * step, Math.cos(e.angle) * step);
       e.run -= step;
       if (!e.hitOnce && e.far < e.radius + player.radius + 0.12) e.hitOnce = player.hurt(e.damage, e.x, e.z);
-      if (e.run <= 0 || stuck) { e.dizzy = true; e.set('rest'); sfx('thump'); game.fx.burst(e.x, 0.3, e.z, { n: 10, colors: [0xffffff, 0xffe27a] }); }
+      if (e.run <= 0 || stuck) { e.twice = e.clever && !e.twice; e.dizzy = !e.twice; e.wait = 0; e.set(e.twice ? 'approach' : 'rest'); sfx('thump'); game.fx.burst(e.x, 0.3, e.z, { n: 10, colors: [0xffffff, 0xffe27a] }); }
     } else if (e.t > cfg.rest * game.diff.rest) { e.dizzy = false; e.wait = 0.7 + Math.random(); e.set('approach'); }
   },
 
   // Scamper in a zigzag, crouch, leap and scratch.
+  // Clever: leap at where the elf is running to, not where it is.
   leaper(e, dt) {
     const { cfg } = e, player = e.game.player;
     if (e.state === 'approach') {
@@ -207,7 +221,7 @@ const BRAINS = {
       e.zigTime -= dt;
       e.walkTowards(angleTo(e, player) + e.zig, cfg.speed, dt);
       if (e.far < cfg.leap && e.wait <= 0) {
-        const a = angleTo(e, player), d = Math.min(e.far, e.game.room.reach(e.x, e.z, a, e.radius));
+        const to = e.clever ? ahead(player, 0.4) : player, a = angleTo(e, to), d = Math.min(dist(e, to), e.game.room.reach(e.x, e.z, a, e.radius));
         e.angle = a; e.fromX = e.x; e.fromZ = e.z; e.toX = e.x + Math.sin(a) * d; e.toZ = e.z + Math.cos(a) * d;
         e.set('windup'); e.warn({ x: e.toX, z: e.toZ, r: cfg.hitRadius }, cfg.windup + 0.25);
       }

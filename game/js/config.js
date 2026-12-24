@@ -15,9 +15,12 @@ export const PLAYER = {
   hurtTime: 0.6,       // safe time after being hit
 };
 
+// damage, warning and rest multiply the numbers below. extra = more creatures in every fighting room.
+// clever = creatures use their second trick: see "clever" in enemies.js and bosses.js.
 export const DIFFICULTY = {
-  easy:   { label: 'Easy',   damage: 0.6, warning: 1.4, rest: 1.35 },
-  normal: { label: 'Normal', damage: 1.0, warning: 1.0, rest: 1.0 },
+  easy:   { label: 'Easy',   damage: 0.6,  warning: 1.4, rest: 1.35, extra: 0, clever: false },
+  normal: { label: 'Normal', damage: 1.0,  warning: 1.0, rest: 1.0,  extra: 0, clever: false },
+  hard:   { label: 'Hard',   damage: 1.25, warning: 0.9, rest: 0.75, extra: 2, clever: true },
 };
 
 // Total XP needed to reach level 2, 3, 4 ...
@@ -53,10 +56,11 @@ export const ENEMIES = {
   sproutling:{ name: 'Sproutling',         brain: 'leaper',  hp: 8,  damage: 4,  xp: 5,  speed: 3.1, radius: 0.22, leap: 1.8, hitRadius: 0.55, windup: 0.5, rest: 1.2 },
 };
 
+// helper = who comes to help, once, when a boss is at half health on Hard. (The General always calls his own.)
 export const BOSSES = {
-  king:    { name: 'Gingerbread King',    title: 'Ruler of the Biscuit Tin',   hp: 150, xp: 75,  speed: 1.5, radius: 0.9 },
+  king:    { name: 'Gingerbread King',    title: 'Ruler of the Biscuit Tin',   hp: 150, xp: 75,  speed: 1.5, radius: 0.9, helper: 'grunt' },
   general: { name: 'Nutcracker General',  title: 'Commander of the Toy Army',  hp: 190, xp: 100, speed: 1.7, radius: 0.85 },
-  mimic:   { name: 'Great Pudding Mimic', title: 'Definitely Just a Pudding',  hp: 230, xp: 125, speed: 1.5, radius: 1.1 },
-  terror:  { name: 'Turkey Terror',       title: 'The Bird That Bites Back',   hp: 280, xp: 150, speed: 1.6, radius: 1.05 },
-  krampus: { name: 'Krampus',             title: 'The Chain Beast',            hp: 400, xp: 250, speed: 1.8, radius: 0.95 },
+  mimic:   { name: 'Great Pudding Mimic', title: 'Definitely Just a Pudding',  hp: 230, xp: 125, speed: 1.5, radius: 1.1, helper: 'sprite' },
+  terror:  { name: 'Turkey Terror',       title: 'The Bird That Bites Back',   hp: 280, xp: 150, speed: 1.6, radius: 1.05, helper: 'sprite' },
+  krampus: { name: 'Krampus',             title: 'The Chain Beast',            hp: 400, xp: 250, speed: 1.8, radius: 0.95, helper: 'sproutling' },
 };

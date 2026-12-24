@@ -16,7 +16,7 @@ this computer, `--lan` also opens it to other networks.
 - Keys: WASD or arrows, Space (sword), E (item), F (open/use), Esc or P (pause), M (sound).
 - No keyboard? The gamepad button at the top shows on-screen controls.
 - The game saves at the start of each floor, in that browser only.
-- To look around: `/?floor=3` starts on floor 3; add `&room=boss`, `&item=snowball` or `&mode=easy`. This never touches the save.
+- To look around: `/?floor=3` starts on floor 3; add `&room=boss`, `&item=snowball` or `&mode=easy` (or `hard`). This never touches the save.
 
 ## Give it to somebody
 

@@ -2,11 +2,12 @@
 // bosses.js: each boss is a script that reads from top to bottom, just like a
 // Scratch script: walk, show a warning, wait, hit, rest, repeat.
 // "yield* wait(b, 1)" means the same as Scratch's "wait 1 seconds".
+// "do { ... } while (again(b))" does an attack once, or on Hard sometimes twice.
 // ---------------------------------------------------------------------------
 import * as T from '../lib/three.module.js';
 import { BOSSES } from './config.js';
 import { Enemy } from './enemies.js';
-import { angleTo, pick, turnTo } from './actor.js';
+import { angleTo, ahead, pick, turnTo } from './actor.js';
 import { add, pivot } from './models.js';
 import { sfx } from './audio.js';
 
@@ -36,6 +37,10 @@ export class Boss extends Enemy {
     super.hurt(damage, how, x, z);
   }
   afterHurt() {
+    if (this.clever && this.cfg.helper && !this.helped && this.hp <= this.maxHp / 2) {       // Hard: call for help, once
+      this.helped = true; this.game.fx.text(this.x, 3.2, this.z, 'Help me!', 'xp');
+      for (const s of [-1, 1]) this.game.addEnemy(this.cfg.helper, s * 6, -3.5);
+    }
     if (this.type === 'krampus' && this.phase === 1 && this.hp <= this.maxHp / 2) {     // the only boss with a second phase
       this.hp = Math.round(this.maxHp / 2); this.phase = 2; this.invincible = true; this.warning?.remove(); this.y = 0; this.script = enrage(this);
     }
@@ -99,6 +104,8 @@ function fan(b, count, gap, speed, damage, make, trail) {
     b.game.items.shoot({ x: at.x, z: at.z, vx: Math.sin(a) * speed, vz: Math.cos(a) * speed, r: 0.26, damage, obj: make(), trail, tumble: true });
   }
 }
+// On Hard, half of all attacks are followed by a second one (never a third).
+function again(b) { b.twice = b.clever && !b.twice && Math.random() < 0.5; return b.twice; }
 // Pick an attack, but not the same one twice in a row.
 function next(b, list) { const c = list.filter(x => x !== b.last); return b.last = pick(c.length ? c : list); }
 
@@ -114,9 +121,9 @@ const SCRIPTS = {
       yield* walk(b, 2.2, 2.2);
       const move = b.far < 2.8 ? next(b, ['fist', 'stomp', 'fist']) : next(b, ['throw', 'fist']);
       yield* turn(b);
-      if (move === 'fist') { yield* attack(b, { ...front(b, 1.7), r: 1.35 }, 0.8, 11); yield* rest(b, 1.1); }
+      if (move === 'fist') { do { yield* turn(b); yield* attack(b, { ...front(b, 1.7), r: 1.35 }, 0.8, 11); } while (again(b)); yield* rest(b, 1.1); }
       else if (move === 'stomp') { yield* attack(b, { x: b.x, z: b.z, r: 2.5 }, 1.05, 12, { bump: 0.3 }); yield* rest(b, 1.4); }
-      else { b.doing('cast'); yield* wait(b, 0.7 * b.game.diff.warning); fan(b, 3, 0.36, 5.5, 8, cookie, [0xc67a35, 0xfff6e8]); sfx('throw'); yield* rest(b, 1.0); }
+      else { b.doing('cast'); yield* wait(b, 0.7 * b.game.diff.warning); fan(b, b.clever ? 5 : 3, 0.36, 5.5, 8, cookie, [0xc67a35, 0xfff6e8]); sfx('throw'); yield* rest(b, 1.0); }
     }
   },
 
@@ -127,12 +134,12 @@ const SCRIPTS = {
       if (calls < 2 && b.hp < b.maxHp * (calls ? 0.35 : 0.7) && b.game.enemies.length === 1) {       // at most two calls for help
         calls++; b.doing('cast'); sfx('intro'); b.game.fx.text(b.x, 3.2, b.z, 'Soldiers! To me!', 'xp');
         yield* wait(b, 0.8);
-        for (const s of [-1, 1]) b.game.addEnemy('nutcracker', s * 6, -3.5);
+        for (const s of b.clever ? [-1, 0, 1] : [-1, 1]) b.game.addEnemy('nutcracker', s * 6, -3.5);
         yield* rest(b, 1); continue;
       }
       const move = b.far < 2.9 ? next(b, ['sweep', 'sweep2', 'charge']) : next(b, ['charge', 'step']);
-      if (move === 'charge') { yield* charge(b, 13, 11, 1.0, 1.7); yield* rest(b, 1.7); }
-      else if (move.startsWith('sweep')) { yield* turn(b); yield* attack(b, { x: b.x, z: b.z, angle: b.angle, r: 3.1, half: 1.15 }, 0.85, 12, { sound: 'swing' }); yield* rest(b, 1.1); }
+      if (move === 'charge') { do yield* charge(b, 13, 11, 1.0, 1.7); while (again(b)); yield* rest(b, 1.7); }
+      else if (move.startsWith('sweep')) { do { yield* turn(b); yield* attack(b, { x: b.x, z: b.z, angle: b.angle, r: 3.1, half: 1.15 }, 0.85, 12, { sound: 'swing' }); } while (again(b)); yield* rest(b, 1.1); }
       else yield* walk(b, 2.5, 1.2);
     }
   },
@@ -152,8 +159,8 @@ const SCRIPTS = {
         b.y = 0; b.strike(shape, 14); sfx('thump'); b.game.fx.bump(0.25); yield* rest(b, 1.5);
       } else {
         b.doing('windup'); b.windupTime = 0.5; yield* wait(b, 0.5);
-        for (let i = 0; i < 4; i++) {
-          const pl = b.game.player, off = i ? 2.1 : 0, a = i * 2.1 + Math.random();
+        for (let i = 0; i < (b.clever ? 6 : 4); i++) {
+          const pl = b.clever && i % 2 ? ahead(b.game.player, 0.8) : b.game.player, off = i ? 2.1 : 0, a = i * 2.1 + Math.random();
           b.game.lobPie(b.x, 1.8, b.z, pl.x + Math.sin(a) * off, pl.z + Math.cos(a) * off, 1.15, 11, 0.6 * b.game.diff.warning, gravy(), [0x7a3f1a, 0x9a5a1e, 0xd08a35]);
           sfx('throw'); yield* wait(b, 0.18);
         }
@@ -166,12 +173,12 @@ const SCRIPTS = {
     while (true) {
       yield* walk(b, 2.6, 1.3);
       const move = next(b, b.far < 2.8 ? ['peck', 'charge', 'gust'] : ['charge', 'gust', 'charge2']);
-      if (move.startsWith('charge')) { yield* charge(b, 16, 12, 1.0, 2.1); yield* rest(b, 1.8); }
-      else if (move === 'peck') { yield* turn(b); yield* attack(b, { ...front(b, 1.9), r: 1.3 }, 0.7, 13); yield* rest(b, 1); }
+      if (move.startsWith('charge')) { do yield* charge(b, 16, 12, 1.0, 2.1); while (again(b)); yield* rest(b, 1.8); }
+      else if (move === 'peck') { do { yield* turn(b); yield* attack(b, { ...front(b, 1.9), r: 1.3 }, 0.7, 13); } while (again(b)); yield* rest(b, 1); }
       else {
         yield* turn(b); b.doing('flap'); sfx('swing');
         yield* wait(b, 0.85 * b.game.diff.warning);
-        for (let i = 0; i < 2; i++) { yield* turn(b, 0.1); fan(b, 5 - i, 0.34, 6, 10, feather, [0xf0a03c, 0xfff0dc]); sfx('throw'); yield* wait(b, 0.6); }
+        for (let i = 0; i < (b.clever ? 3 : 2); i++) { yield* turn(b, 0.1); fan(b, 5 - i, 0.34, 6, 10, feather, [0xf0a03c, 0xfff0dc]); sfx('throw'); yield* wait(b, 0.6); }
         yield* rest(b, 1.1);
       }
     }
@@ -181,9 +188,9 @@ const SCRIPTS = {
     while (true) {
       yield* walk(b, 2.6, 1.8);
       const move = next(b, b.far < 3.4 ? ['swing', 'spin', 'charge'] : ['charge', 'swing']);
-      if (move === 'swing') { yield* turn(b); yield* attack(b, { x: b.x, z: b.z, angle: b.angle, r: 3.7, half: 0.95 }, 0.9, 14, { sound: 'swing' }); yield* rest(b, 1.2); }
+      if (move === 'swing') { do { yield* turn(b); yield* attack(b, { x: b.x, z: b.z, angle: b.angle, r: 3.7, half: 0.95 }, 0.9, 14, { sound: 'swing' }); } while (again(b)); yield* rest(b, 1.2); }
       else if (move === 'spin') { yield* attack(b, { x: b.x, z: b.z, r: 2.9 }, 1.1, 14, { act: 'spin', bump: 0.2 }); yield* wait(b, 0.35); yield* rest(b, 1.5); }
-      else { yield* charge(b, 16, 12, 1.0, 1.9); yield* rest(b, 1.7); }
+      else { do yield* charge(b, 16, 12, 1.0, 1.9); while (again(b)); yield* rest(b, 1.7); }
     }
   },
 };
@@ -204,8 +211,8 @@ function* darkLord(b) {                                             // phase 2
   while (true) {
     yield* walk(b, 2.6, 1.4, 2.1);
     const move = next(b, b.far < 3 ? ['claw', 'blast', 'bolts'] : ['bolts', 'blast', 'charge']);
-    if (move === 'claw') { yield* turn(b); yield* attack(b, { x: b.x, z: b.z, angle: b.angle, r: 3.1, half: 1.1 }, 0.75, 16, { sound: 'swing' }); yield* rest(b, 1.1); }
-    else if (move === 'charge') { yield* charge(b, 17, 13, 0.95, 1.9); yield* rest(b, 1.6); }
+    if (move === 'claw') { do { yield* turn(b); yield* attack(b, { x: b.x, z: b.z, angle: b.angle, r: 3.1, half: 1.1 }, 0.75, 16, { sound: 'swing' }); } while (again(b)); yield* rest(b, 1.1); }
+    else if (move === 'charge') { do yield* charge(b, 17, 13, 0.95, 1.9); while (again(b)); yield* rest(b, 1.6); }
     else if (move === 'bolts') {
       b.doing('cast');
       for (let i = 0; i < 3; i++) { yield* turn(b, 0.55 * b.game.diff.warning); fan(b, i === 2 ? 3 : 1, 0.4, 6.5, 12, darkBolt, [0xff2b45, 0x6b0f5e]); sfx('magic'); }
@@ -213,7 +220,7 @@ function* darkLord(b) {                                             // phase 2
     } else {
       b.doing('cast'); sfx('magic');
       for (let i = 0; i < 5; i++) {
-        const pl = b.game.player, x = pl.x + (i ? (Math.random() - 0.5) * 3 : 0), z = pl.z + (i ? (Math.random() - 0.5) * 3 : 0);
+        const pl = b.clever && i % 2 ? ahead(b.game.player, 0.8) : b.game.player, x = pl.x + (i ? (Math.random() - 0.5) * 3 : 0), z = pl.z + (i ? (Math.random() - 0.5) * 3 : 0);
         b.game.groundBlast(x, z, 1.25, 14, 1.05 * b.game.diff.warning); yield* wait(b, 0.32);
       }
       yield* wait(b, 0.6); yield* rest(b, 1.4);
