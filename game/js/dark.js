@@ -30,8 +30,7 @@ export class Dark {
   hide() {
     const { game, room } = this, st = game.floorState;
     if (!st.lantern) {
-      const spots = []; room.map.forEach((row, r) => [...row].forEach((ch, c) => { if ('oO'.includes(ch) && [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, b]) => room.solid[r + b]?.[c + a] === 0)) spots.push({ x: room.tileX(c), z: room.tileZ(r) }); }));
-      st.lantern = { ...pick(spots), found: false };
+      st.lantern = { ...pick(room.hidingSpots()), found: false };
     }
     const { x, z } = st.lantern;
     this.glint = this.game.fx.flat(new T.CircleGeometry(0.3, 4), 0xffd76a, 0, 0.5); this.glint.renderOrder = 3; this.glint.material.depthTest = false; this.glint.position.set(x + 0.25, 0.5, z); this.group.add(this.glint);

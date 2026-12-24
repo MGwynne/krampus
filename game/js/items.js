@@ -35,6 +35,7 @@ export class Items {
         game.after(0.25, () => {
           sfx('boom'); game.fx.bump(0.18); game.fx.explosion(x, z, cfg.radius, [0xffffff, 0xff3049, 0xffc2cc]);
           for (const e of [...game.enemies]) if (Math.hypot(e.x - x, e.z - z) < cfg.radius + e.radius) e.hurt(power, 'magic', x, z);
+          for (const t of game.things) if (t.onBlast && Math.hypot(t.x - x, t.z - z) < cfg.radius + 0.6) t.onBlast();
         });
       });
     }

@@ -18,13 +18,18 @@ export const PLAYER = {
 // damage, warning and rest multiply the numbers below. extra = more creatures in every fighting room.
 // clever = creatures use their second trick: see "clever" in enemies.js and bosses.js.
 // health multiplies every creature's health. hazards = ice, falling icicles and worse (hazards.js).
-// krampus = how many forms Krampus has.
+// krampus = how many forms Krampus has. secrets = reindeer and a secret room to find (secrets.js).
 export const DIFFICULTY = {
-  easy:   { label: 'Easy',   damage: 0.6,  warning: 1.4, rest: 1.35, extra: 0, health: 1,    clever: false, hazards: false, krampus: 2 },
-  normal: { label: 'Normal', damage: 1.0,  warning: 1.0, rest: 1.0,  extra: 0, health: 1,    clever: false, hazards: false, krampus: 2 },
-  hard:   { label: 'Hard',   damage: 1.25, warning: 0.9, rest: 0.75, extra: 2, health: 1,    clever: true,  hazards: false, krampus: 2 },
-  extreme:{ label: 'Extreme',damage: 1.75, warning: 0.8, rest: 0.6,  extra: 3, health: 1.4,  clever: true,  hazards: true,  krampus: 3 },
+  easy:   { label: 'Easy',   damage: 0.6,  warning: 1.4, rest: 1.35, extra: 0, health: 1,    clever: false, hazards: false, krampus: 2, secrets: false },
+  normal: { label: 'Normal', damage: 1.0,  warning: 1.0, rest: 1.0,  extra: 0, health: 1,    clever: false, hazards: false, krampus: 2, secrets: false },
+  hard:   { label: 'Hard',   damage: 1.25, warning: 0.9, rest: 0.75, extra: 2, health: 1,    clever: true,  hazards: false, krampus: 2, secrets: false },
+  extreme:{ label: 'Extreme',damage: 1.75, warning: 0.8, rest: 0.6,  extra: 3, health: 1.4,  clever: true,  hazards: true,  krampus: 3, secrets: true },
+  rush:   { label: 'Boss rush',damage: 1.5, warning: 0.9, rest: 0.75, extra: 0, health: 1.7, clever: true,  hazards: false, krampus: 3, secrets: false },
 };
+
+// Boss rush: five bosses, one after another. When the elf falls he channels Santa, once in every fight.
+export const RUSH = { maxHealth: 160, swordDamage: 22 };
+export const SANTA = { time: 12, damage: 2, reach: 1.3, radius: 1.5, star: 14, arrive: 40, healthAfter: 0.5 };
 
 // Extreme only: what the room itself does on each floor. "every" is in seconds.
 export const HAZARDS = {

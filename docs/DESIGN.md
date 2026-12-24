@@ -62,6 +62,10 @@ is a 40% chance of a chest. A boss always gives XP, a chest and an exit.
   Floor 3 is watched by Krampus (`watcher.js`), who throws one bolt after the boss and can never finish you off.
   Floor 5 is dark (`dark.js`) except for the throne room; a lantern is hidden in its first room, and warnings
   always show through the dark. Winning gives a golden hat and a best time (`progress.js`).
+  Secrets (`secrets.js`): a reindeer hides on each floor (all five give a different ending), and one cracked wall in the
+  whole game leads to a secret room with every upgrade at once. The game says they exist, never where.
+- Boss rush: unlocked by the Extreme trophy. Five bosses in a row, never saved, own best time. Once in each fight, falling
+  makes the elf channel Santa (`channelSanta` in `player.js`): 12 seconds in which nothing hurts him.
 - Monsters sometimes (16%) drop a small heart worth 12 health.
 - Holding Space swings again as soon as the cooldown ends.
 - P also pauses, because some iPad keyboards have no Escape key.

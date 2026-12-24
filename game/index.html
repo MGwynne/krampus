@@ -34,16 +34,16 @@
   <h1><span>Krampus's</span> Christmas Stronghold</h1>
   <div class="panel">
     <p id="trophy" hidden></p>
-    <div class="menu"><button id="btn-continue" class="go" hidden>Continue<small id="continue-info"></small></button><button id="btn-easy">Start: Easy</button><button id="btn-normal">Start: Normal</button><button id="btn-hard">Start: Hard</button><button id="btn-extreme">Start: Extreme</button></div>
+    <div class="menu"><button id="btn-continue" class="go" hidden>Continue<small id="continue-info"></small></button><button id="btn-easy">Start: Easy</button><button id="btn-normal">Start: Normal</button><button id="btn-hard">Start: Hard</button><button id="btn-extreme">Start: Extreme</button><button id="btn-rush" hidden></button></div>
     <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: move</span><span><kbd>Space</kbd> sword</span><span><kbd>E</kbd> special item</span><span><kbd>F</kbd> open / use</span><span><kbd>Esc</kbd> or <kbd>P</kbd> pause</span></div>
     <p class="tip">No keyboard? Tap <b>🎮</b> at the top for on-screen controls. <span id="version"></span></p>
   </div>
 </section>
-<section class="screen dim hidden" id="pause"><div class="panel"><h2>Paused</h2><div class="menu"><button id="btn-resume" class="go">Resume</button><button id="btn-floor">Restart this floor</button><button id="btn-restart">Restart whole game</button><button id="btn-title">Title screen</button></div>
+<section class="screen dim hidden" id="pause"><div class="panel"><h2>Paused</h2><p id="secrets" hidden></p><div class="menu"><button id="btn-resume" class="go">Resume</button><button id="btn-floor">Restart this floor</button><button id="btn-restart">Restart whole game</button><button id="btn-title">Title screen</button></div>
   <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span><span><kbd>Space</kbd> sword</span><span><kbd>E</kbd> item</span><span><kbd>F</kbd> use</span><span><kbd>M</kbd> sound</span></div></div></section>
 <section class="screen dim hidden" id="cards"><h2 id="cards-title"></h2><p id="cards-sub"></p><div id="cards-list"></div></section>
 <section class="screen dim hidden" id="gameover"><div class="panel"><h2>Oh crumbs!</h2><p>The elf needs a sit down and a biscuit. You keep your level and upgrades.</p><div class="menu"><button id="btn-retry" class="go">Try this floor again</button><button id="btn-over-title">Title screen</button></div></div></section>
-<section class="screen hidden" id="victory"><h1><span>You did it!</span> Christmas is saved</h1><div class="panel"><p>Krampus is gone, and every stolen present is on its way home.</p><p id="victory-stats"></p><p id="victory-news" hidden></p><div class="menu"><button id="btn-again" class="go">Play again</button></div></div></section>
+<section class="screen hidden" id="victory"><h1><span>You did it!</span> Christmas is saved</h1><div class="panel"><p id="victory-text"></p><p id="victory-stats"></p><p id="victory-news" hidden></p><div class="menu"><button id="btn-again" class="go">Play again</button></div></div></section>
 
 <nav id="corner"><button class="small" id="btn-touch" aria-label="On-screen controls">🎮</button><button class="small" id="btn-mute" aria-label="Sound">🔊</button><button class="small" id="btn-pause" aria-label="Pause">⏸</button></nav>
 <script type="module" src="js/game.js"></script>

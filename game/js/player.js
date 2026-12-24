@@ -2,8 +2,8 @@
 // player.js: the Rogue Elf. Walking, facing, the candy-cane sword, health, XP.
 // ---------------------------------------------------------------------------
 import * as T from '../lib/three.module.js';
-import { PLAYER, HAZARDS, XP_LEVELS } from './config.js';
-import { BUILD } from './models.js';
+import { PLAYER, HAZARDS, SANTA, XP_LEVELS } from './config.js';
+import { BUILD, add } from './models.js';
 import { trophy } from './progress.js';
 import { Flash, turnTo, drawnAngle, LEAN } from './actor.js';
 import { sfx } from './audio.js';
@@ -12,18 +12,37 @@ import { sfx } from './audio.js';
 const FACING = { down: [0, 1, 0], right: [1, 0, Math.PI / 2], up: [0, -1, Math.PI], left: [-1, 0, -Math.PI / 2] };
 
 export function newStats() {        // everything that is saved between floors
-  return { maxHealth: PLAYER.maxHealth, health: PLAYER.maxHealth, swordDamage: PLAYER.swordDamage, magic: 1, itemSpeed: 1, tough: 0, xp: 0, level: 1, item: null, defeated: 0, time: 0 };
+  return { maxHealth: PLAYER.maxHealth, health: PLAYER.maxHealth, swordDamage: PLAYER.swordDamage, magic: 1, itemSpeed: 1, tough: 0, xp: 0, level: 1, item: null, defeated: 0, time: 0, reindeer: [], secret: null };
 }
 
 export class Player {
   constructor(game, stats) {
     this.game = game; this.s = stats;
-    const { root, p } = BUILD[trophy() ? 'goldElf' : 'elf']();
-    this.root = root; this.p = p; this.flash = new Flash(root);
+    this.elf = BUILD[trophy() ? 'goldElf' : 'elf'](); this.santa = null; this.santaTime = 0; this.rising = 0; this.blessed = false;
+    this.wear(this.elf); const { root } = this;
     this.marker = new T.Mesh(new T.ConeGeometry(0.2, 0.34, 4), new T.MeshBasicMaterial({ color: 0x5bff9c, depthTest: false, transparent: true })); this.marker.rotation.x = Math.PI; this.marker.renderOrder = 9; this.marker.visible = false; root.add(this.marker);
     this.x = this.z = 0; this.radius = PLAYER.radius;
     this.angle = 0; this.swingWait = 0; this.swingAnim = 1; this.hurtWait = 0; this.itemWait = 0; this.shieldTime = 0;
     this.walk = 0; this.moving = false; this.fallen = 0; this.flip = false; this.bumpX = this.bumpZ = 0; this.slideX = this.slideZ = 0;
+  }
+  // Which body are we in? The game only ever talks to this.root and this.p.
+  wear({ root, p }) {
+    const { scene } = this.game, old = this.root;
+    if (old) { root.position.copy(old.position); root.rotation.copy(old.rotation); this.flash.stop(); scene.remove(old); scene.add(root); old.visible = true; }
+    this.root = root; this.p = p; this.flash = new Flash(root); if (this.marker) root.add(this.marker);
+  }
+  // Boss rush only: the elf falls... light comes down... and Santa himself stands up.
+  channelSanta() {
+    const { game } = this; this.blessed = true; this.rising = 1.7; this.s.health = Math.round(this.s.maxHealth * SANTA.healthAfter); this.bumpX = this.bumpZ = 0;
+    game.items.clear(); sfx('solve'); game.hud.banner('Saint Nicholas answers!', 'Not today, Krampus.');
+    // A beam from the sky: in a flat 2D view, "from above" simply means "from the top of the screen".
+    const g = new T.Group(); for (const [w, o] of [[2.6, 0.22], [1.5, 0.35], [0.7, 0.5]]) { const m = game.fx.flat(new T.PlaneGeometry(w, 16).translate(0, 8, 0), 0xfff1a8, o, 0.05); m.material.depthTest = false; m.renderOrder = 4; const c = game.fx.flat(new T.CircleGeometry(w / 2, 32), 0xfff1a8, o, 0.05); c.scale.y = 0.5; g.add(m, c); }
+    game.fx.play(g, 2.1, k => { g.position.set(this.x, 0, this.z + 0.3); g.scale.x = Math.max(0.01, Math.min(1, k * 5) * Math.min(1, (1 - k) * 5)); if (Math.random() < 0.6) game.fx.burst(this.x, 2, this.z, { n: 1, colors: [0xffe27a, 0xffffff], speed: 1, up: 1, grav: 2, spread: 1, life: 1 }); });
+  }
+  riseUp() {
+    const { game } = this; this.santa ??= BUILD.santa(); this.fallen = 0; this.p.body.rotation.x = 0; this.wear(this.santa); this.santaTime = SANTA.time;
+    sfx('level'); sfx('boom'); game.fx.bump(0.4); for (const r of [3, 5, 8]) game.fx.ring(this.x, this.z, r, 0xffe27a, 0.3 + r * 0.07); game.fx.burst(this.x, 1, this.z, { n: 70, colors: [0xffe27a, 0xffffff, 0xff6b81], speed: 7, up: 6, life: 1.2 });
+    for (const e of [...game.enemies]) e.hurt(SANTA.arrive, 'magic', this.x, this.z);
   }
   get front() { return { x: Math.sin(this.angle), z: Math.cos(this.angle) }; }
   get nextLevelXp() { return XP_LEVELS[this.s.level - 1] ?? XP_LEVELS.at(-1) + (this.s.level - XP_LEVELS.length) * 600; }
@@ -34,6 +53,8 @@ export class Player {
     this.swingWait -= dt; this.hurtWait -= dt; this.shieldTime -= dt;
     this.itemWait = Math.max(0, this.itemWait - dt);
     this.s.time += dt;
+    if (this.rising > 0) { this.moving = false; this.fallen = Math.max(this.fallen, 0.001); if ((this.rising -= dt) <= 0) this.riseUp(); this.animate(dt); return; }
+    if (this.santaTime > 0 && (this.santaTime -= dt) <= 0) { this.wear(this.elf); this.hurtWait = 1.5; sfx('magic'); this.game.fx.burst(this.x, 1, this.z, { n: 40, colors: [0xffe27a, 0xffffff], speed: 4, up: 5 }); this.game.hud.toast('Santa has gone. You can do this, elf!', 3); }
 
     // --- walk: the newest direction key wins, always at the same speed ---
     const dir = input.dir;
@@ -80,18 +101,26 @@ export class Player {
   }
 
   swing() {
-    const f = this.front, hx = this.x + f.x * PLAYER.swingReach, hz = this.z + f.z * PLAYER.swingReach;
+    const holy = this.santaTime > 0, reach = holy ? SANTA.reach : PLAYER.swingReach, radius = holy ? SANTA.radius : PLAYER.swingRadius;
+    const f = this.front, hx = this.x + f.x * reach, hz = this.z + f.z * reach;
+    if (holy) this.throwStar(f);
     this.swingWait = PLAYER.swingCooldown; this.swingAnim = 0; this.flip = !this.flip;
     sfx('swing');
     this.game.fx.slash(this.x, this.z, this.angle, this.flip);
     // Everything touching the hit circle in front of the elf takes damage.
     for (const e of [...this.game.enemies]) {
-      if (Math.hypot(e.x - hx, e.z - hz) < PLAYER.swingRadius + e.radius) e.hurt(this.s.swordDamage, 'sword', this.x, this.z);
+      if (Math.hypot(e.x - hx, e.z - hz) < radius + e.radius) e.hurt(this.s.swordDamage * (holy ? SANTA.damage : 1), 'sword', this.x, this.z);
     }
     for (const t of this.game.things) if (t.onSword && Math.hypot(t.x - hx, t.z - hz) < PLAYER.swingRadius + 0.4) t.onSword();
   }
 
+  throwStar(f) {
+    const g = new T.Group(); add(g, 'gem', [0.3], 0xffe27a, [0, 0, 0], { glow: 1.2 }); add(g, 'gem', [0.42], 0xffffff, [0, 0, 0], { opacity: 0.4 });
+    this.game.items.shoot({ x: this.x + f.x * 0.9, z: this.z + f.z * 0.9, vx: f.x * 12, vz: f.z * 12, r: 0.4, obj: g, friendly: true, damage: SANTA.star, trail: [0xffe27a, 0xffffff] });
+  }
+
   hurt(damage, fromX, fromZ) {
+    if (this.santaTime > 0 || this.rising > 0) return false;                  // nobody hurts Santa
     if (this.hurtWait > 0 || this.fallen || this.game.state !== 'playing') return false;
     if (this.shieldTime > 0) { this.hurtWait = 0.3; sfx('ice'); this.game.fx.text(this.x, 1.6, this.z, 'Blocked!', 'ice'); return false; }
     const d = Math.max(1, Math.round(damage * this.game.diff.damage) - this.s.tough);
@@ -102,6 +131,7 @@ export class Player {
     this.game.hud.hurt();
     const a = Math.atan2(this.x - fromX, this.z - fromZ);
     this.bumpX = Math.sin(a) * 6; this.bumpZ = Math.cos(a) * 6;
+    if (this.s.health <= 0 && this.game.rush && !this.blessed) { this.channelSanta(); return true; }
     if (this.s.health <= 0) { this.fallen = 0.001; this.game.playerDefeated(); }
     return true;
   }
@@ -134,6 +164,7 @@ export class Player {
     if (k < 1) { p.body.rotation.y = side * (1.0 - 2.0 * k); p.armR.rotation.x = -1.45; p.sword.rotation.x = 1.45; }
     else { p.body.rotation.y *= 0.7; p.armR.rotation.x = -0.35 + s * amt * 0.5; p.sword.rotation.x = -0.75; }
     if (this.fallen) { this.fallen += dt; const f = Math.min(1, this.fallen / 0.5); p.body.rotation.x = -f * 1.5; p.body.position.y = 0.2 * f; }
+    if (p.halo) { p.halo.rotation.z += dt * 0.7; if (this.santaTime < 2.5) p.halo.visible = Math.floor(this.santaTime * 6) % 2 === 0; else p.halo.visible = true; }     // the halo flickers when time is nearly up
     // Something big in front of the elf? Show a marker so you never lose yourself.
     this.marker.visible = !this.fallen && this.game.enemies.some(e => e.z > this.z && e.z - this.z < e.radius * 3 && Math.abs(e.x - this.x) < e.radius + 0.5);
     this.marker.position.y = 2.1 + Math.sin(this.walk) * 0.08; this.marker.rotation.y = -this.root.rotation.y;

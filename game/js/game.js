@@ -9,7 +9,7 @@
 // can run the rules quickly without drawing anything.
 // ---------------------------------------------------------------------------
 import * as T from '../lib/three.module.js';
-import { DIFFICULTY, HAZARDS, ITEMS, UPGRADES, ROOM_CHEST_CHANCE, HEART_DROP_CHANCE, HEART_DROP_HEAL, BOSSES } from './config.js';
+import { DIFFICULTY, HAZARDS, RUSH, ITEMS, UPGRADES, ROOM_CHEST_CHANCE, HEART_DROP_CHANCE, HEART_DROP_HEAL, BOSSES } from './config.js';
 import { FLOORS } from './floors.js';
 import { BUILD, chest, heartShape, add, pivot, outline } from './models.js';
 import { throne } from './themes.js';
@@ -21,7 +21,8 @@ import { Items } from './items.js';
 import { Hazards } from './hazards.js';
 import { Dark } from './dark.js';
 import { Watcher } from './watcher.js';
-import { hardDone, finishHard, trophy, winTrophy, clock } from './progress.js';
+import { Secrets, secretRoom, hideSecret, progressText, flyHome } from './secrets.js';
+import { hardDone, finishHard, trophy, bestTime, saveTime, clock } from './progress.js';
 import { setupPuzzle, goalText } from './puzzles.js';
 import { FX } from './fx.js';
 import { HUD, ICONS } from './hud.js';
@@ -33,7 +34,7 @@ const $ = id => document.getElementById(id);
 const MONSTERS = { g: 'grunt', s: 'sprite', n: 'nutcracker', p: 'pudding', t: 'turkey', b: 'gremlin' };
 const SAVE = 'krampus-save';
 const load = () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.stats && FLOORS[s.floor] && DIFFICULTY[s.difficulty] ? s : null; } catch { return null; } };
-const unlocked = mode => mode !== 'extreme' || hardDone();
+const unlocked = mode => mode === 'rush' ? !!trophy() : mode !== 'extreme' || hardDone();
 const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
 
 export class Game {
@@ -54,6 +55,7 @@ export class Game {
     addEventListener('resize', () => this.resize()); this.resize();
     this.showTitle();
   }
+  get rush() { return this.difficulty === 'rush'; }          // five bosses in a row; never touches the save
   get diff() { return DIFFICULTY[this.difficulty]; }
   after(seconds, fn) { this.timers.push({ t: seconds, fn }); }
 
@@ -69,7 +71,7 @@ export class Game {
       for (const e of [...this.enemies]) e.update(dt);
       this.keepApart();
       this.items.update(dt);
-      this.hazards?.update(dt); this.dark?.update(dt); this.watcher?.update(dt);
+      this.hazards?.update(dt); this.dark?.update(dt); this.watcher?.update(dt); this.secrets?.update(dt);
       this.checkThings();
       this.checkDoors();
     } else player.animate(dt);
@@ -111,9 +113,9 @@ export class Game {
   }
 
   // ------------------------------------------------------- floors and rooms ---
-  newGame(difficulty) { this.difficulty = difficulty; this.stats = newStats(); this.startFloor(0); }
+  newGame(difficulty) { this.difficulty = difficulty; this.stats = newStats(); if (this.diff.secrets) this.stats.secret = hideSecret(); if (this.rush) Object.assign(this.stats, RUSH); this.startFloor(0); }
   continueGame() { const s = load(); if (!s) return; this.difficulty = s.difficulty; this.stats = { ...newStats(), ...s.stats }; this.startFloor(s.floor); }
-  save(floor = this.floorIndex) { try { localStorage.setItem(SAVE, JSON.stringify({ floor, difficulty: this.difficulty, stats: this.stats })); } catch { /* private mode */ } }
+  save(floor = this.floorIndex) { if (this.rush) return; try { localStorage.setItem(SAVE, JSON.stringify({ floor, difficulty: this.difficulty, stats: this.stats })); } catch { /* private mode */ } }
 
   startFloor(i) {
     this.floorIndex = i; this.floor = FLOORS[i];
@@ -123,8 +125,10 @@ export class Game {
     if (this.player) this.scene.remove(this.player.root);
     this.player = new Player(this, this.stats); this.scene.add(this.player.root);
     this.hud.open(null); document.body.classList.add('in-game');
-    this.move(() => { this.enterRoom(this.floor.start, null); this.hud.banner(`Floor ${i + 1}`, this.floor.name); this.after(2.6, () => this.hud.toast(this.diff.hazards ? HAZARDS[this.floor.theme].text : this.floor.intro, 5)); });
+    if (this.rush) return this.move(() => { this.enterRoom('boss', this.wayInto('boss')); if (!i && !this.stats.item) this.after(0.2, () => this.offer('Choose your special item', shuffle(Object.keys(ITEMS)).slice(0, 3).map(id => this.itemCard(id)))); });
+    this.move(() => { this.enterRoom(this.floor.start, null); this.hud.banner(`Floor ${i + 1}`, this.floor.name); this.after(2.6, () => this.hud.toast(this.diff.hazards ? HAZARDS[this.floor.theme].text : this.floor.intro, 5)); if (this.diff.secrets) this.after(8, () => this.hud.toast(i ? `One reindeer is hidden on this floor. ${progressText(this.stats)}` : 'Legend says five reindeer are locked in here... and that there is a secret room, somewhere.', 6)); });
   }
+  wayInto(id) { return Object.values(this.floor.rooms).flatMap(r => Object.entries(r.doors)).find(([, d]) => d.to === id)?.[0]; }
   // Fade to black, change something, fade back in.
   move(change) { this.state = 'moving'; this.fade = 0; this.change = change; }
   stepMove(dt) {
@@ -136,7 +140,7 @@ export class Game {
   goThrough(d) { sfx('door'); this.move(() => this.enterRoom(d.to, d.dir)); }
 
   clearRoom() {
-    this.hazards?.dispose(); this.dark?.dispose(); this.hazards = this.dark = this.watcher = null;
+    this.hazards?.dispose(); this.dark?.dispose(); this.hazards = this.dark = this.watcher = this.secrets = null;
     if (this.room) { this.scene.remove(this.room.group); this.room.dispose(); }
     this.fx.clear(); this.items.clear(); this.hud.toastTime = 0;
     this.enemies.forEach(e => this.scene.remove(e.root)); this.pickups.forEach(p => this.scene.remove(p.obj));
@@ -153,13 +157,13 @@ export class Game {
     return room;
   }
   enterRoom(id, dir) {
-    const def = this.floor.rooms[id], ids = Object.keys(this.floor.rooms), room = this.buildRoom(def, this.floor.theme, this.floorIndex * 10 + ids.indexOf(id));
+    const secret = id === 'secret', def = secret ? secretRoom(this.stats.secret.room) : this.floor.rooms[id], ids = Object.keys(this.floor.rooms), room = this.buildRoom(def, secret ? 'workshop' : this.floor.theme, this.floorIndex * 10 + ids.indexOf(id));
     const st = this.floorState.rooms[id] ??= { cleared: false, chest: null };
     this.roomId = id; this.roomState = st; room.cleared = st.cleared;
     // Put the elf just inside the door it came through.
-    const at = dir ? room.doors[DIRS[dir].back] : room.mark('@'), v = dir ? DIRS[dir] : { x: 0, z: 0 };
+    const at = dir ? room.doors[DIRS[dir].back] ?? { x: this.stats.secret.x, z: -room.H / 2 + 0.5 } : room.mark('@'), v = dir ? DIRS[dir] : { x: 0, z: 0 };
     Object.assign(this.player, { x: at.x + v.x * 1.25, z: at.z + v.z * 1.25, bumpX: 0, bumpZ: 0, slideX: 0, slideZ: 0 });
-    if (this.diff.hazards) this.hazards = new Hazards(this, room, this.floor.theme, this.floorIndex * 10 + ids.indexOf(id) + 1);
+    if (this.diff.hazards && !secret) this.hazards = new Hazards(this, room, this.floor.theme, this.floorIndex * 10 + ids.indexOf(id) + 1);
     if (dir) this.player.angle = Math.atan2(v.x, v.z);
     this.player.animate(0);
     if (id === 'boss' && this.floor.boss === 'krampus') { const g = new T.Group(); throne(g); outline(g); g.position.set(0, 0, -room.H / 2 + 1.3); room.group.add(g); }
@@ -172,11 +176,12 @@ export class Game {
     }
     setupPuzzle(this, room);
     const c = room.mark('C');
-    if (c && !st.chest) st.chest = { x: c.x, z: c.z, kind: 'vault', open: false };
+    if (c && !st.chest && !(secret && this.stats.secret.looted)) st.chest = { x: c.x, z: c.z, kind: secret ? 'secret' : 'vault', open: false };
     if (st.chest) this.putChest(st.chest, false);
     if (st.exit) this.putExit(st.exit);
     for (const d of Object.values(room.doors)) if (d.lock === 'key') this.things.push({ x: d.x - DIRS[d.dir].x * 0.6, z: d.z - DIRS[d.dir].z * 0.6, range: 1.7, get label() { return d.locked && room.cleared ? 'Unlock' : ''; }, use: () => { if (this.floorState.puzzle.hasKey) this.solvePuzzle(); else { sfx('bad'); this.hud.toast(this.floor.puzzle.hint); } } });
-    if (this.diff.hazards) {
+    if (this.diff.secrets && !secret && id !== 'boss') this.secrets = new Secrets(this, room, id);
+    if (this.diff.hazards && !secret) {
       const { dark, watched } = HAZARDS[this.floor.theme];
       if (watched && this.enemies.length) this.watcher = new Watcher(this, room);
       if (dark && id !== 'boss') { this.dark = new Dark(this, room); if (!this.dark.found && id !== this.floor.start && !st.cleared) this.hud.toast('If only the elf had something to see with...', 4); }
@@ -187,7 +192,7 @@ export class Game {
   }
   refreshGoal() {
     const ids = Object.keys(this.floor.rooms);
-    this.hud.place(this.floor.name, this.floorIndex + 1, this.roomId === 'boss' ? 'Boss room' : `Room ${ids.indexOf(this.roomId) + 1} of ${ids.length}`, this.roomId === 'boss' ? (this.roomState.cleared ? 'Open the chest, then take the exit' : 'Defeat the boss!') : goalText(this.floor, this.floorState.puzzle));
+    this.hud.place(this.floor.name, this.floorIndex + 1, this.rush ? `Boss ${this.floorIndex + 1} of 5` : this.roomId === 'secret' ? 'The secret room!' : this.roomId === 'boss' ? 'Boss room' : `Room ${ids.indexOf(this.roomId) + 1} of ${ids.length}`, this.roomId === 'boss' ? (this.roomState.cleared ? 'Open the chest, then take the exit' : 'Defeat the boss!') : goalText(this.floor, this.floorState.puzzle));
   }
   // A door is open when the room is clear and the door is not locked.
   updateDoors(instant) {
@@ -243,6 +248,7 @@ export class Game {
     this.enemies = []; this.boss = null; this.stats.defeated++;
     const st = this.roomState; st.cleared = this.room.cleared = true; this.player.hurtWait = 0; this.player.root.visible = true;
     this.player.gainXp(b.cfg.xp); this.hud.banner(`${b.cfg.name} defeated!`, `+${b.cfg.xp} XP`);
+    if (this.rush) { this.player.heal(40); this.after(2.6, () => { if (this.floorIndex === FLOORS.length - 1) this.victory(); else this.startFloor(this.floorIndex + 1); }); return; }
     st.chest = { x: -1.8, z: 0.5, kind: 'boss', open: false }; this.putChest(st.chest, true);
     this.after(0.8, () => { st.exit = { x: 1.8, z: 0.5 }; this.putExit(st.exit); sfx('solve'); this.updateDoors(false); this.refreshGoal(); });
     music(this.floorIndex === FLOORS.length - 1 ? 'victory' : 'dungeon');
@@ -284,6 +290,7 @@ export class Game {
   }
   reward(kind) {
     const { stats, player } = this, other = shuffle(Object.keys(ITEMS).filter(i => i !== stats.item));
+    if (kind === 'secret') { stats.secret.looted = true; for (const k in UPGRADES) UPGRADES[k].apply(stats); sfx('level'); this.save(); this.hud.toast("Santa's own lunch box! You get every upgrade, all at once!", 6); return; }
     if (kind === 'vault') return this.offer('A special item!', [this.itemCard(this.room.def.chestItem), this.keepCard()]);
     if (kind === 'room') {
       const roll = Math.random();
@@ -324,10 +331,13 @@ export class Game {
   party() { const pop = () => { if (this.state !== 'playing' && this.state !== 'victory') return; this.fx.burst((Math.random() - 0.5) * 14, 2.5, (Math.random() - 0.5) * 8, { n: 26, colors: [0xe2273b, 0x2fae55, 0xffc93c, 0xffffff, 0x4da6ff], speed: 4, up: 5, size: 0.13, life: 1.6, grav: 5 }); this.after(0.35, pop); }; pop(); }
   victory() {
     if (this.state === 'victory') return;
-    this.state = 'victory'; this.input.releaseAll(); try { localStorage.removeItem(SAVE); } catch { /* private mode */ }
+    this.state = 'victory'; this.input.releaseAll(); if (!this.rush) try { localStorage.removeItem(SAVE); } catch { /* private mode */ }
     let news = '';                                 // looking around with ?floor= never wins anything
     if (!this.visiting && this.difficulty === 'hard' && !hardDone()) { finishHard(); news = '🔓 Extreme mode unlocked! The stronghold has frozen over...'; }
-    if (!this.visiting && this.difficulty === 'extreme') { const t = winTrophy(this.stats.time); news = t.first ? '🏆 You beat EXTREME! The elf has earned a golden hat, for ever.' : t.best ? '🏆 A new best Extreme time!' : `🏆 Extreme beaten again! Best time: ${clock(trophy())}`; }
+    if (!this.visiting && this.difficulty === 'extreme') { const t = saveTime('extreme', this.stats.time); news = t.first ? '🏆 You beat EXTREME! The elf has earned a golden hat, for ever.' : t.best ? '🏆 A new best Extreme time!' : `🏆 Extreme beaten again! Best time: ${clock(trophy())}`; }
+    if (!this.visiting && this.rush) news = saveTime('rush', this.stats.time).best ? '⚡ Boss rush beaten! A new best time!' : `⚡ Boss rush beaten again! Best time: ${clock(bestTime('rush'))}`;
+    const home = this.stats.reindeer.length === 5; if (home) flyHome(this);
+    $('victory-text').textContent = this.rush ? 'Five bosses, one elf, and a little help from above.' : home ? 'You rescued all five reindeer, and they are flying you home!' : this.diff.secrets ? `Krampus is gone, and every stolen present is on its way home. But you only found ${this.stats.reindeer.length} of the 5 reindeer...` : 'Krampus is gone, and every stolen present is on its way home.';
     $('victory-news').hidden = !news; $('victory-news').textContent = news;
     music('victory'); this.party();
     $('victory-stats').textContent = `${this.diff.label} · level ${this.stats.level} · ${this.stats.defeated} monsters defeated · ${clock(this.stats.time)}`;
@@ -350,10 +360,11 @@ export class Game {
     if (s) $('continue-info').textContent = `Floor ${s.floor + 1} · level ${s.stats.level} · ${DIFFICULTY[s.difficulty].label}`;
     for (const mode in DIFFICULTY) $(`btn-${mode}`).textContent = `${s ? 'New game' : 'Start'}: ${DIFFICULTY[mode].label}`;
     $('trophy').hidden = !trophy(); $('trophy').textContent = `🏆 Extreme champion · best time ${clock(trophy())}`;
+    $('btn-rush').hidden = !unlocked('rush'); $('btn-rush').innerHTML = `⚡ Boss rush<small>${bestTime('rush') ? `Best time ${clock(bestTime('rush'))}` : 'All five bosses in a row'}</small>`;
     const lock = $('btn-extreme'); lock.disabled = !unlocked('extreme'); if (lock.disabled) lock.innerHTML = '🔒 Extreme<small>Finish Hard to unlock</small>';
   }
   pause(on = this.state === 'playing') {
-    if (on && this.state === 'playing') { this.state = 'paused'; this.input.releaseAll(); this.hud.open('pause'); }
+    if (on && this.state === 'playing') { this.state = 'paused'; this.input.releaseAll(); $('secrets').hidden = !this.diff.secrets; $('secrets').textContent = this.diff.secrets ? progressText(this.stats) : ''; this.hud.open('pause'); }
     else if (!on && this.state === 'paused') { this.state = 'playing'; this.input.releaseAll(); this.hud.open(null); }
   }
   bindMenus() {
@@ -361,9 +372,9 @@ export class Game {
     // Starting again wipes the save, so ask once more first.
     const sure = (id, fn, needed = () => true) => { let armed = 0; click(id, () => { if (needed() && Date.now() > armed) { armed = Date.now() + 4000; const b = $(id), old = b.textContent; b.textContent = 'Sure? This wipes your save'; setTimeout(() => { if (b.textContent.startsWith('Sure')) b.textContent = old; }, 4000); } else { armed = 0; fn(); } }); };
     click('btn-continue', () => this.continueGame());
-    for (const mode in DIFFICULTY) sure(`btn-${mode}`, () => this.newGame(mode), () => !!load());
+    for (const mode in DIFFICULTY) sure(`btn-${mode}`, () => this.newGame(mode), () => mode !== 'rush' && !!load());
     click('btn-resume', () => this.pause(false)); click('btn-floor', () => this.startFloor(this.floorIndex)); click('btn-title', () => this.showTitle());
-    sure('btn-restart', () => this.newGame(this.difficulty)); 
+    sure('btn-restart', () => this.newGame(this.difficulty), () => !this.rush); 
     click('btn-retry', () => this.startFloor(this.floorIndex)); click('btn-again', () => this.showTitle()); click('btn-over-title', () => this.showTitle());
     click('btn-pause', () => this.pause()); const m = () => $('btn-mute').classList.toggle('off', muted); click('btn-mute', () => { toggleMute(); m(); }); m();
     // The on-screen controls button: for when the keyboard is detached.
@@ -414,6 +425,7 @@ export class Game {
   jump(floor, room = null, item = null, mode = 'normal') {
     this.save = () => {}; this.visiting = true;
     this.difficulty = DIFFICULTY[mode] ? mode : 'normal'; this.stats = newStats(); this.stats.item = item in ITEMS ? item : null;
+    if (this.diff.secrets) this.stats.secret = hideSecret(); if (this.rush) Object.assign(this.stats, RUSH);
     this.stats.swordDamage += (floor - 1) * 3; this.stats.maxHealth += (floor - 1) * 20; this.startFloor(floor - 1);
     const way = Object.values(this.floor.rooms).flatMap(r => Object.entries(r.doors)).find(([, d]) => d.to === room);
     if (way) { const first = this.change; this.change = () => { first(); this.enterRoom(room, way[0]); }; }

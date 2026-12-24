@@ -455,8 +455,39 @@ function krampus() {
   return { root, p };
 }
 
+// Saint Nicholas, the elf's second form in the boss rush. He has the same moving parts as the elf, so the elf's code can drive him.
+function santa() {
+  const { root, p } = start(), ROBE = 0xd4182c, WHITE = 0xffffff, GOLD = 0xffd23c, SKIN = 0xffd2ad;
+  for (const s of [-1, 1]) { const leg = pivot(p.body, s * 0.13, 0.3, 0); add(leg, 'box', [0.19, 0.16, 0.3], 0x2a1c22, [0, -0.22, 0.04]); p[s < 0 ? 'legL' : 'legR'] = leg; }
+  add(p.body, 'cyl', [0.24, 0.42, 0.66], ROBE, [0, 0.52, 0]); add(p.body, 'cyl', [0.43, 0.43, 0.09], WHITE, [0, 0.2, 0]); add(p.body, 'box', [0.13, 0.6, 0.05], GOLD, [0, 0.5, 0.33], { rot: [-0.25, 0, 0], glow: 0.4 }); add(p.body, 'cyl', [0.36, 0.37, 0.08], GOLD, [0, 0.48, 0], { glow: 0.3 });
+  p.cape = pivot(p.body, 0, 0.82, -0.14); add(p.cape, 'box', [0.72, 0.7, 0.05], WHITE, [0, -0.33, -0.24], { rot: [0.3, 0, 0], glow: 0.25 });
+  p.head = pivot(p.body, 0, 1.08, 0.02); add(p.head, 'sph', [0.27, 20], SKIN);
+  eyes(p.head, 0.04, 0.23, 0.1, 0.055, 0xffffff, 0x2b6fd0, 0.6); add(p.head, 'sph', [0.055, 10], 0xff9c8c, [0, -0.03, 0.28]);
+  for (const s of [-1, 1]) { add(p.head, 'cap', [0.04, 0.12], WHITE, [s * 0.09, -0.09, 0.27], { rot: [0, 0, s * 1.2] }); add(p.head, 'box', [0.12, 0.04, 0.03], WHITE, [s * 0.1, 0.13, 0.25]); }
+  add(p.head, 'sph', [0.24, 16], WHITE, [0, -0.2, 0.12], { scale: [1.05, 1, 0.7] }); add(p.head, 'cone', [0.2, 0.42, 14], WHITE, [0, -0.44, 0.17], { rot: [Math.PI, 0, 0] });
+  add(p.head, 'tor', [0.27, 0.06], WHITE, [0, 0.13, 0], { rot: [Math.PI / 2 - 0.2, 0, 0] }); add(p.head, 'cone', [0.26, 0.42, 16], ROBE, [0, 0.34, -0.05], { rot: [-0.25, 0, 0] });
+  p.tail = pivot(p.head, 0, 0.52, -0.12); add(p.tail, 'sph', [0.09, 12], WHITE, [0, 0.02, -0.02], { glow: 0.4 });
+  p.halo = pivot(p.head, 0, 0.3, -0.3); add(p.halo, 'tor', [0.52, 0.035], 0xfff1a8, [0, 0, 0], { glow: 1.2 });       // a halo, with rays of light
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; add(p.halo, 'cone', [0.045, i % 2 ? 0.28 : 0.46, 6], 0xffe27a, [Math.sin(a) * (i % 2 ? 0.72 : 0.82), Math.cos(a) * (i % 2 ? 0.72 : 0.82), 0], { rot: [0, 0, -a], glow: 1.2 }); }
+  for (const s of [-1, 1]) { const arm = pivot(p.body, s * 0.3, 0.78, 0); add(arm, 'cap', [0.09, 0.18], ROBE, [s * 0.03, -0.13, 0]); add(arm, 'cyl', [0.11, 0.11, 0.07], WHITE, [s * 0.03, -0.27, 0]); add(arm, 'sph', [0.085, 10], WHITE, [s * 0.03, -0.34, 0]); p[s < 0 ? 'armR' : 'armL'] = arm; }
+  p.sword = pivot(p.armR, -0.03, -0.34, 0); p.sword.add(candyCane(1.0, 0.07, 0xffc93c, 0xffffff)); p.sword.rotation.x = -0.9;
+  return { root, p };
+}
+export function reindeer(red = true) {
+  const { root, p } = start(), FUR = 0xa8693a, PALE = 0xe6c39a, HORN = 0x6b4526; p.legs = [];
+  for (const [x, z] of [[-0.16, 0.24], [0.16, 0.24], [-0.16, -0.26], [0.16, -0.26]]) { const l = pivot(p.body, x, 0.45, z); add(l, 'cyl', [0.06, 0.05, 0.42, 8], FUR, [0, -0.2, 0]); add(l, 'cyl', [0.065, 0.065, 0.08, 8], 0x2a1c22, [0, -0.41, 0]); p.legs.push(l); }
+  add(p.body, 'sph', [0.3, 16], FUR, [0, 0.62, -0.02], { scale: [0.85, 0.85, 1.45] }); add(p.body, 'sph', [0.1, 10], 0xffffff, [0, 0.76, -0.42]); add(p.body, 'tor', [0.17, 0.05], 0xe2273b, [0, 0.82, 0.3], { rot: [1.1, 0, 0] }); add(p.body, 'sph', [0.055, 10], 0xffc93c, [0, 0.7, 0.45], { glow: 0.4 });
+  p.head = pivot(p.body, 0, 1.06, 0.4); add(p.body, 'cyl', [0.12, 0.16, 0.36], FUR, [0, 0.88, 0.32], { rot: [0.4, 0, 0] }); add(p.head, 'sph', [0.2, 16], FUR); add(p.head, 'sph', [0.13, 14], PALE, [0, -0.07, 0.17]); add(p.head, 'sph', [0.07, 12], red ? 0xff2b2b : 0x3a2018, [0, -0.03, 0.29], { glow: red ? 1 : 0 }); eyes(p.head, 0.05, 0.16, 0.09, 0.05);
+  for (const s of [-1, 1]) { add(p.head, 'cone', [0.06, 0.2, 8], FUR, [s * 0.22, 0.08, -0.03], { rot: [0, 0, -s * 1.2] }); add(p.head, 'cyl', [0.03, 0.035, 0.44, 8], HORN, [s * 0.2, 0.34, -0.04], { rot: [0, 0, -s * 0.5] }); add(p.head, 'cyl', [0.025, 0.03, 0.22, 8], HORN, [s * 0.32, 0.34, -0.02], { rot: [0, 0, -s * 1.3] }); add(p.head, 'cyl', [0.022, 0.028, 0.2, 8], HORN, [s * 0.2, 0.5, -0.02], { rot: [0, 0, s * 0.4] }); }
+  outline(root); return { root, p };
+}
+export function sleigh() {
+  const g = new T.Group(); add(g, 'box', [1.5, 0.5, 0.9, 0.1], 0xc21f33, [0, 0.45, 0]); add(g, 'box', [0.2, 0.8, 0.92, 0.08], 0xc21f33, [-0.7, 0.75, 0]); add(g, 'box', [1.55, 0.08, 0.95, 0.03], 0xffc93c, [0, 0.7, 0], { glow: 0.2 });
+  for (const s of [-1, 1]) add(g, 'box', [1.9, 0.07, 0.08, 0.03], 0xffc93c, [0.1, 0.1, s * 0.38], { glow: 0.2 }); add(g, 'box', [5.4, 0.03, 0.03, 0.01], 0x6b4526, [3.3, 0.75, 0]); add(g, 'sph', [0.4, 14], 0x8a5a2c, [-0.4, 0.95, -0.1]); return outline(g);
+}
+
 export const BUILD = {
-  elf: () => elf(), goldElf: () => elf(true), grunt: () => gingerbread(0.92), sprite, nutcracker: () => nutcracker(false), pudding: () => pudding(false),
+  santa: () => sized(santa(), 1.55), elf: () => elf(), goldElf: () => elf(true), grunt: () => gingerbread(0.92), sprite, nutcracker: () => nutcracker(false), pudding: () => pudding(false),
   turkey: () => turkey(false), gremlin: () => gremlin(false), sproutling: () => gremlin(true),
   king: () => sized(gingerbread(1, true), 2.1), general: () => sized(nutcracker(true), 1.7),
   mimic: () => sized(pudding(true), 2.5), terror: () => sized(turkey(true), 2.1), krampus: () => sized(krampus(), 1.45),

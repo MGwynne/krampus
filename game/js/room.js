@@ -65,6 +65,17 @@ export class Room {
     return { x: 0, z: 0 };
   }
 
+  // Scenery you can walk up to, away from doors and anything important. Good for hiding things.
+  hidingSpots(away = 0) {
+    const d = Object.values(this.doors)[0], v = DIRS[d.dir], seen = new Set(), out = [], todo = [[Math.round(d.x - v.x + (this.W - 1) / 2), Math.round(d.z - v.z + (this.H - 1) / 2)]];
+    while (todo.length) { const [c, r] = todo.pop(), k = `${c},${r}`; if (seen.has(k) || this.solid[r]?.[c] !== 0) continue; seen.add(k); todo.push([c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]); }
+    this.map.forEach((row, r) => [...row].forEach((ch, c) => {
+      const x = this.tileX(c), z = this.tileZ(r), far = q => Math.hypot(q.x - x, q.z - z) >= away;
+      if ('oO'.includes(ch) && [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, b]) => seen.has(`${c + a},${r + b}`)) && Object.values(this.doors).every(far) && this.marks.filter(m => 'KRPC123c'.includes(m.ch)).every(far)) out.push({ x, z });
+    }));
+    return out;
+  }
+
   setDoor(dir, open, instant = false) {
     const d = this.doors[dir];
     if (!d) return;

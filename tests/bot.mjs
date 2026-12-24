@@ -77,7 +77,7 @@ export function installBot() {
   bot.play = seconds => {
     for (let i = 0; i < seconds * 60; i++) {
       if (k.state === 'playing' && i % 4 === 0) think();
-      k.step(1 / 60);
+      const up = k.player?.rising > 0; k.step(1 / 60); if (up && !(k.player.rising > 0)) bot.santa = (bot.santa || 0) + 1;
       if (['cards', 'gameover', 'victory'].includes(k.state)) break;
     }
     return { state: k.state, floor: k.floorIndex + 1, room: k.roomId, hp: k.stats.health, max: k.stats.maxHealth, level: k.stats.level, time: Math.round(k.stats.time), enemies: k.enemies.map(e => `${e.type}:${e.state}:${e.hp}`), x: k.player.x, z: k.player.z };
