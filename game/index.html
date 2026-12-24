@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Krampus">
+<title>Krampus's Christmas Stronghold</title>
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="vignette"></div><div id="floats"></div>
+<div id="hud">
+  <div id="stats">
+    <div id="level-badge"><small>LEVEL</small><b id="level">1</b></div>
+    <div id="bars">
+      <div class="bar" id="hp"><i id="hp-fill"></i><span>❤ <span id="hp-num"></span></span></div>
+      <div class="bar" id="xp"><i id="xp-fill"></i><span id="xp-num"></span></div>
+    </div>
+    <div id="item"><div id="item-icon"></div><div id="item-cool"></div><b id="item-secs"></b><kbd>E</kbd></div>
+    <span id="item-name"></span>
+  </div>
+  <div id="place"><b id="floor-name"></b><span><span id="room-name"></span> · <span id="goal"></span></span></div>
+  <div id="boss" class="hidden"><div><b id="boss-name"></b> <em id="boss-title"></em></div><div class="bar"><i id="boss-fill"></i><u></u></div></div>
+</div>
+<div id="prompt" class="hidden"><kbd>F</kbd> <span id="prompt-text"></span></div>
+<div id="toast" role="status"></div><div id="banner"></div><div id="fade"></div>
+<div id="touch"><div id="pad"><i class="u"></i><i class="d"></i><i class="l"></i><i class="r"></i><div class="knob"></div></div>
+  <button class="round use" data-action="use">Use</button><button class="round item" data-action="item">Item</button><button class="round attack" data-action="attack">Swing</button></div>
+
+<section class="screen hidden" id="title">
+  <h1><span>Krampus's</span> Christmas Stronghold</h1>
+  <div class="panel">
+    <div class="menu"><button id="btn-continue" class="go" hidden>Continue<small id="continue-info"></small></button><button id="btn-easy">Start: Easy</button><button id="btn-normal">Start: Normal</button></div>
+    <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: move</span><span><kbd>Space</kbd> sword</span><span><kbd>E</kbd> special item</span><span><kbd>F</kbd> open / use</span><span><kbd>Esc</kbd> or <kbd>P</kbd> pause</span></div>
+    <p class="tip">No keyboard? Tap <b>🎮</b> at the top for on-screen controls.</p>
+  </div>
+</section>
+<section class="screen dim hidden" id="pause"><div class="panel"><h2>Paused</h2><div class="menu"><button id="btn-resume" class="go">Resume</button><button id="btn-floor">Restart this floor</button><button id="btn-restart">Restart whole game</button><button id="btn-title">Title screen</button></div>
+  <div class="keys"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span><span><kbd>Space</kbd> sword</span><span><kbd>E</kbd> item</span><span><kbd>F</kbd> use</span><span><kbd>M</kbd> sound</span></div></div></section>
+<section class="screen dim hidden" id="cards"><h2 id="cards-title"></h2><p id="cards-sub"></p><div id="cards-list"></div></section>
+<section class="screen dim hidden" id="gameover"><div class="panel"><h2>Oh crumbs!</h2><p>The elf needs a sit down and a biscuit. You keep your level and upgrades.</p><div class="menu"><button id="btn-retry" class="go">Try this floor again</button><button id="btn-over-title">Title screen</button></div></div></section>
+<section class="screen hidden" id="victory"><h1><span>You did it!</span> Christmas is saved</h1><div class="panel"><p>Krampus is gone, and every stolen present is on its way home.</p><p id="victory-stats"></p><div class="menu"><button id="btn-again" class="go">Play again</button></div></div></section>
+
+<nav id="corner"><button class="small" id="btn-touch" aria-label="On-screen controls">🎮</button><button class="small" id="btn-mute" aria-label="Sound">🔊</button><button class="small" id="btn-pause" aria-label="Pause">⏸</button></nav>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>

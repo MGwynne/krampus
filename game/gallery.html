@@ -1,0 +1,23 @@
+<!DOCTYPE html><meta charset="utf-8"><link rel="icon" href="icon.png"><title>Model gallery</title>
+<style>body{margin:0;background:#8b9fc0}canvas{display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// Draws one model big: gallery.html?m=elf&view=front|top|side|back. Used by the visual checks.
+import * as T from './lib/three.module.js'; import { BUILD, chest, key, gift, ingredient, heartShape, peppermint, mincePie } from './js/models.js';
+const q = new URLSearchParams(location.search), W = innerWidth, H = innerHeight, r = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
+r.setSize(W, H); r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.05; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
+const s = new T.Scene(); s.background = new T.Color(0x8b9fc0); s.add(new T.HemisphereLight(0xdbe9ff, 0x7c86b0, 1.7));
+const l = new T.DirectionalLight(0xfff0d8, 2.1); l.position.set(-5, 13, 6); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.normalBias = 0.03; Object.assign(l.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 }); s.add(l);
+const f = new T.Mesh(new T.PlaneGeometry(40, 40), new T.MeshStandardMaterial({ color: 0x94a8c8 })); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; s.add(f);
+const make = { ...BUILD, chest: () => chest(true), key: () => ({ root: lift(key()) }), gift: () => ({ root: gift() }), carrot: () => ({ root: lift(ingredient('carrot')) }), heart: () => ({ root: lift(heartShape()) }), peppermint: () => ({ root: lift(peppermint()) }), pie: () => ({ root: lift(mincePie()) }) };
+function lift(o) { const g = new T.Group(); o.position.y = 0.4; g.add(o); return g; }
+const list = (q.get('m') || Object.keys(BUILD).join()).split(','), views = (q.get('view') || 'front,side,back,top').split(',');
+const cam = new T.PerspectiveCamera(28, 1, 0.1, 60), cw = W / views.length, ch = H / list.length; cam.aspect = cw / ch; cam.updateProjectionMatrix(); r.setScissorTest(true);
+list.forEach((k, row) => {
+  const m = make[k](); s.add(m.root); if (m.p?.peek && !q.get('hidden')) { m.p.peek.visible = false; m.p.lid.rotation.x = -0.7; } else if (m.p?.peek) { m.p.face.visible = m.p.eyesOpen.visible = false; m.p.lid.children.forEach(c => { if (c.name === 'tooth') c.visible = false; }); }
+  if (m.p?.armR && m.p.weapon) m.p.armR.rotation.x = -0.4;
+  const b = new T.Box3().setFromObject(m.root), c = b.getCenter(new T.Vector3()), R = b.getSize(new T.Vector3()).length() / 2;
+  views.forEach((v, col) => { const [a, e] = { front: [0.35, 0.3], side: [1.45, 0.25], back: [3.4, 0.35], top: [0, 1.06] }[v], d = R / Math.sin(0.244) * 1.02 / Math.min(1, cam.aspect); cam.position.set(c.x + Math.sin(a) * Math.cos(e) * d, c.y + Math.sin(e) * d, c.z + Math.cos(a) * Math.cos(e) * d); cam.lookAt(c); r.setViewport(col * cw, H - (row + 1) * ch, cw, ch); r.setScissor(col * cw, H - (row + 1) * ch, cw, ch); r.render(s, cam); });
+  s.remove(m.root);
+});
+document.title = 'ready';
+</script>

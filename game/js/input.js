@@ -1,0 +1,83 @@
+// ---------------------------------------------------------------------------
+// input.js: turns keys and on-screen buttons into the same simple actions.
+//   input.dir      which way to walk ('up', 'down', 'left', 'right' or null)
+//   input.take(x)  true once after action x was pressed
+//   input.attackHeld
+// ---------------------------------------------------------------------------
+const KEYS = {
+  KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+  Space: 'attack', KeyE: 'item', KeyF: 'use', Escape: 'pause', KeyP: 'pause', Enter: 'confirm', NumpadEnter: 'confirm',
+  Digit1: 'pick1', Digit2: 'pick2', Digit3: 'pick3', KeyM: 'mute',
+};
+// Some tablet keyboards report no "code", so fall back to the letter itself.
+const BY_LETTER = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', f: 'KeyF', p: 'KeyP', m: 'KeyM', ' ': 'Space', 1: 'Digit1', 2: 'Digit2', 3: 'Digit3' };
+const DIRS = ['up', 'down', 'left', 'right'];
+
+export class Input {
+  constructor() {
+    this.held = [];              // directions being held, newest last
+    this.queue = new Map();      // action -> when it was pressed
+    this.attackHeld = false;
+    this.onAny = () => {}; this.onAction = () => {};
+    addEventListener('keydown', e => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      this.onAny();
+      const a = this.actionFor(e);
+      if (!a) return;
+      e.preventDefault();
+      if (!e.repeat) this.press(a);
+    });
+    addEventListener('keyup', e => { const a = this.actionFor(e); if (a) this.release(a); });
+    addEventListener('blur', () => this.releaseAll());
+    addEventListener('pointerdown', () => this.onAny(), true);
+    addEventListener('pointerup', () => this.onAny(), true);
+  }
+  actionFor(e) { return KEYS[e.code] || KEYS[e.key] || KEYS[BY_LETTER[(e.key || '').toLowerCase()]]; }
+
+  press(a) {
+    if (DIRS.includes(a)) { this.held = this.held.filter(d => d !== a); this.held.push(a); }
+    if (a === 'attack') this.attackHeld = true;
+    this.queue.set(a, performance.now());
+    this.onAction(a);
+  }
+  release(a) {
+    this.held = this.held.filter(d => d !== a);
+    if (a === 'attack') this.attackHeld = false;
+  }
+  releaseAll() { this.held = []; this.attackHeld = false; this.queue.clear(); }
+  get dir() { return this.held[this.held.length - 1] || null; }   // the newest key wins
+  take(a) {
+    const t = this.queue.get(a);
+    this.queue.delete(a);
+    return t !== undefined && performance.now() - t < 250;
+  }
+
+  // On-screen buttons: a direction pad you can slide your thumb around, and round buttons.
+  bindTouch(pad, buttons) {
+    let padId = null, padDir = null;
+    const knob = pad.querySelector('.knob');
+    const setDir = d => {
+      if (d === padDir) return;
+      if (padDir) this.release(padDir);
+      padDir = d;
+      if (d) this.press(d);
+      pad.dataset.dir = d || '';
+    };
+    const move = e => {
+      const r = pad.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+      const len = Math.hypot(x, y), k = Math.min(1, r.width * 0.32 / (len || 1));
+      knob.style.transform = `translate(${x * k}px, ${y * k}px)`;
+      if (len < r.width * 0.09) return setDir(null);
+      setDir(Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'down' : 'up'));
+    };
+    const end = e => { if (e.pointerId !== padId) return; padId = null; knob.style.transform = ''; setDir(null); };
+    pad.addEventListener('pointerdown', e => { e.preventDefault(); padId = e.pointerId; pad.setPointerCapture(padId); move(e); });
+    pad.addEventListener('pointermove', e => { if (e.pointerId === padId) move(e); });
+    pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
+    for (const b of buttons) {
+      const a = b.dataset.action, off = () => { b.classList.remove('down'); this.release(a); };
+      b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('down'); this.press(a); });
+      b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off);
+    }
+  }
+}

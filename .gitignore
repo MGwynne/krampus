@@ -1,0 +1,25 @@
+# Built by tools/make-single-file.mjs and tools/make-pdf.mjs
+/share/
+
+# Installed or cached
+node_modules/
+__pycache__/
+*.pyc
+
+# Test output
+test-results/
+playwright-report/
+*.log
+
+# Private or personal to one computer
+.env
+.env.*
+*.pem
+*.key
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~
