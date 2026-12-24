@@ -59,7 +59,7 @@ export class Items {
       if (s.friendly) {
         const e = game.enemies.find(q => Math.hypot(q.x - s.x, q.z - s.z) < q.radius + s.r);
         if (e) { e.hurt(s.damage, 'magic', s.x - s.vx, s.z - s.vz); s.life = 0; sfx('ice'); }
-      } else if (Math.hypot(p.x - s.x, p.z - s.z) < p.radius + s.r) { p.hurt(s.damage, s.x - s.vx, s.z - s.vz); s.life = 0; }
+      } else if (Math.hypot(p.x - s.x, p.z - s.z) < p.radius + s.r) { if (!s.harmless) p.hurt(s.damage, s.x - s.vx, s.z - s.vz); s.life = 0; }
       if (game.room.blocked(s.x, s.z, s.r * 0.5, true)) s.life = 0;
       if (s.life <= 0) { game.scene.remove(s.obj); game.fx.burst(s.x, s.y, s.z, { n: 9, colors: s.trail || [0xffffff], speed: 2.5 }); }
     }

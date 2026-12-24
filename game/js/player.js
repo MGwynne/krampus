@@ -4,6 +4,7 @@
 import * as T from '../lib/three.module.js';
 import { PLAYER, HAZARDS, XP_LEVELS } from './config.js';
 import { BUILD } from './models.js';
+import { trophy } from './progress.js';
 import { Flash, turnTo, drawnAngle, LEAN } from './actor.js';
 import { sfx } from './audio.js';
 
@@ -17,7 +18,7 @@ export function newStats() {        // everything that is saved between floors
 export class Player {
   constructor(game, stats) {
     this.game = game; this.s = stats;
-    const { root, p } = BUILD.elf();
+    const { root, p } = BUILD[trophy() ? 'goldElf' : 'elf']();
     this.root = root; this.p = p; this.flash = new Flash(root);
     this.marker = new T.Mesh(new T.ConeGeometry(0.2, 0.34, 4), new T.MeshBasicMaterial({ color: 0x5bff9c, depthTest: false, transparent: true })); this.marker.rotation.x = Math.PI; this.marker.renderOrder = 9; this.marker.visible = false; root.add(this.marker);
     this.x = this.z = 0; this.radius = PLAYER.radius;

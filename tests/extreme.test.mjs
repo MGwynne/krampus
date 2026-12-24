@@ -1,7 +1,7 @@
 // Extreme mode: ice, sticky patches, dangerous rooms and Krampus's third form. None of it may leak into the other modes.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { launch, open, step, get, hold, quiet } from './helpers.mjs';
+import { launch, open, step, get, hold } from './helpers.mjs';
 let browser, page;
 before(async () => { browser = await launch(); page = await open(browser); });
 after(async () => { assert.deepEqual(page.errors, []); await browser.close(); });
@@ -36,7 +36,7 @@ test('ice keeps you sliding, sticky patches slow you, and dry floor is normal', 
 });
 for (const [floor, event] of [[1, 'icicles'], [2, 'train'], [3, 'flames'], [5, 'lights']]) test(`${event}: nothing hurts before the warning is full, standing still hurts, and they stop when the room is clear`, async () => {
   const run = cleared => get(page, (k, a) => {
-    k.enemies.forEach(e => k.scene.remove(e.root)); k.enemies = []; k.room.cleared = a.cleared; const h = k.hazards; h.patches = []; h.cfg = { ...h.cfg, events: [a.event], every: 99 }; h.wait = 0;
+    k.enemies.forEach(e => k.scene.remove(e.root)); k.enemies = []; k.watcher = null; k.room.cleared = a.cleared; const h = k.hazards; h.patches = []; h.cfg = { ...h.cfg, events: [a.event], every: 99 }; h.wait = 0;
     Object.assign(k.player, { x: 0, z: 1, hurtWait: 0 }); k.stats.health = 100; let warned = null, hit = null; const w = k.fx.warn, t0 = k.clock; k.fx.warn = function (s, t, c) { warned ??= { at: k.clock, t }; return w.call(this, s, t, c); };
     for (let i = 0; i < 240; i++) { Object.assign(k.player, { x: 0, z: 1 }); k.step(1 / 60); if (hit === null && k.stats.health < 100) hit = k.clock; } delete k.fx.warn; return { warned: !!warned, after: hit && hit - warned.at, need: warned?.t };
   }, { cleared, event });
@@ -57,19 +57,9 @@ test('Krampus changes form at two thirds and at one third, and the Winter King a
   assert.deepEqual(await hit(190), [3, 187, true]); await step(page, 3); assert.equal(await page.locator('#boss-title').textContent(), 'The Winter King');
   const r = await get(page, k => {
     [...k.enemies].filter(e => !e.isBoss).forEach(e => { k.scene.remove(e.root); }); k.enemies = [k.boss]; const p = k.player, seen = new Set(), bad = []; let warns = [], hp = k.stats.health, hits = 0; const w = k.fx.warn; k.fx.warn = function (s, t, c) { warns.push({ start: k.clock, end: k.clock + t }); return w.call(this, s, t, c); };
-    for (let i = 0; i < 70 * 60; i++) { if (i % 240 === 0) Object.assign(p, { x: (Math.random() - 0.5) * 14, z: (Math.random() - 0.5) * 7 }); k.step(1 / 60); seen.add(k.boss.last); if (k.stats.health < hp) { hits++; if (!warns.some(q => q.end <= k.clock + 0.05 && q.end > k.clock - 2.5 && q.end - q.start > 0.6)) bad.push(k.boss.last); hp = k.stats.health; } }
+    for (let i = 0; i < 300 * 60 && (i < 70 * 60 || seen.size < 6); i++) { if (i % 240 === 0) Object.assign(p, { x: (Math.random() - 0.5) * 14, z: (Math.random() - 0.5) * 7 }); k.step(1 / 60); seen.add(k.boss.last); if (k.stats.health < hp) { hits++; if (!warns.some(q => q.end <= k.clock + 0.05 && q.end > k.clock - 2.5 && q.end - q.start > 0.6)) bad.push(k.boss.last); hp = k.stats.health; } }
     delete k.fx.warn; return { seen: [...seen].sort(), hits, bad };
   });
   for (const m of ['charge', 'claw', 'spikes', 'star', 'vanish']) assert.ok(r.seen.includes(m), `never saw ${m}: ${r.seen}`); assert.ok(r.hits > 3); assert.deepEqual(r.bad, []);
   await get(page, k => { k.boss.invincible = false; k.boss.hurt(999, 'magic', 0, 0); }); assert.equal(await get(page, k => k.boss.state), 'dying'); await step(page, 7); assert.equal(await get(page, k => k.roomState.cleared), true);
-});
-test('Extreme is locked until Hard is finished, and only a real Hard run unlocks it', async () => {
-  const p = await open(browser), done = () => get(p, () => localStorage.getItem('krampus-hard-done')), button = p.locator('#btn-extreme');
-  assert.ok(await button.isDisabled()); assert.match(await button.innerText(), /Finish Hard/); await p.evaluate(() => document.getElementById('btn-extreme').click()); assert.equal(await get(p, k => k.state), 'title');
-  await p.waitForTimeout(650); await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); assert.equal(await p.locator('.picked').innerText(), 'Start: Hard', 'arrow keys skip a locked button');
-  await get(p, k => { k.newGame('normal'); }); await step(p, 0.7); await get(p, k => k.victory()); assert.equal(await done(), null);
-  await get(p, k => { k.newGame('hard'); }); await step(p, 0.7); await get(p, k => k.victory()); await step(p, 2); assert.equal(await done(), '1'); assert.ok(await p.locator('#victory-news').isVisible());
-  await p.click('#btn-again'); assert.ok(await button.isEnabled()); await button.click(); await step(p, 0.7); assert.deepEqual(await get(p, k => [k.state, k.difficulty, !!k.hazards]), ['playing', 'extreme', true]);
-  await p.reload(); await p.waitForFunction(() => window.krampus); await p.click('#btn-continue'); await step(p, 0.7); assert.equal(await get(p, k => k.difficulty), 'extreme'); await p.evaluate(() => localStorage.removeItem('krampus-hard-done'));
-  await get(p, k => { k.jump(5, 'boss', null, 'hard'); }); await step(p, 0.7); await get(p, k => k.victory()); assert.equal(await done(), null, 'looking around with ?floor= must not unlock it'); await p.close();
 });

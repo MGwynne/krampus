@@ -59,6 +59,9 @@ is a 40% chance of a chest. A boss always gives XP, a chest and an exit.
   20% shorter warnings, 40% more creature health, three more creatures a room, everything from Hard, a third
   Krampus form, and rooms that fight back (`hazards.js`): ice, sticky patches, icicles, a runaway train, flaming
   brandy, blizzards and fairy lights. The speed rule bends here only: ice keeps you sliding and sticky patches slow you.
+  Floor 3 is watched by Krampus (`watcher.js`), who throws one bolt after the boss and can never finish you off.
+  Floor 5 is dark (`dark.js`) except for the throne room; a lantern is hidden in its first room, and warnings
+  always show through the dark. Winning gives a golden hat and a best time (`progress.js`).
 - Monsters sometimes (16%) drop a small heart worth 12 health.
 - Holding Space swings again as soon as the cooldown ends.
 - P also pauses, because some iPad keyboards have no Escape key.

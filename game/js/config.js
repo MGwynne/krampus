@@ -33,10 +33,12 @@ export const HAZARDS = {
   wind: 2.3,           // how hard a blizzard pushes, in tiles a second
   entrance: { patches: ['ice', 'ice'],                 events: ['icicles'],             every: 5,   text: 'EXTREME! The ice is slippery, and icicles fall.' },
   workshop: { patches: ['glue', 'ice'],                events: ['train'],               every: 6,   text: 'EXTREME! Mind the sticky glue... and the runaway train.' },
-  kitchen:  { patches: ['icing', 'icing', 'icing'],    events: ['flames'],              every: 5,   text: 'EXTREME! Sticky icing, and flaming brandy that keeps burning.' },
+  kitchen:  { patches: ['icing', 'icing', 'icing'],    events: ['flames'],              every: 5,   text: 'EXTREME! Sticky icing, flaming brandy... and somebody is watching.', watched: true },
   frozen:   { patches: ['ice', 'ice', 'ice'],          events: ['icicles', 'blizzard'], every: 7,   text: 'EXTREME! Ice everywhere, and a blizzard that shoves you.' },
-  warrens:  { patches: ['goo', 'goo', 'ice'],          events: ['lights', 'icicles'],   every: 5.5, text: 'EXTREME! Sprout goo, and fairy lights that zap.' },
+  warrens:  { patches: ['goo', 'goo', 'ice'],          events: ['lights', 'icicles'],   every: 5.5, text: 'EXTREME! Hey! Who turned out the lights?', dark: true },
 };
+// Lights out: how far you can see, in tiles, and how black the rest is (1 = completely).
+export const DARK = { radius: 2.9, withLantern: 6.2, dark: 0.93 };
 
 // Total XP needed to reach level 2, 3, 4 ...
 export const XP_LEVELS = [100, 250, 400, 600, 800, 1050, 1300, 1600, 1900, 2250, 2600, 3000, 3500, 4000];

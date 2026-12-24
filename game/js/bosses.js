@@ -120,7 +120,7 @@ function next(b, list) { const c = list.filter(x => x !== b.last); return b.last
 
 const cookie = () => { const g = new T.Group(); add(g, 'cyl', [0.24, 0.24, 0.09, 16], 0xc67a35); add(g, 'tor', [0.19, 0.025], 0xfff6e8, [0, 0.05, 0], { rot: [1.57, 0, 0] }); add(g, 'sph', [0.05, 8], 0xe2273b, [0, 0.06, 0]); return g; };
 const feather = () => { const g = new T.Group(); add(g, 'cap', [0.09, 0.42], 0xf0a03c, [0, 0, 0], { rot: [1.57, 0, 0], scale: [1, 1, 0.4], glow: 0.2 }); return g; };
-const darkBolt = () => { const g = new T.Group(); add(g, 'gem', [0.24], 0xff2b45, [0, 0, 0], { glow: 1.2 }); add(g, 'sph', [0.34, 12], 0x6b0f5e, [0, 0, 0], { opacity: 0.45 }); return g; };
+export const darkBolt = () => { const g = new T.Group(); add(g, 'gem', [0.24], 0xff2b45, [0, 0, 0], { glow: 1.2 }); add(g, 'sph', [0.34, 12], 0x6b0f5e, [0, 0, 0], { opacity: 0.45 }); return g; };
 const gravy = () => { const g = new T.Group(); add(g, 'sph', [0.27, 12], 0x7a3f1a, [0, 0, 0], { glow: 0.1 }); return g; };
 
 // ------------------------------------------------------------- boss scripts ---

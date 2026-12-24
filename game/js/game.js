@@ -19,6 +19,9 @@ import { Enemy } from './enemies.js';
 import { Boss } from './bosses.js';
 import { Items } from './items.js';
 import { Hazards } from './hazards.js';
+import { Dark } from './dark.js';
+import { Watcher } from './watcher.js';
+import { hardDone, finishHard, trophy, winTrophy, clock } from './progress.js';
 import { setupPuzzle, goalText } from './puzzles.js';
 import { FX } from './fx.js';
 import { HUD, ICONS } from './hud.js';
@@ -30,9 +33,7 @@ const $ = id => document.getElementById(id);
 const MONSTERS = { g: 'grunt', s: 'sprite', n: 'nutcracker', p: 'pudding', t: 'turkey', b: 'gremlin' };
 const SAVE = 'krampus-save';
 const load = () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); return s && s.stats && FLOORS[s.floor] && DIFFICULTY[s.difficulty] ? s : null; } catch { return null; } };
-// Extreme stays locked until Hard has been finished on this device.
-const HARD_DONE = 'krampus-hard-done';
-const unlocked = mode => { if (mode !== 'extreme') return true; try { return localStorage.getItem(HARD_DONE) === '1'; } catch { return false; } };
+const unlocked = mode => mode !== 'extreme' || hardDone();
 const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
 
 export class Game {
@@ -68,7 +69,7 @@ export class Game {
       for (const e of [...this.enemies]) e.update(dt);
       this.keepApart();
       this.items.update(dt);
-      this.hazards?.update(dt);
+      this.hazards?.update(dt); this.dark?.update(dt); this.watcher?.update(dt);
       this.checkThings();
       this.checkDoors();
     } else player.animate(dt);
@@ -135,7 +136,7 @@ export class Game {
   goThrough(d) { sfx('door'); this.move(() => this.enterRoom(d.to, d.dir)); }
 
   clearRoom() {
-    this.hazards?.dispose(); this.hazards = null;
+    this.hazards?.dispose(); this.dark?.dispose(); this.hazards = this.dark = this.watcher = null;
     if (this.room) { this.scene.remove(this.room.group); this.room.dispose(); }
     this.fx.clear(); this.items.clear(); this.hud.toastTime = 0;
     this.enemies.forEach(e => this.scene.remove(e.root)); this.pickups.forEach(p => this.scene.remove(p.obj));
@@ -175,6 +176,11 @@ export class Game {
     if (st.chest) this.putChest(st.chest, false);
     if (st.exit) this.putExit(st.exit);
     for (const d of Object.values(room.doors)) if (d.lock === 'key') this.things.push({ x: d.x - DIRS[d.dir].x * 0.6, z: d.z - DIRS[d.dir].z * 0.6, range: 1.7, get label() { return d.locked && room.cleared ? 'Unlock' : ''; }, use: () => { if (this.floorState.puzzle.hasKey) this.solvePuzzle(); else { sfx('bad'); this.hud.toast(this.floor.puzzle.hint); } } });
+    if (this.diff.hazards) {
+      const { dark, watched } = HAZARDS[this.floor.theme];
+      if (watched && this.enemies.length) this.watcher = new Watcher(this, room);
+      if (dark && id !== 'boss') { this.dark = new Dark(this, room); if (!this.dark.found && id !== this.floor.start && !st.cleared) this.hud.toast('If only the elf had something to see with...', 4); }
+    }
     if (!this.enemies.length) this.roomCleared(true); else this.updateDoors(true);
     music(this.boss ? 'boss' : 'dungeon');
     this.refreshGoal();
@@ -319,12 +325,12 @@ export class Game {
   victory() {
     if (this.state === 'victory') return;
     this.state = 'victory'; this.input.releaseAll(); try { localStorage.removeItem(SAVE); } catch { /* private mode */ }
-    const news = this.difficulty === 'hard' && !this.visiting && !unlocked('extreme');
-    if (news) try { localStorage.setItem(HARD_DONE, '1'); } catch { /* private mode */ }
-    $('victory-news').hidden = !news;
+    let news = '';                                 // looking around with ?floor= never wins anything
+    if (!this.visiting && this.difficulty === 'hard' && !hardDone()) { finishHard(); news = '🔓 Extreme mode unlocked! The stronghold has frozen over...'; }
+    if (!this.visiting && this.difficulty === 'extreme') { const t = winTrophy(this.stats.time); news = t.first ? '🏆 You beat EXTREME! The elf has earned a golden hat, for ever.' : t.best ? '🏆 A new best Extreme time!' : `🏆 Extreme beaten again! Best time: ${clock(trophy())}`; }
+    $('victory-news').hidden = !news; $('victory-news').textContent = news;
     music('victory'); this.party();
-    const m = Math.floor(this.stats.time / 60), s = String(Math.floor(this.stats.time % 60)).padStart(2, '0');
-    $('victory-stats').textContent = `${this.diff.label} · level ${this.stats.level} · ${this.stats.defeated} monsters defeated · ${m}:${s}`;
+    $('victory-stats').textContent = `${this.diff.label} · level ${this.stats.level} · ${this.stats.defeated} monsters defeated · ${clock(this.stats.time)}`;
     this.after(1.6, () => this.hud.open('victory'));
   }
 
@@ -334,7 +340,7 @@ export class Game {
     document.body.classList.remove('in-game');
     this.state = 'title';
     this.buildRoom({ map: FLOORS[4].rooms.boss.map.map(r => r.replace(/X/g, '.')), doors: {}, boss: true }, 'entrance', 3);
-    const cast = this.cast = [['krampus', 0, -2.4, 0], ['elf', 0, 2.5, 0.25], ['grunt', -3, 1, 0.6], ['nutcracker', 3.1, 0.7, -0.5], ['turkey', -5, -0.6, 0.7], ['gremlin', 4.9, -0.4, -0.6], ['sprite', 2, -1.6, -0.3], ['pudding', -2.2, -0.9, 0.3]].map(([k, x, z, a]) => { const m = BUILD[k](); m.root.position.set(x, 0, z); m.root.rotation.y = a; m.k = k; this.scene.add(m.root); this.extras.push(m.root); if (m.p.peek) { m.p.peek.visible = false; m.p.lid.rotation.x = -0.6; } return m; });
+    const cast = this.cast = [['krampus', 0, -2.4, 0], [trophy() ? 'goldElf' : 'elf', 0, 2.5, 0.25], ['grunt', -3, 1, 0.6], ['nutcracker', 3.1, 0.7, -0.5], ['turkey', -5, -0.6, 0.7], ['gremlin', 4.9, -0.4, -0.6], ['sprite', 2, -1.6, -0.3], ['pudding', -2.2, -0.9, 0.3]].map(([k, x, z, a]) => { const m = BUILD[k](); m.root.position.set(x, 0, z); m.root.rotation.y = a; m.k = k; this.scene.add(m.root); this.extras.push(m.root); if (m.p.peek) { m.p.peek.visible = false; m.p.lid.rotation.x = -0.6; } return m; });
     cast[1].root.scale.setScalar(1.15);
     this.state = 'title'; this.hud.open('title'); this.refreshTitle(); this.resize(); music('title');
   }
@@ -343,6 +349,7 @@ export class Game {
     const s = load(); $('btn-continue').hidden = !s;
     if (s) $('continue-info').textContent = `Floor ${s.floor + 1} · level ${s.stats.level} · ${DIFFICULTY[s.difficulty].label}`;
     for (const mode in DIFFICULTY) $(`btn-${mode}`).textContent = `${s ? 'New game' : 'Start'}: ${DIFFICULTY[mode].label}`;
+    $('trophy').hidden = !trophy(); $('trophy').textContent = `🏆 Extreme champion · best time ${clock(trophy())}`;
     const lock = $('btn-extreme'); lock.disabled = !unlocked('extreme'); if (lock.disabled) lock.innerHTML = '🔒 Extreme<small>Finish Hard to unlock</small>';
   }
   pause(on = this.state === 'playing') {

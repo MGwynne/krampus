@@ -134,9 +134,9 @@ export function candyCane(len = 0.8, r = 0.055, c1 = 0xe8203a, c2 = 0xffffff) {
 }
 
 // ------------------------------------------------------------------ hero ---
-export function elf() {
+export function elf(golden = false) {
   const { root, p } = start();
-  const GREEN = 0x1fa34a, DARK = 0x0d6b33, LEATHER = 0x7a4a24, SKIN = 0xffd2ad, GOLD = 0xffc93c, RED = 0xe2273b;
+  const GREEN = 0x1fa34a, DARK = 0x0d6b33, LEATHER = 0x7a4a24, SKIN = 0xffd2ad, GOLD = 0xffc93c, RED = 0xe2273b, HAT = golden ? GOLD : GREEN;
   for (const s of [-1, 1]) {
     const leg = pivot(p.body, s * 0.12, 0.34, 0);
     add(leg, 'cyl', [0.075, 0.075, 0.12], 0xffffff, [0, -0.06, 0]);
@@ -164,11 +164,11 @@ export function elf() {
   add(p.head, 'box', [0.1, 0.022, 0.02], 0x9c3b2f, [0.02, -0.125, 0.255], { rot: [0, 0, 0.18] });
   for (const s of [-1, 1]) add(p.head, 'sph', [0.045, 8], 0xff9c8c, [s * 0.18, -0.07, 0.2]);
   // hood: brim, crown and a droopy tail with a bell
-  add(p.head, 'dome', [0.335, 1.75], GREEN, [0, 0.03, -0.03], { rot: [-0.42, 0, 0] });
+  add(p.head, 'dome', [0.335, 1.75], HAT, [0, 0.03, -0.03], { rot: [-0.42, 0, 0], glow: golden ? 0.25 : 0 });
   add(p.head, 'tor', [0.3, 0.045], RED, [0, 0.1, 0.02], { rot: [Math.PI / 2 - 0.42, 0, 0] });
-  add(p.head, 'cone', [0.2, 0.38], GREEN, [0, 0.38, -0.14], { rot: [-0.6, 0, 0] });
+  add(p.head, 'cone', [0.2, 0.38], HAT, [0, 0.38, -0.14], { rot: [-0.6, 0, 0], glow: golden ? 0.25 : 0 });
   p.tail = pivot(p.head, 0, 0.52, -0.25);
-  add(p.tail, 'cone', [0.085, 0.28], DARK, [0, -0.02, -0.1], { rot: [-2.1, 0, 0] });
+  add(p.tail, 'cone', [0.085, 0.28], golden ? 0xe09a1c : DARK, [0, -0.02, -0.1], { rot: [-2.1, 0, 0] });
   add(p.tail, 'sph', [0.07, 12], GOLD, [0, -0.11, -0.23], { glow: 0.35 });
 
   for (const s of [-1, 1]) {
@@ -456,7 +456,7 @@ function krampus() {
 }
 
 export const BUILD = {
-  elf, grunt: () => gingerbread(0.92), sprite, nutcracker: () => nutcracker(false), pudding: () => pudding(false),
+  elf: () => elf(), goldElf: () => elf(true), grunt: () => gingerbread(0.92), sprite, nutcracker: () => nutcracker(false), pudding: () => pudding(false),
   turkey: () => turkey(false), gremlin: () => gremlin(false), sproutling: () => gremlin(true),
   king: () => sized(gingerbread(1, true), 2.1), general: () => sized(nutcracker(true), 1.7),
   mimic: () => sized(pudding(true), 2.5), terror: () => sized(turkey(true), 2.1), krampus: () => sized(krampus(), 1.45),
@@ -476,6 +476,11 @@ export function chest(gold = false) {
   p.inside = add(root, 'box', [0.7, 0.05, 0.44], 0xfff1a8, [0, 0.42, 0], { glow: 1.2 });
   p.inside.visible = false; outline(root);
   return { root, p };
+}
+export function lantern() {
+  const g = new T.Group();
+  add(g, 'cyl', [0.09, 0.11, 0.05, 10], 0x4a3a2a, [0, -0.13, 0]); add(g, 'cyl', [0.08, 0.08, 0.2, 10], 0xffd76a, [0, 0, 0], { glow: 1 }); add(g, 'cone', [0.12, 0.1, 10], 0x4a3a2a, [0, 0.15, 0]); add(g, 'tor', [0.06, 0.015], 0x4a3a2a, [0, 0.22, 0]);
+  return outline(g);
 }
 export function key() { return outline(plainKey()); }
 function plainKey() {
