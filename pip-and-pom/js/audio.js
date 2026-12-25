@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
-// audio.js: all sound is made from simple beeps and noise, so there are no
-// sound files. The music is traditional carols written as note lists. The sound maker
+// audio.js: all sound is made from simple beeps and noise, except for
+// Master Santa's voice in the ending. The music is traditional carols written as note lists. The sound maker
 // started as a copy of the one in the Krampus game; the tunes are different.
 // ---------------------------------------------------------------------------
 let ctx = null, master, musicBus, noiseBuf;
@@ -77,10 +77,28 @@ const SOUNDS = {
   spin: () => { noise(0.3, 0.2, 3200, 'bandpass'); tone(500, 200, 0.28, 0.07, 'triangle'); },
   bells: () => { for (let i = 0; i < 6; i++) tone(2100 + (i % 2) * 420, 2050, 0.12, 0.07, 'triangle', i * 0.09); },
   drum1: () => { tone(150, 60, 0.3, 0.4, 'sine'); noise(0.08, 0.15, 900); }, drum2: () => { tone(210, 90, 0.3, 0.4, 'sine'); noise(0.08, 0.15, 1200); }, drum3: () => { tone(290, 130, 0.3, 0.4, 'sine'); noise(0.08, 0.15, 1600); },
+  wind: () => { noise(0.9, 0.1, 420); noise(0.95, 0.12, 600, 'lowpass', 0.6); noise(0.95, 0.1, 380, 'lowpass', 1.3); tone(55, 49, 3.4, 0.16, 'sine'); },
+  thunder: () => { noise(0.9, 0.4, 340); noise(0.95, 0.25, 160, 'lowpass', 0.3); tone(70, 30, 0.9, 0.3, 'sine'); },
+  squeal: () => { tone(300, 1900, 1.4, 0.13, 'triangle'); tone(306, 1960, 1.4, 0.06, 'square'); },
+  firework: () => { tone(500, 1500, 0.22, 0.04, 'sine'); noise(0.4, 0.13, 2400, 'bandpass', 0.22); },
   menu: () => tone(660, 720, 0.06, 0.07, 'triangle'),
   magic: () => { tone(300, 1200, 0.3, 0.12, 'sine'); tone(310, 900, 0.3, 0.08, 'sawtooth'); },
 };
 export function sfx(name) { SOUNDS[name]?.(); }
+
+// ------------------------------------------------------- Master Santa's voice ---
+// The only sound files in the game. If one cannot be loaded, the words on the screen still tell the story.
+const voices = {}; let voice = null, turn = 0;
+export function loadVoices() {
+  if (!ctx) return;
+  for (const n of [1, 2, 3, 4]) voices['santa-' + n] ??= fetch(new URL(`../sound/santa-${n}.wav`, import.meta.url)).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null);
+}
+export async function say(name) {
+  hush(); loadVoices(); const mine = ++turn, asked = performance.now(), sound = await voices[name];
+  if (!sound || mine !== turn || ctx.state !== 'running' || performance.now() - asked > 700) return;
+  const g = ctx.createGain(); g.gain.value = 0.75; voice = ctx.createBufferSource(); voice.buffer = sound; voice.connect(g).connect(master); voice.start(ctx.currentTime);
+}
+export function hush() { turn++; try { voice?.stop(ctx.currentTime); } catch { /* already finished */ } voice = null; }
 
 // ------------------------------------------------------------------ music ---
 // Notes are [name, beats]. "-" is a rest.

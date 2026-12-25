@@ -19,7 +19,8 @@ Game controllers and touch buttons (🎮) work too. Ctrl and Alt are not used, b
 
 The spec is `docs/PIP-AND-POM-SPEC.md`. Every number is in `pip-and-pom/js/config.js` and the maps are in
 `floors.js`. It borrows three.js, the fonts and a few models from `game/`, so keep the folders side by side.
-To look around without touching the save: `?floor=3`, `&players=1`, `&outfit=ginger`.
+To look around without touching the save: `?floor=3`, `&players=1`, `&outfit=ginger`. To watch only the ending film: `?ending` or `?ending&players=1`.
+Master Santa's voice was made with `tools/make-voice.py` (espeak-ng), and saved in `pip-and-pom/sound/`.
 
 # Krampus's Christmas Stronghold
 

@@ -3,7 +3,8 @@
 //
 // There is ONE world with ONE list of enemies, chests and doors. Two cameras look at it,
 // one for each elf (or one camera, when playing alone). game.state is always one of:
-//   title, playing, cards (level-up), paused, fallen (everybody is down), victory
+//   title, playing, cards (level-up), paused, fallen (everybody is down),
+//   ending (the film, see ending.js), victory
 //
 // step() runs the rules, draw() draws the picture.
 // ---------------------------------------------------------------------------
@@ -19,9 +20,10 @@ import { makePuzzle } from './puzzles.js';
 import { Effects } from './build.js';
 import { chest, thing } from './models.js';
 import { HUD } from './hud.js';
+import { Ending } from './ending.js';
 import { Input, ACTIONS, LABELS } from './input.js';
 import { inside, pick } from '../../game/js/actor.js';
-import { sfx, music, tickMusic, unlock, toggleMute, muted } from './audio.js';
+import { sfx, music, tickMusic, unlock, toggleMute, muted, loadVoices } from './audio.js';
 
 const $ = id => document.getElementById(id), SAVES = { 1: 'pip-and-pom-save-1', 2: 'pip-and-pom-save-2' }, COUNT = 'pip-and-pom-players', SCREENS = ['title', 'controls', 'pause', 'fallen', 'victory'];
 // One player and two players each have their own saved game.
@@ -47,6 +49,7 @@ export class Game {
   step(dt) {
     this.clock += dt;
     if (this.state === 'title') { this.world.update(dt); this.fx.update(dt); this.players.forEach(p => { p.moving = false; p.animate(dt); }); if (Math.random() < dt * 0.25) pick(this.players).cheer = 1; return; }
+    if (this.ending && ['ending', 'victory'].includes(this.state)) { this.ending.step(dt); return; }
     if (!['playing', 'fallen', 'victory'].includes(this.state)) return;          // paused, or choosing a card: nothing moves
     this.dangers = this.dangers.filter(d => d.end > this.clock - 0.05);
     this.players.forEach((p, i) => { p.room = this.world.roomAt(p.x, p.z) || p.room; p.near = p.down ? null : this.nearest(p); if (this.state === 'playing' && !this.hud.menus[i]) p.update(dt); else { p.moving = false; if (this.state === 'victory') p.cheer = Math.max(p.cheer, 0.5); p.animate(dt); } });
@@ -72,6 +75,7 @@ export class Game {
     const at = this.world.mark('@'); this.players = this.stats.map((s, k) => { const p = new Player(this, k, s); p.x = at.x; p.z = at.z + (this.solo ? 0 : k ? 0.75 : -0.75); p.room = at.room; this.scene.add(p.root); p.animate(0); return p; }); this.players.forEach((p, k) => this.looks[k].set(p.x, 0, p.z));
   }
   clear() {
+    this.ending?.dispose(); this.ending = null; document.body.classList.remove('film');
     this.fx.clear(); this.items.clear(); if (this.world) { this.scene.remove(this.world.group); this.world.dispose(); } this.boss?.aura && this.scene.remove(this.boss.aura); this.boss?.ride && this.scene.remove(this.boss.ride);
     for (const o of [...this.players.map(p => p.root), ...this.enemies.map(e => e.root), ...this.pickups.map(p => p.obj), ...this.extras]) this.scene.remove(o);
     this.enemies = []; this.things = []; this.pickups = []; this.timers = []; this.extras = []; this.dangers = []; this.boss = null; this.exit = null; this.goalOf = [null, null]; this.hud.close(0); this.hud.close(1); this.hud.clear();
@@ -79,7 +83,7 @@ export class Game {
   startFloor(i) {
     this.stats.forEach(s => { s.health = s.maxHealth + (s.outfit === 'ginger' ? OUTFITS.ginger.health : 0); }); this.pending = [0, 0]; this.getUps = SOLO.getUps; this.build(i); this.save(); this.state = 'playing'; this.screen(null); document.body.classList.add('in-game'); this.input.letGo();
     for (const room of Object.values(this.world.rooms)) for (const m of room.marks) { if (this.floor.minions[m.ch]) this.addEnemy(this.floor.minions[m.ch], m.x, m.z, room); if (m.ch === 'X') { this.boss = new Boss(this, this.floor.boss, m.x, m.z, room); this.enemies.push(this.boss); this.scene.add(this.boss.root); } if (m.ch === 'G') this.addChest(m, [`item:${this.floor.gift}`]); }
-    this.puzzle = makePuzzle(this); for (const r of Object.values(this.world.rooms)) if (!this.enemies.some(e => e.room === r)) this.clearRoom(r, true);
+    if (i === FLOORS.length - 1) loadVoices(); this.puzzle = makePuzzle(this); for (const r of Object.values(this.world.rooms)) if (!this.enemies.some(e => e.room === r)) this.clearRoom(r, true);
     music('dungeon'); this.hud.banner(`Floor ${i + 1}`, this.floor.name); this.after(2.8, () => this.hud.toastAll(this.floor.intro, 4.5)); $('fade').classList.remove('go'); void $('fade').offsetWidth; $('fade').classList.add('go');
   }
   save(floor = this.floorIndex) { this.best = Math.max(this.best || 0, floor); try { localStorage.setItem(SAVES[this.count], JSON.stringify({ floor, best: this.best, won: !!this.won, stats: this.stats })); } catch { /* private mode */ } }
@@ -104,13 +108,15 @@ export class Game {
   bossDefeated(b) {
     this.enemies = this.enemies.filter(e => e !== b); for (const e of [...this.enemies]) if (e.room === b.room) { e.cfg = { ...e.cfg, xp: 0, splits: null }; e.defeat(); } this.items.clear(); this.dangers = []; music(''); this.players.forEach(p => { if (p.down) p.getUp(0.5); p.safe = Math.max(p.safe, 2.5); p.shield = 0; });
     this.after(2.8, () => {
-      const r = b.room, last = this.floorIndex === FLOORS.length - 1; r.cleared = true; this.players.forEach(p => p.gainXp(b.cfg.xp)); this.hud.banner(`${b.name} is beaten!`, `+${b.cfg.xp} stars${this.solo ? '' : ' each'}`); music('victory'); this.addChest({ x: r.x, z: r.z + 1.5, room: r }, last ? ['star', 'heart'] : [`outfit:${this.floor.bossPrize}`, 'heart'], true, true, last ? () => this.after(2.2, () => this.win()) : null);
-      if (last) return; const e = this.exit = { x: r.x, z: r.z0 + 1.2, room: r }, o = thing('arch'); o.position.set(e.x, 0, e.z); o.scale.setScalar(1.25); this.scene.add(o); this.extras.push(o); this.fx.explosion(e.x, e.z, 1.6, [0xffc93c, 0x4be07a, 0xffffff]); this.addThing({ ...e, range: 1.9, label: () => 'Next floor', use: () => this.nextFloor() });
+      const r = b.room, last = this.floorIndex === FLOORS.length - 1; r.cleared = true; this.players.forEach(p => p.gainXp(b.cfg.xp)); this.hud.banner(`${b.name} is beaten!`, `+${b.cfg.xp} stars${this.solo ? '' : ' each'}`); if (last) { this.players.forEach(p => p.gainXp(STAR_XP)); const film = () => { if (this.pending.some(n => n)) this.after(0.3, film); else this.film(); }; this.after(2.4, film); return; }      // first choose any level-up cards, then the film
+      music('victory'); this.addChest({ x: r.x, z: r.z + 1.5, room: r }, [`outfit:${this.floor.bossPrize}`, 'heart'], true, true); const e = this.exit = { x: r.x, z: r.z0 + 1.2, room: r }, o = thing('arch'); o.position.set(e.x, 0, e.z); o.scale.setScalar(1.25); this.scene.add(o); this.extras.push(o); this.fx.explosion(e.x, e.z, 1.6, [0xffc93c, 0x4be07a, 0xffffff]); this.addThing({ ...e, range: 1.9, label: () => 'Next floor', use: () => this.nextFloor() });
     });
   }
   nextFloor() { this.pickups.filter(q => q.kind === 'outfit').forEach(q => this.collect(this.players[q.owner], q)); sfx('bells'); this.startFloor(this.floorIndex + 1); }
   checkAllDown() { if (this.players.every(p => p.down && !p.napping) && this.state === 'playing') { this.state = 'fallen'; music(''); this.after(1.6, () => { if (this.state === 'fallen') this.screen('fallen'); }); } }
-  win() { if (this.state === 'victory') return; this.won = true; this.save(0); this.state = 'victory'; music('victory'); this.hud.close(0); this.hud.close(1); $('win-text').textContent = this.stats.map((s, i) => `${HEROES[i].name}: level ${s.level}, ${s.outfits.length - 1} of 6 outfits`).join('   ·   '); this.screen('victory'); const party = () => { if (this.state !== 'victory') return; const p = pick(this.players); this.fx.burst(p.x + Math.random() * 8 - 4, 3, p.z + Math.random() * 6 - 4, { n: 40, colors: [0xff4b5c, 0xffc93c, 0x4be07a, 0x4da6ff], speed: 6, up: 6, life: 1.6 }); this.after(0.5, party); }; party(); }
+  whiteOut() { $('fade').classList.remove('go'); void $('fade').offsetWidth; $('fade').classList.add('go'); }
+  film() { this.won = true; this.save(0); this.hud.close(0); this.hud.close(1); this.hud.clear(); this.input.letGo(); this.screen(null); this.ending = new Ending(this, () => this.win()); this.state = 'ending'; document.body.classList.add('film'); this.whiteOut(); }
+  win() { if (this.state === 'victory') return; this.state = 'victory'; $('win-text').textContent = this.stats.map((s, i) => `${HEROES[i].name}: level ${s.level}, ${s.outfits.length - 1} of 6 outfits`).join('   ·   '); this.screen('victory'); }
 
   // ----------------------------------------------------- chests and rewards ---
   // Everything comes in twos, one for each elf, so there is nothing to argue about.
@@ -187,10 +193,10 @@ export class Game {
     for (const n of [1, 2]) on('btn-' + n, () => this.setCount(n));
     on('btn-new', () => { this.stats = this.fresh(); this.best = 0; this.won = false; this.startFloor(0); }); on('btn-continue', () => { const s = load(this.count); this.stats = s.stats; this.startFloor(s.floor); });
     for (const b of document.querySelectorAll('.btn-controls')) b.onclick = () => { this.back = this.open; $('key-note').textContent = 'Tap an action, then press the key you want.'; this.screen('controls'); }; on('btn-keys-reset', () => { this.input.reset(); this.showKeys(); }); on('btn-keys-done', () => this.screen(this.back || 'title'));
-    on('btn-resume', () => this.pause(false)); on('btn-restart', () => this.startFloor(this.floorIndex)); on('btn-title', () => this.title()); on('btn-retry', () => this.startFloor(this.floorIndex)); on('btn-again', () => this.title());
+    on('btn-resume', () => this.pause(false)); on('btn-restart', () => this.startFloor(this.floorIndex)); on('btn-title', () => this.title()); on('btn-retry', () => this.startFloor(this.floorIndex)); on('btn-again', () => this.title()); on('btn-skip', () => this.ending?.skip());
     on('btn-pause', () => this.pause(this.state === 'playing')); on('btn-mute', () => { $('btn-mute').textContent = toggleMute() ? '🔇' : '🔊'; }); $('btn-mute').textContent = muted ? '🔇' : '🔊';
     const touch = v => { document.body.classList.toggle('touch', v); $('btn-touch').classList.toggle('on', v); }; on('btn-touch', () => touch(!document.body.classList.contains('touch'))); if (matchMedia('(hover: none) and (pointer: coarse)').matches) touch(true);
-    this.input.onAny = unlock; this.input.onKey = c => { if (c === 'Escape' || c === 'KeyP') { if (this.open === 'controls') this.screen(this.back || 'title'); else if (this.state === 'playing' || this.state === 'paused') this.pause(this.state === 'playing'); return true; } if (c === 'KeyM') { $('btn-mute').click(); return true; } if (this.open && c === 'Space') { this.buttons()[this.at]?.click(); return true; } return false; };
+    this.input.onAny = unlock; this.input.onKey = c => { if (c === 'Escape' || c === 'KeyP') { if (this.state === 'ending') this.ending.skip(); else if (this.open === 'controls') this.screen(this.back || 'title'); else if (this.state === 'playing' || this.state === 'paused') this.pause(this.state === 'playing'); return true; } if (c === 'KeyM') { $('btn-mute').click(); return true; } if (this.open && c === 'Space') { this.buttons()[this.at]?.click(); return true; } return false; };
     this.input.onPress = (i, a) => { if (this.open) { const B = this.buttons(), n = B.length; if (['up', 'left'].includes(a)) this.focus((this.at + n - 1) % n); if (['down', 'right'].includes(a)) this.focus((this.at + 1) % n); if (a === 'attack' && n) B[this.at].click(); this.input.of(i).pressed.clear(); } else if (this.hud.menus[i]) { this.hud.press(i, a); this.input.of(i).pressed.clear(); } };
     addEventListener('blur', () => { if (this.state === 'playing' && !this.manual) this.pause(true); });
   }
@@ -201,6 +207,7 @@ export class Game {
   // Draw the same world twice: left half through Pip's camera, right half through Pom's.
   draw(dt) {
     const { w, h } = this.size, r = this.renderer, title = this.state === 'title', views = title ? 1 : this.count, vw = views === 1 ? w : Math.floor(w / 2); r.setScissorTest(true);
+    if (this.ending) { this.ending.draw(r, w, h); return; }
     for (let i = 0; i < views; i++) {
       const cam = this.cameras[i], look = this.looks[i], p = this.players[i], left = i * vw, width = i === views - 1 ? w - left : vw, aspect = width / h; if (cam.aspect !== aspect) { cam.aspect = aspect; cam.updateProjectionMatrix(); }
       const tx = title ? 8 : p.x, tz = title ? 18.3 : p.z - 0.4; look.x += (tx - look.x) * Math.min(1, dt * 7); look.z += (tz - look.z) * Math.min(1, dt * 7);
@@ -215,7 +222,8 @@ export class Game {
 }
 
 const game = window.pippom = new Game(), q = new URLSearchParams(location.search); game.manual = q.has('manual');
-if (q.has('floor')) { game.save = () => {}; if (q.has('players')) { game.count = q.get('players') === '1' ? 1 : 2; game.input.solo = game.solo; document.body.classList.toggle('solo', game.solo); } game.stats = game.fresh(); if (q.has('outfit')) game.stats.forEach(s => { s.outfits = ['plain', ...OUTFIT_ORDER]; if (OUTFITS[q.get('outfit')]) s.outfit = q.get('outfit'); }); game.startFloor(Math.min(4, Math.max(0, Number(q.get('floor')) - 1 || 0))); }   // ?floor=3 looks around without touching the save
+if (q.has('floor') || q.has('ending')) { game.save = () => {}; if (q.has('players')) { game.count = q.get('players') === '1' ? 1 : 2; game.input.solo = game.solo; document.body.classList.toggle('solo', game.solo); } game.stats = game.fresh(); if (q.has('outfit')) game.stats.forEach(s => { s.outfits = ['plain', ...OUTFIT_ORDER]; if (OUTFITS[q.get('outfit')]) s.outfit = q.get('outfit'); }); game.startFloor(q.has('ending') ? 4 : Math.min(4, Math.max(0, Number(q.get('floor')) - 1 || 0))); }   // ?floor=3 looks around without touching the save
+if (q.has('ending')) { const go = () => { game.input.onAny = unlock; unlock(); if (!game.ending) game.film(); }; if (game.manual) go(); else { game.hud.banner('The end', 'Tap or press a key to watch', 999); game.input.onAny = go; } }      // ?ending shows only the film. Browsers want a tap before they play sound.
 let last = performance.now(), extra = 0, slow = 0;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000); last = now; game.input.readPads();

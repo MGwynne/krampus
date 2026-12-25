@@ -3,7 +3,7 @@
 // Each function returns { root, p }: p holds the parts that move (arms, legs, head...).
 // ---------------------------------------------------------------------------
 import * as T from '../../game/lib/three.module.js';
-import { add as shape, pivot, candyCane, gift, chest as oldChest, heartShape, peppermint, key as goldKey } from '../../game/js/models.js';
+import { add as shape, pivot, candyCane, gift, heartShape, peppermint, key as goldKey } from '../../game/js/models.js';
 import { copyOf } from './build.js';
 
 // Little shapes need fewer sides: nobody can see the difference, and the tablet has less to draw.
@@ -225,4 +225,32 @@ const THINGS = {
   sleigh, arch: () => { const g = new T.Group(); for (const s of SIDES) { const c = candyCane(1.5, 0.13); c.rotation.x = -Math.PI / 2; c.rotation.z = -s * Math.PI / 2; c.position.set(s * 1.1, 0, 0); g.add(c); } const st = star(new T.Group(), 0.4, GOLD, 1); st.position.y = 2.1; g.add(st); return g; },
 };
 export const thing = name => copyOf('thing-' + name, () => ({ root: THINGS[name](), p: {} })).root;
-export const chest = gold => copyOf('chest' + gold, () => { const c = oldChest(gold); c.root.remove(c.p.inside); return { root: c.root, p: { lid: c.p.lid } }; });
+
+// A treasure chest: five planks make a hollow box, and the lid is a thin curved shell, hollow too.
+// "full" heaps it up with treats, for the film at the end.
+function buildChest(gold, full) {
+  const root = new T.Group(), p = {}, WOOD = gold ? 0xb3202f : 0xa8652f, DARK = gold ? 0x6e1020 : 0x633717, LINE = gold ? 0x8d1626 : 0x82491f, R = 0.3;
+  add(root, 'raw', [0.92, 0.05, 0.62], DARK, [0, 0.025, 0]);
+  for (const s of SIDES) for (let i = 0; i < 3; i++) { const y = 0.1 + i * 0.14, c = i % 2 ? LINE : WOOD; add(root, 'raw', [0.92, 0.135, 0.05], c, [0, y, s * 0.285]); add(root, 'raw', [0.82, 0.135, 0.02], DARK, [0, y, s * 0.252]); add(root, 'raw', [0.05, 0.135, 0.54], c, [s * 0.435, y, 0]); add(root, 'raw', [0.02, 0.135, 0.5], DARK, [s * 0.402, y, 0]); }
+  p.lid = pivot(root, 0, 0.45, -0.3);
+  const arch = (r, x, wide, thick, color, n = 8) => { for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * Math.PI; add(p.lid, 'raw', [wide, thick, r * Math.PI / n * 1.06], Array.isArray(color) ? color[i % 2] : color, [x, Math.sin(a) * r * 0.9, 0.3 + Math.cos(a) * r], { rot: [Math.PI / 2 - a, 0, 0] }); } };
+  arch(R, 0, 0.92, 0.035, [WOOD, LINE]); arch(R - 0.025, 0, 0.86, 0.015, DARK);
+  for (const s of SIDES) {
+    const end = new T.Mesh(new T.CylinderGeometry(R, R, 0.045, 14, 1, false, 0, Math.PI), new T.MeshStandardMaterial({ color: WOOD })); end.rotation.set(0, 0, Math.PI / 2); end.scale.x = 0.9; end.position.set(s * 0.437, 0, 0.3); p.lid.add(end);      // half a disc closes each end
+    arch(R + 0.022, s * 0.29, 0.1, 0.03, GOLD); arch(R + 0.022, s * 0.45, 0.05, 0.03, GOLD);
+    for (const z of SIDES) { add(root, 'raw', [0.1, 0.44, 0.025], GOLD, [s * 0.29, 0.235, z * 0.32]); add(root, 'raw', [0.07, 0.46, 0.07], GOLD, [s * 0.445, 0.235, z * 0.295]); for (const y of [0.1, 0.36]) add(root, 'sph', [0.022, 6], 0xfff0b8, [s * 0.29, y, z * 0.335]); }
+    add(root, 'tor', [0.075, 0.02], GOLD, [s * 0.49, 0.26, 0], { rot: [0, Math.PI / 2, 0] });
+  }
+  add(p.lid, 'raw', [0.15, 0.13, 0.04], GOLD, [0, -0.02, 0.635]); add(root, 'raw', [0.18, 0.16, 0.04], GOLD, [0, 0.33, 0.325]); add(root, 'sph', [0.028, 8], INK, [0, 0.35, 0.345]); add(root, 'raw', [0.025, 0.07, 0.02], INK, [0, 0.31, 0.342]);
+  // the treasure: chocolate coins and sweets
+  const top = full ? 0.4 : 0.26, coin = (x, y, z, i) => add(root, 'cyl', [0.065, 0.065, 0.02, 9], i % 3 ? GOLD : 0xffe07a, [x, y, z], { rot: [Math.sin(i * 5) * 0.7, 0, Math.cos(i * 3) * 0.7] });
+  add(root, 'sph', [0.3, 12], 0xe0a020, [0, top - 0.16, 0], { scale: [1.25, 0.55, 0.78] }); for (let i = 0; i < 34; i++) { const a = i * 2.4, d = Math.sqrt(i / 34); coin(Math.sin(a) * d * 0.36, top + 0.03 - d * d * 0.1, Math.cos(a) * d * 0.21, i); }
+  for (const [x, z, c] of [[-0.24, 0.1, RED], [0.2, 0.13, 0x4da6ff], [0.05, 0.17, GREEN]]) add(root, 'gem', [0.06], c, [x, top + 0.02, z], { glow: 0.4 });
+  if (full) {
+    p.treats = pivot(root);                       // these rise up when the lid opens
+    const put = (o, x, y, z, rx, ry, rz, k = 1) => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.setScalar(k); p.treats.add(o); };
+    put(candyCane(0.34, 0.032), -0.3, 0.32, -0.08, -1.25, 0, 0.35); put(candyCane(0.3, 0.032), 0.32, 0.34, -0.12, -1.3, 0, -0.5); put(bauble(0.09, 0x4da6ff), -0.12, 0.47, -0.04, 0.2, 0, 0.3); put(gift(GREEN, RED, 0.17), 0.12, 0.42, -0.05, 0.15, 0.5, -0.1); put(star(new T.Group(), 0.1, GOLD, 1), 0.01, 0.52, 0.08, -0.3, 0, 0.2); put(bauble(0.07, RED), 0.27, 0.45, 0.06, 0.4, 0, -0.4); put(peppermint(0.08), -0.24, 0.46, 0.09, 0.9, 0.3, 0);
+  }
+  return { root, p };
+}
+export const chest = (gold, full = false) => copyOf(`chest${gold}${full}`, () => buildChest(gold, full));
