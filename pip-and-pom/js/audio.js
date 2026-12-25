@@ -1,0 +1,125 @@
+// ---------------------------------------------------------------------------
+// audio.js: all sound is made from simple beeps and noise, so there are no
+// sound files. The music is traditional carols written as note lists. The sound maker
+// started as a copy of the one in the Krampus game; the tunes are different.
+// ---------------------------------------------------------------------------
+let ctx = null, master, musicBus, noiseBuf;
+export let muted = false;
+try { muted = localStorage.getItem('pip-and-pom-muted') === '1'; } catch { /* private mode */ }
+
+// Browsers only allow sound after a key press or tap.
+export function unlock() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain(); master.gain.value = muted ? 0 : 0.55; master.connect(ctx.destination);
+    musicBus = ctx.createGain(); musicBus.gain.value = 0.32; musicBus.connect(master);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+}
+export function toggleMute() {
+  muted = !muted;
+  try { localStorage.setItem('pip-and-pom-muted', muted ? '1' : '0'); } catch { /* private mode */ }
+  if (master) master.gain.value = muted ? 0 : 0.55;
+  return muted;
+}
+
+function tone(freq, to, time, vol = 0.2, type = 'square', delay = 0, bus = master) {
+  if (!ctx || ctx.state !== 'running') return;
+  const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + time);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + time);
+  o.connect(g).connect(bus); o.start(t); o.stop(t + time + 0.02);
+}
+function noise(time, vol = 0.2, freq = 1200, type = 'lowpass', delay = 0) {
+  if (!ctx || ctx.state !== 'running') return;
+  const t = ctx.currentTime + delay, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = noiseBuf; f.type = type; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + time);
+  s.connect(f).connect(g).connect(master); s.start(t, Math.random() * 0.4); s.stop(t + time);
+}
+const notes = (list, step, len, vol, type) => list.forEach((f, i) => tone(f, f, len, vol, type, i * step));
+
+const SOUNDS = {
+  swing: () => { noise(0.12, 0.16, 2600, 'bandpass'); tone(700, 260, 0.09, 0.04, 'triangle'); },
+  hit: () => { tone(320, 110, 0.12, 0.2); noise(0.07, 0.2, 1800); },
+  block: () => { tone(1500, 1300, 0.12, 0.12, 'triangle'); tone(980, 900, 0.18, 0.1, 'triangle'); },
+  hurt: () => { tone(240, 80, 0.25, 0.25, 'sawtooth'); },
+  defeat: () => { tone(420, 60, 0.28, 0.18); noise(0.22, 0.18, 900); },
+  land: () => { tone(180, 90, 0.1, 0.16, 'triangle'); },
+  boom: () => { noise(0.45, 0.45, 700); tone(130, 36, 0.4, 0.35, 'sine'); },
+  thump: () => { tone(110, 34, 0.3, 0.45, 'sine'); noise(0.14, 0.25, 420); },
+  roar: () => { tone(130, 55, 0.9, 0.3, 'sawtooth'); tone(97, 48, 0.9, 0.25, 'square'); noise(0.8, 0.16, 500); },
+  intro: () => { notes([147, 139, 131, 98], 0.22, 0.42, 0.22, 'sawtooth'); },
+  bossDown: () => { notes([392, 370, 349, 330, 262, 196], 0.12, 0.3, 0.16, 'square'); noise(1, 0.3, 500, 'lowpass', 0.5); },
+  chestPop: () => notes([523, 659, 784], 0.06, 0.14, 0.14, 'triangle'),
+  chest: () => notes([392, 494, 587, 784, 988], 0.08, 0.26, 0.16, 'triangle'),
+  door: () => { noise(0.35, 0.16, 500); tone(90, 150, 0.32, 0.14, 'triangle'); },
+  level: () => notes([523, 659, 784, 1047, 1319], 0.09, 0.35, 0.15, 'triangle'),
+  item: () => notes([880, 1175], 0.07, 0.2, 0.14, 'triangle'),
+  throw: () => tone(420, 820, 0.14, 0.12, 'triangle'),
+  heal: () => notes([523, 659, 880], 0.08, 0.3, 0.13, 'sine'),
+  ice: () => notes([1568, 1976, 2349, 2637], 0.05, 0.3, 0.08, 'sine'),
+  good: () => notes([659, 880], 0.1, 0.25, 0.15, 'triangle'),
+  bad: () => notes([220, 175], 0.13, 0.22, 0.17, 'square'),
+  solve: () => notes([523, 659, 784, 1047], 0.12, 0.4, 0.15, 'triangle'),
+  outfit: () => notes([523, 659, 784, 1047, 1319, 1568], 0.07, 0.3, 0.13, 'triangle'),
+  dash: () => { noise(0.25, 0.2, 1800, 'bandpass'); tone(300, 900, 0.2, 0.1, 'triangle'); },
+  down: () => notes([392, 330, 262, 196], 0.14, 0.3, 0.16, 'triangle'),
+  revive: () => notes([392, 523, 659, 784, 1047], 0.08, 0.3, 0.15, 'triangle'),
+  no: () => tone(200, 150, 0.12, 0.1, 'triangle'),
+  shield: () => notes([784, 988, 1175, 1568], 0.05, 0.4, 0.1, 'sine'),
+  splat: () => { noise(0.16, 0.22, 900); tone(260, 90, 0.12, 0.12, 'triangle'); },
+  pop: () => tone(300, 1100, 0.09, 0.18, 'triangle'),
+  spin: () => { noise(0.3, 0.2, 3200, 'bandpass'); tone(500, 200, 0.28, 0.07, 'triangle'); },
+  bells: () => { for (let i = 0; i < 6; i++) tone(2100 + (i % 2) * 420, 2050, 0.12, 0.07, 'triangle', i * 0.09); },
+  drum1: () => { tone(150, 60, 0.3, 0.4, 'sine'); noise(0.08, 0.15, 900); }, drum2: () => { tone(210, 90, 0.3, 0.4, 'sine'); noise(0.08, 0.15, 1200); }, drum3: () => { tone(290, 130, 0.3, 0.4, 'sine'); noise(0.08, 0.15, 1600); },
+  menu: () => tone(660, 720, 0.06, 0.07, 'triangle'),
+  magic: () => { tone(300, 1200, 0.3, 0.12, 'sine'); tone(310, 900, 0.3, 0.08, 'sawtooth'); },
+};
+export function sfx(name) { SOUNDS[name]?.(); }
+
+// ------------------------------------------------------------------ music ---
+// Notes are [name, beats]. "-" is a rest.
+const N = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, Bb: 10, B: 11, Eb: 3 };
+const freq = n => { const m = /^([A-G][#b]?)(\d)$/.exec(n); return m ? 440 * 2 ** ((N[m[1]] + (m[2] - 4) * 12 - 9) / 12) : 0; };
+const parse = s => s.trim().split(/\s+/).map(x => { const [n, b] = x.split(':'); return [n, Number(b || 1)]; });
+
+const JINGLE = 'B4 B4 B4:2 B4 B4 B4:2 B4 D5 G4:1.5 A4:0.5 B4:4 C5 C5 C5:1.5 C5:0.5 C5 B4 B4 B4:0.5 B4:0.5 B4 A4 A4 B4 A4:2 D5:2 ' +
+  'B4 B4 B4:2 B4 B4 B4:2 B4 D5 G4:1.5 A4:0.5 B4:4 C5 C5 C5:1.5 C5:0.5 C5 B4 B4 B4:0.5 B4:0.5 D5 D5 C5 A4 G4:4';
+const HALLS = 'C5:1.5 Bb4:0.5 A4 G4 F4 G4 A4 F4 G4:0.5 A4:0.5 Bb4:0.5 G4:0.5 A4:1.5 G4:0.5 F4 E4 F4:2 '.repeat(2) +
+  'G4:1.5 A4:0.5 Bb4 G4 A4:1.5 Bb4:0.5 C5 G4 A4:0.5 B4:0.5 C5 D5:0.5 E5:0.5 F5 E5 D5 C5:2 C5:1.5 Bb4:0.5 A4 G4 F4 G4 A4 F4 D5:0.5 D5:0.5 D5:0.5 D5:0.5 C5:1.5 Bb4:0.5 A4 G4 F4:2 ';
+const EMMANUEL = 'E4 G4 B4 B4 B4 A4 C5 B4 A4 G4:3 A4 B4 G4 E4 G4 A4 F#4 E4 D4 E4:3 A4 E4 E4 F#4 G4 F#4 E4 D4:3 G4 A4 B4 B4 B4 A4 C5 B4 A4 G4:3 D5:3 B4:3 B4 B4 A4 C5 B4 A4 G4:3 A4 B4 G4 E4 G4 A4 F#4 E4 D4 E4:3';
+const JOY = 'D5:2 C#5:1.5 B4:0.5 A4:3 G4 F#4:2 E4:2 D4:3 A4 B4:3 B4 C#5:3 C#5 D5:4 D5 D5 C#5 B4 A4 A4:1.5 G4:0.5 F#4 D5 D5 C#5 B4 A4 A4:1.5 G4:0.5 F#4';
+const SONGS = {
+  title:   { tune: parse(JINGLE), bass: parse('G2 D3 G2 D3 G2 D3 G2 D3 C3 G3 G2 D3 A2 E3 D3 D3 G2 D3 G2 D3 G2 D3 G2 D3 C3 G3 G2 D3 D3 A2 G2 G2'.replace(/(\S+)/g, '$1:2')), beat: 0.27, wave: 'triangle' },
+  dungeon: { tune: parse(HALLS), bass: parse('F2 C3 F3 C3 F2 C3 F3 C3 C3 F3 C3 E3 F2 C3 F2:2'), beat: 0.34, wave: 'triangle' },
+  boss:    { tune: parse(EMMANUEL), bass: parse('E2:0.5 E2:0.5 E3 E2:0.5 E2:0.5 E3 A2:0.5 A2:0.5 A3 D2:0.5 D2:0.5 D3'), beat: 0.3, wave: 'square' },
+  victory: { tune: parse(JOY), bass: parse('D3:2 A2:2 D3:2 A2:2 G2:2 A2:2 D3:4'), beat: 0.34, wave: 'triangle' },
+};
+let song = null, songName = '';
+export function music(name) {
+  if (name === songName) return;
+  songName = name;
+  const s = SONGS[name];
+  song = s ? { ...s, i: 0, j: 0, t: 0, u: 0, begun: false } : null;
+}
+// Called every frame: queue any notes due in the next 0.15 seconds.
+export function tickMusic() {
+  if (!song || !ctx || ctx.state !== 'running') return;
+  const now = ctx.currentTime;
+  if (!song.begun || song.t < now - 1) { song.t = song.u = now + 0.1; song.i = song.j = 0; song.begun = true; }
+  while (song.t < now + 0.15) {
+    const [n, b] = song.tune[song.i++ % song.tune.length], f = freq(n);
+    if (f) tone(f, f, b * song.beat * 0.95, song.wave === 'square' ? 0.16 : 0.34, song.wave, Math.max(0, song.t - now), musicBus);
+    song.t += b * song.beat;
+  }
+  while (song.u < now + 0.15) {
+    const [n, b] = song.bass[song.j++ % song.bass.length], f = freq(n);
+    if (f) tone(f, f, Math.min(0.5, b * song.beat), 0.3, 'triangle', Math.max(0, song.u - now), musicBus);
+    song.u += b * song.beat;
+  }
+}

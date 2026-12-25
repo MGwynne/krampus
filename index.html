@@ -2,20 +2,35 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Krampus's Christmas Stronghold</title>
+<title>Christmas Games</title>
 <link rel="icon" href="game/icon.png">
 <style>
 @font-face { font-family: Title; src: url(game/fonts/title.woff2); }
 @font-face { font-family: Body; src: url(game/fonts/body-bold.woff2); }
-body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 20px 0; box-sizing: border-box; background: #25365c; color: #fff; font: 20px Body, sans-serif; text-align: center; }
-h1 { font: 52px/1.1 Title, serif; margin: 0 16px; }
-img { width: 130px; border-radius: 26px; }
-a { display: block; width: 260px; padding: 16px; border-radius: 14px; background: #ffc83d; color: #1c1230; text-decoration: none; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 20px 16px; background: #25365c; color: #fff; font: 20px Body, sans-serif; text-align: center; }
+h1, h2 { font: 48px/1.1 Title, serif; margin: 0; } h2 { font-size: 34px; }
+main { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; align-items: stretch; }
+section { width: 340px; max-width: 100%; padding: 22px; border-radius: 26px; display: flex; flex-direction: column; align-items: center; gap: 14px; background: #1c1230; border: 4px solid #ffc83d; } section.pip { background: #fff; color: #2b2350; border-color: #e8364c; } .pip h2 { color: #e8364c; }
+img { width: 130px; border-radius: 26px; } p { margin: 0; font-size: 17px; line-height: 1.35; }
+a { display: block; width: 100%; padding: 13px; border-radius: 14px; background: #ffc83d; color: #1c1230; text-decoration: none; } a.play { font-size: 24px; } a.more { background: #4a3a78; color: #fff; font-size: 18px; padding: 10px; } .pip a { background: #1fa35a; color: #fff; }
 </style>
-<h1>Krampus's Christmas Stronghold</h1>
-<img src="game/icon.png" alt="">
-<a href="game/">Play the game</a>
-<a href="guide/">How would YOU build it?</a>
-<a href="guide/first-level.html">Build your first level</a>
-<a href="guide/grow.html">Grow your game</a>
+<h1>Christmas Games</h1>
+<main>
+<section>
+  <h2>Krampus's Christmas Stronghold</h2>
+  <img src="game/icon.png" alt="">
+  <p>1 player. A brave elf against Krampus.</p>
+  <a class="play" href="game/">Play</a>
+  <a class="more" href="guide/">How would YOU build it?</a>
+  <a class="more" href="guide/first-level.html">Build your first level</a>
+  <a class="more" href="guide/grow.html">Grow your game</a>
+</section>
+<section class="pip">
+  <h2>Pip &amp; Pom Save Christmas</h2>
+  <img src="pip-and-pom/icon.png" alt="">
+  <p>1 or 2 players, on one screen. Dress up, team up, and cheer up some very grumpy Santas.</p>
+  <a class="play" href="pip-and-pom/">Play</a>
+</section>
+</main>
 </html>

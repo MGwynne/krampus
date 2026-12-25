@@ -1,3 +1,26 @@
+# Christmas games
+
+`index.html` is the front page, where you choose a game:
+
+- **Krampus's Christmas Stronghold** (`game/`, with its guides in `guide/`): everything below, except the next section.
+- **Pip & Pom Save Christmas** (`pip-and-pom/`): a gentler game for one or two players.
+
+## Pip & Pom
+
+Open `/pip-and-pom/` and choose 1 or 2 players. The two choices have separate saved games.
+
+| | Move | Sword | Special item | Use, open, help | Wardrobe |
+|---|---|---|---|---|---|
+| Pip | WASD | F | G | E | Q |
+| Pom | arrows | Enter | Right Shift or comma | / | full stop |
+
+Esc pauses. With one player, both sets of keys move Pip. Keys can be changed on the title screen.
+Game controllers and touch buttons (🎮) work too. Ctrl and Alt are not used, because Ctrl+W closes the tab.
+
+The spec is `docs/PIP-AND-POM-SPEC.md`. Every number is in `pip-and-pom/js/config.js` and the maps are in
+`floors.js`. It borrows three.js, the fonts and a few models from `game/`, so keep the folders side by side.
+To look around without touching the save: `?floor=3`, `&players=1`, `&outfit=ginger`.
+
 # Krampus's Christmas Stronghold
 
 A five-floor Christmas dungeon game in Three.js, made to be rebuilt in MakeCode Arcade (or Scratch).

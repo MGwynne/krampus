@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Serve the game at / and the guide at /guide/ on this computer and its Tailscale address.
+"""Serve Krampus at /, Pip & Pom at /pip-and-pom/ and the guide at /guide/, on this computer
+and its Tailscale address.
 
-Needs only Python 3. Nothing outside the game/ and guide/ folders is served.
+Needs only Python 3. Nothing outside those three folders is served.
 """
 import argparse
 import http.server
@@ -20,14 +21,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def translate_path(self, path):
         clean = path.split('?', 1)[0].split('#', 1)[0]
-        guide = clean == '/guide' or clean.startswith('/guide/')
-        self.directory = str(ROOT / ('guide' if guide else 'game'))
-        return super().translate_path(clean[len('/guide'):] or '/' if guide else clean)
+        folder, rest = 'game', clean
+        for name in ('guide', 'pip-and-pom', 'game'):      # /game/ too: Pip & Pom borrows files from it
+            if clean == f'/{name}' or clean.startswith(f'/{name}/'):
+                folder, rest = name, clean[len(name) + 1:] or '/'
+        self.directory = str(ROOT / folder)
+        return super().translate_path(rest)
 
     def do_GET(self):
-        if self.path == '/guide':
+        if self.path in ('/guide', '/pip-and-pom'):
             self.send_response(301)
-            self.send_header('Location', '/guide/')
+            self.send_header('Location', self.path + '/')
             self.send_header('Content-Length', '0')
             self.end_headers()
             return
@@ -69,7 +73,7 @@ def main():
             servers.append(http.server.ThreadingHTTPServer((host, args.port), partial(Handler, directory=str(ROOT / 'game'))))
         except OSError as e:
             raise SystemExit(f'Cannot listen on {host}:{args.port} ({e.strerror}). Is it already running? Try --port 8124')
-    print("\n  Krampus's Christmas Stronghold is running\n")
+    print("\n  The Christmas games are running\n")
     print(f'  This computer:  http://localhost:{args.port}/')
     if ip:
         print(f'  iPad over VPN:  http://{name or ip}:{args.port}/')
@@ -77,7 +81,7 @@ def main():
             print(f'             or:  http://{ip}:{args.port}/')
     elif not args.local:
         print('  Tailscale was not found, so the iPad cannot connect. Start it, or use --lan.')
-    print('\n  Scratch guide:  add guide/ to the end of either address\n  Stop with Ctrl+C\n', flush=True)
+    print('\n  That is Krampus. Add pip-and-pom/ to the address for the two-player game, or guide/ for the guides.\n  Stop with Ctrl+C\n', flush=True)
     for s in servers[1:]:
         threading.Thread(target=s.serve_forever, daemon=True).start()
     try:

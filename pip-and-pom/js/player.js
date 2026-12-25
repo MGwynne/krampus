@@ -1,0 +1,105 @@
+// ---------------------------------------------------------------------------
+// player.js: one elf. Pip and Pom use exactly the same code, with their own numbers (this.s).
+// ---------------------------------------------------------------------------
+import { PLAYER, REVIVE, SOLO, HEROES, OUTFITS, xpFor } from './config.js';
+import { heroModel } from './models.js';
+import { Paint } from './build.js';
+import { turnTo } from '../../game/js/actor.js';
+import { sfx } from './audio.js';
+import * as T from '../../game/lib/three.module.js';
+
+const DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+export const LEAN = -0.22;                        // everybody leans back a little, so you can see their faces
+export const newStats = () => ({ health: PLAYER.health, maxHealth: PLAYER.health, sword: PLAYER.sword, power: 1, wait: 1, tough: 0, xp: 0, level: 1, item: null, outfit: 'plain', outfits: ['plain'] });
+
+export class Player {
+  constructor(game, i, stats) {
+    this.game = game; this.i = i; this.s = stats; this.radius = PLAYER.radius; this.x = this.z = 0; this.vx = this.vz = 0; this.angle = 0; this.root = new T.Group();
+    this.walk = 0; this.swing = 0; this.swingWait = 0; this.safe = 0; this.itemWait = 0; this.shield = 0; this.down = false; this.downTime = 0; this.revive = 0;
+    this.dash = 0; this.dashWait = 0; this.snowWait = 0; this.guard = true; this.guardWait = 0; this.pushX = this.pushZ = 0; this.flame = false; this.cheer = 0;
+    const ring = new T.Mesh(new T.RingGeometry(0.4, 0.52, 32), new T.MeshBasicMaterial({ color: HEROES[i].color, transparent: true, opacity: 0.9, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.renderOrder = 1; this.root.add(this.ring = ring);
+    const bubble = c => { const b = new T.Mesh(new T.SphereGeometry(0.95, 20, 14), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.32, depthWrite: false })); b.position.y = 0.75; b.visible = false; this.root.add(b); return b; };
+    this.bubble = bubble(0xffd23c); this.halo = bubble(0xfff1a8); this.halo.scale.setScalar(0.86);
+    this.dress();
+  }
+  get outfit() { return this.s.outfit; }
+  get maxHealth() { return this.s.maxHealth + (this.outfit === 'ginger' ? OUTFITS.ginger.health : 0); }
+  get mate() { return this.game.players[1 - this.i]; }             // nobody, when playing alone
+  get name() { return HEROES[this.i].name; }
+  dress() {
+    if (this.model) this.root.remove(this.model); const { root, p } = heroModel(this.i, HEROES[this.i].color, this.outfit); this.model = root; this.p = p; this.paint = new Paint(root); this.root.add(root); root.rotation.x = LEAN;
+    this.s.health = Math.min(this.s.health, this.maxHealth); this.guard = true; this.guardWait = 0;
+  }
+  wear(id) { if (!this.s.outfits.includes(id)) this.s.outfits.push(id); const more = id === 'ginger' && this.outfit !== 'ginger'; this.s.outfit = id; this.dress(); if (more) this.s.health += OUTFITS.ginger.health; this.game.fx.burst(this.x, 0.9, this.z, { n: 26, colors: [0xffc93c, 0xffffff, HEROES[this.i].color], speed: 3, up: 5 }); sfx('outfit'); this.cheer = 1; }
+
+  update(dt) {
+    const { game } = this, input = game.input.of(this.i);
+    this.safe -= dt; this.swingWait -= dt; this.itemWait = Math.max(0, this.itemWait - dt); this.shield -= dt; this.dashWait -= dt; this.snowWait -= dt; this.swing = Math.max(0, this.swing - dt); this.cheer = Math.max(0, this.cheer - dt);
+    if (this.outfit === 'guardian' && !this.guard && (this.guardWait -= dt) <= 0) { this.guard = true; sfx('good'); }
+    if (this.down) { this.updateDown(dt, input); return; }
+    const dir = input.dir, v = dir ? DIR[dir] : [0, 0], icy = game.world.icy(this.x, this.z);
+    // On ice you speed up and stop slowly. Everywhere else it is instant.
+    const grip = icy ? (this.outfit === 'explorer' ? 11 : 3.2) : 60, k = Math.min(1, grip * dt); this.vx += (v[0] * PLAYER.speed - this.vx) * k; this.vz += (v[1] * PLAYER.speed - this.vz) * k;
+    if (dir && this.swing <= 0) this.angle = Math.atan2(v[0], v[1]);
+    this.moving = !!dir;
+    let dx = this.vx * dt, dz = this.vz * dt;
+    if (this.dash > 0) { this.dash -= dt; const f = OUTFITS.reindeer.dashSpeed; dx = Math.sin(this.angle) * f * dt; dz = Math.cos(this.angle) * f * dt; for (const e of game.enemies) if (!e.isBoss && Math.hypot(e.x - this.x, e.z - this.z) < e.radius + 0.8 && !this.bumped.has(e)) { this.bumped.add(e); e.hurt(5, 'dash', this.x, this.z, 11); } game.fx.burst(this.x, 0.2, this.z, { n: 2, colors: [0xffffff, 0xffe27a], speed: 1, up: 1 }); }
+    dx += this.pushX * dt; dz += this.pushZ * dt; this.pushX *= 0.84; this.pushZ *= 0.84;
+    game.puzzle?.push?.(this, dx, dz, dt);
+    game.world.move(this, dx, dz);
+    for (const e of game.enemies) if (e.isBoss && !e.leaping && e.state !== 'dying') { const d = Math.hypot(this.x - e.x, this.z - e.z) || 0.01, over = e.radius + this.radius - d; if (over > 0) game.world.move(this, (this.x - e.x) / d * over, (this.z - e.z) / d * over); }
+
+    if ((input.take('attack') || input.down('attack')) && this.swingWait <= 0) this.attack();
+    if (input.take('item')) game.items.use(this);
+    this.helping = null;
+    if (input.take('use')) { if (this.near) this.near.use(this); else if (this.outfit === 'reindeer' && this.dashWait <= 0) this.startDash(); }
+    const other = this.mate; if (other?.down && this.near == null && input.down('use') && Math.hypot(other.x - this.x, other.z - this.z) < REVIVE.range) { this.helping = other; other.beingHelped = dt; }
+    if (input.take('wardrobe')) game.openWardrobe(this);
+    this.animate(dt);
+  }
+  startDash() { this.dash = OUTFITS.reindeer.dashTime; this.dashWait = OUTFITS.reindeer.wait; this.safe = Math.max(this.safe, 0.4); this.bumped = new Set(); sfx('dash'); }
+  attack() {
+    this.swingWait = PLAYER.swordWait; this.swing = 0.2; this.flip = !this.flip; sfx('swing');
+    const { game } = this, x = this.x + Math.sin(this.angle) * PLAYER.swordReach, z = this.z + Math.cos(this.angle) * PLAYER.swordReach; game.fx.slash(this.x, this.z, this.angle, this.flip);
+    const damage = this.s.sword * (this.outfit === 'master' ? 1.2 : 1);
+    for (const e of [...game.enemies]) if (Math.hypot(e.x - x, e.z - z) < PLAYER.swordRadius + e.radius) e.hurt(damage, 'sword', this.x, this.z);
+  }
+  hurt(damage, fromX, fromZ, { snow = false, by = null } = {}) {
+    const { game } = this; if (this.down || this.safe > 0 || game.state !== 'playing') return false;
+    if (this.shield > 0) { game.fx.text(this.x, 1.8, this.z, 'Ting!', 'xp'); sfx('block'); this.safe = 0.4; return false; }
+    if (this.outfit === 'guardian' && this.guard) { this.guard = false; this.guardWait = OUTFITS.guardian.wait; this.safe = 0.8; game.fx.text(this.x, 1.8, this.z, 'Blocked!', 'xp'); game.fx.burst(this.x, 0.9, this.z, { n: 20, colors: [0xffc93c, 0xffffff], speed: 4 }); sfx('block'); return false; }
+    if (snow && this.outfit === 'explorer') damage *= 0.5;
+    damage = Math.max(1, Math.round(damage - this.s.tough - (this.outfit === 'ginger' ? OUTFITS.ginger.tough : 0)));
+    this.s.health -= damage; this.safe = PLAYER.safeTime; this.paint.flash(); sfx('hurt'); game.fx.text(this.x, 1.8, this.z, damage, 'hurt'); game.fx.bump(0.12, this); game.hud.flash(this.i);
+    const a = Math.atan2(this.x - fromX, this.z - fromZ); this.pushX = Math.sin(a) * 6; this.pushZ = Math.cos(a) * 6;
+    if (this.outfit === 'snowman' && this.snowWait <= 0) { const o = OUTFITS.snowman; this.snowWait = o.wait; game.fx.ring(this.x, this.z, o.range, 0x9fe8ff, 0.5); sfx('ice'); for (const e of game.enemies) if (Math.hypot(e.x - this.x, e.z - this.z) < o.range + e.radius) e.freeze(e.isBoss ? 0.8 : o.time); }
+    if (this.s.health <= 0) this.fall();
+    return true;
+  }
+  fall() { this.s.health = 0; this.down = true; this.downTime = 0; this.revive = 0; this.flame = this.flame && 'kept'; this.shield = this.dash = this.pushX = this.pushZ = this.vx = this.vz = 0; sfx('down'); if (this.mate) this.game.hud.toast(1 - this.i, `${this.name} needs a hug! Hold USE next to ${this.name}.`, 5); else if (this.game.getUps > 0) { this.game.getUps--; this.napping = true; this.game.hud.toast(0, 'Oof! Have a little rest...', 3); } this.game.checkAllDown(); }
+  // Knocked down: sit with stars going round until somebody helps, or until rested.
+  updateDown(dt, input) {
+    this.downTime += dt; input.take('attack'); input.take('use'); input.take('item'); input.take('wardrobe');
+    if (this.beingHelped) { this.revive += dt / REVIVE.hold; this.beingHelped = 0; } else this.revive = this.napping ? this.downTime / SOLO.after : Math.max(0, this.revive - dt);
+    if (this.revive >= 1) this.getUp(REVIVE.health); else if (this.downTime > REVIVE.wakeAfter) this.getUp(REVIVE.wakeHealth);
+    this.animate(dt);
+  }
+  getUp(share) { this.down = this.napping = false; this.s.health = Math.round(this.maxHealth * share); this.safe = 2.5; this.revive = 0; sfx('revive'); this.cheer = 0.8; this.game.fx.burst(this.x, 0.8, this.z, { n: 24, colors: [0xff7aa0, 0xffffff, 0xffc93c], up: 5 }); this.game.fx.text(this.x, 1.8, this.z, 'Hooray!', 'heal'); }
+  heal(n) { if (this.down) return 0; const got = Math.min(Math.round(n), Math.round(this.maxHealth - this.s.health)); if (got > 0) { this.s.health += got; this.game.fx.text(this.x, 1.8, this.z, '+' + got, 'heal'); } return got; }
+  gainXp(n) { this.s.xp += n; while (this.s.xp >= xpFor(this.s.level)) { this.s.level++; this.game.levelUp(this); } }
+
+  animate(dt) {
+    const { p } = this, r = this.root; r.position.set(this.x, 0, this.z); this.paint.update(dt);
+    this.model.rotation.y = turnTo(this.model.rotation.y, this.angle, dt * 16); this.walk += dt * (this.moving ? 13 : 2.4);
+    const s = Math.sin(this.walk), go = this.moving && !this.down ? 0.75 : 0;
+    p.legL.rotation.x = s * go; p.legR.rotation.x = -s * go; p.armL.rotation.x = -s * go; p.armR.rotation.x = s * go - 0.2; p.armL.rotation.z = 0.12; p.armR.rotation.z = -0.12; p.sword.rotation.y = 0;
+    p.body.position.y = go ? Math.abs(Math.cos(this.walk)) * 0.07 : Math.max(0, s) * 0.015; p.body.rotation.x = go * 0.1; p.body.rotation.z = 0; p.cape.rotation.x = go ? 0.45 + s * 0.12 : 0.05; p.head.rotation.z = go ? 0 : s * 0.03;
+    if (this.swing > 0) { const k = 1 - this.swing / 0.2; p.armR.rotation.x = -1.7; p.armR.rotation.z = (this.flip ? 1 : -1) * (1.2 - 2.4 * k); p.body.rotation.x = 0.18; }
+    if (this.dash > 0) { p.body.rotation.x = 0.6; p.armL.rotation.x = p.armR.rotation.x = 1.2; }
+    if (this.cheer > 0) { p.armL.rotation.x = p.armR.rotation.x = -2.8; p.body.position.y = Math.abs(Math.sin(this.cheer * 12)) * 0.25; }
+    if (this.down) { p.body.position.y = -0.2; p.body.rotation.x = -0.35; p.legL.rotation.x = p.legR.rotation.x = -1.4; p.armL.rotation.x = p.armR.rotation.x = 0.3; p.head.rotation.z = Math.sin(this.downTime * 2) * 0.15; }
+    if (p.star) p.star.rotation.y += dt * 2;
+    this.model.visible = this.down || this.safe <= 0 || this.safe > PLAYER.safeTime || Math.floor(this.safe * 14) % 2 === 0;
+    this.bubble.visible = this.shield > 0 && (this.shield > 1 || Math.floor(this.shield * 8) % 2 === 0); this.halo.visible = this.outfit === 'guardian' && this.guard && !this.down;
+  }
+}

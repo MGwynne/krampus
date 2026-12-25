@@ -1,0 +1,72 @@
+// ---------------------------------------------------------------------------
+// hud.js: everything written on top of the picture. Each player has a whole set of their own.
+// ---------------------------------------------------------------------------
+import { HEROES, ITEMS, OUTFITS, UPGRADES, xpFor } from './config.js';
+import { sfx } from './audio.js';
+
+const el = (cls, html = '', parent) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; parent?.appendChild(d); return d; };
+const touching = () => document.body.classList.contains('touch');
+export class HUD {
+  constructor(game) {
+    this.game = game; this.halves = HEROES.map((h, i) => {
+      const root = document.getElementById('half' + i); root.style.setProperty('--me', h.css);
+      const $ = (cls, html) => el(cls, html, root), q = { root, floats: $('floats'), flash: $('flash') };
+      const bar = $('stats', `<div class="badge"><small>${h.name}</small><b></b></div><div class="bars"><div class="bar hp"><i></i><span></span></div><div class="bar xp"><i></i><span></span></div></div><div class="slot item"><em></em><u></u></div><div class="slot outfit"><em></em><u></u></div>`), f = s => bar.querySelector(s);
+      Object.assign(q, { level: f('.badge b'), hp: f('.hp i'), hpText: f('.hp span'), xp: f('.xp i'), xpText: f('.xp span'), item: f('.item'), outfit: f('.outfit'), goal: $('goal'), boss: $('boss', '<b></b><div class="bar"><i></i><s></s></div>'), mate: $('chip mate', `<span>➤</span><em>${HEROES[1 - i].name}</em>`), way: $('chip way', '<span>➤</span>'), prompt: $('prompt', '<kbd></kbd><em></em>'), help: $('help', '<em></em><div class="bar"><i></i></div>'), toast: $('toast'), touch: $('touch', '<div class="pad"><b></b></div><button class="round wardrobe" data-action="wardrobe">👕</button><button class="round use" data-action="use">✋</button><button class="round item" data-action="item">✨</button><button class="round attack" data-action="attack">🍭</button>'), panel: $('chooser hidden') });
+      game.input.bindTouch(i, q.touch.querySelector('.pad'), q.touch.querySelectorAll('button')); q.toastTime = 0; return q;
+    });
+    this.bannerBox = document.getElementById('banner'); this.bannerTime = 0; this.menus = [null, null];
+  }
+  toast(i, text, time = 3.2) { const q = this.halves[i]; q.toast.textContent = text; q.toastTime = time; q.toast.classList.add('on'); }
+  toastAll(text, time) { this.toast(0, text, time); this.toast(1, text, time); }
+  banner(title, text = '', time = 3) { this.bannerBox.innerHTML = '<h2></h2><p></p>'; this.bannerBox.firstChild.textContent = title; this.bannerBox.lastChild.textContent = text; this.bannerBox.classList.add('on'); this.bannerTime = time; }
+  flash(i) { const f = this.halves[i].flash; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
+  clear() { this.halves.forEach(q => { q.toastTime = 0; q.toast.classList.remove('on'); }); this.bannerTime = 0; this.bannerBox.classList.remove('on'); }
+
+  // -------------------------------------------------------- picking a card ---
+  // Each player picks in their own half, with their own keys (or by tapping).
+  choose(i, { title, sub = '', cards, at = 0, onPick, onClose }) {
+    const q = this.halves[i], m = this.menus[i] = { cards, at, onPick, onClose, ready: performance.now() + (this.game.manual ? 0 : onClose ? 150 : 650) };
+    q.panel.innerHTML = `<h2></h2><p></p><div class="cards ${cards.length > 3 ? 'many' : ''}"></div><p class="how"></p>`; q.panel.querySelector('h2').textContent = title; q.panel.querySelector('p').textContent = sub; q.panel.querySelector('.how').innerHTML = touching() ? 'Tap one!' : `<kbd>${this.game.input.name(i, 'left')}</kbd> <kbd>${this.game.input.name(i, 'right')}</kbd> choose &nbsp; <kbd>${this.game.input.name(i, 'attack')}</kbd> take it${onClose ? ` &nbsp; <kbd>${this.game.input.name(i, 'wardrobe')}</kbd> close` : ''}`;
+    cards.forEach((c, k) => { const b = document.createElement('button'); b.className = 'card'; b.innerHTML = '<span></span><b></b><small></small>'; b.children[0].textContent = c.icon; b.children[1].textContent = c.name; b.children[2].textContent = c.text; b.onclick = () => { m.at = k; this.pick(i); }; q.panel.querySelector('.cards').append(b); });
+    q.panel.classList.remove('hidden'); this.mark(i);
+  }
+  mark(i) { this.halves[i].panel.querySelectorAll('.card').forEach((c, k) => { c.classList.toggle('on', k === this.menus[i].at); if (k === this.menus[i].at) c.scrollIntoView?.({ block: 'nearest' }); }); }
+  pick(i) { const m = this.menus[i]; if (!m || performance.now() < m.ready) return; this.close(i); sfx('good'); m.onPick(m.cards[m.at]); }
+  close(i) { this.menus[i] = null; this.halves[i].panel.classList.add('hidden'); }
+  press(i, a) {                                       // a key was pressed while this player is choosing
+    const m = this.menus[i], n = m.cards.length; if (a === 'attack' || (a === 'use' && !m.onClose)) return this.pick(i);
+    if (a === 'wardrobe' && m.onClose) { this.close(i); m.onClose(); return; }
+    const d = { left: -1, right: 1, up: n > 3 ? -3 : -1, down: n > 3 ? 3 : 1 }[a]; if (d) { const to = m.at + d; m.at = Math.abs(d) === 1 ? (to + n) % n : to >= 0 && to < n ? to : m.at; sfx('menu'); this.mark(i); }
+  }
+
+  // ---------------------------------------------------------- every frame ---
+  update(dt) {
+    const { game } = this; if ((this.bannerTime -= dt) <= 0) this.bannerBox.classList.remove('on');
+    const boss = game.boss, set = (e, k, v) => { if (e.dataset[k] !== String(v)) { e.dataset[k] = v; return true; } return false; };
+    this.halves.forEach((q, i) => {
+      const p = game.players[i]; if (!p) return; const s = p.s; if ((q.toastTime -= dt) <= 0) q.toast.classList.remove('on');
+      q.level.textContent = s.level; q.hp.style.width = `${100 * s.health / p.maxHealth}%`; q.hpText.textContent = `❤ ${Math.ceil(s.health)} / ${p.maxHealth}`; q.hp.classList.toggle('low', s.health < p.maxHealth * 0.3);
+      const from = s.level > 1 ? xpFor(s.level - 1) : 0; q.xp.style.width = `${100 * (s.xp - from) / (xpFor(s.level) - from)}%`; q.xpText.textContent = `⭐ ${s.xp} / ${xpFor(s.level)}`;
+      const it = ITEMS[s.item]; if (set(q.item, 'id', s.item)) { q.item.firstChild.textContent = it?.icon || '–'; q.item.title = it?.name || ''; } q.item.classList.toggle('ready', !!it && p.itemWait <= 0); q.item.style.setProperty('--wait', p.itemWait > 0 ? p.itemWait / p.itemTotal : 0); q.item.lastChild.textContent = p.itemWait > 0 ? Math.ceil(p.itemWait) : '';
+      const o = OUTFITS[s.outfit]; if (set(q.outfit, 'id', s.outfit)) { q.outfit.firstChild.textContent = o.icon; q.outfit.title = `${o.name}: ${o.text}`; }
+      const wait = s.outfit === 'guardian' ? (p.guard ? 0 : p.guardWait) : s.outfit === 'reindeer' ? p.dashWait : s.outfit === 'snowman' ? p.snowWait : 0; q.outfit.style.setProperty('--wait', wait > 0 ? wait / o.wait : 0); q.outfit.classList.toggle('ready', !!o.wait && wait <= 0);
+      const goal = game.goalText(); if (set(q.goal, 'text', goal)) q.goal.textContent = goal;
+      q.boss.classList.toggle('on', !!boss && boss.state !== 'sleep' && boss.state !== 'dying'); if (boss) { q.boss.firstChild.textContent = boss.name; q.boss.querySelector('i').style.width = `${100 * Math.max(0, boss.hp) / boss.maxHp}%`; q.boss.classList.toggle('two', boss.cfg.phases === 2); }
+      const mate = p.mate, show = p.down ? 'down' : p.near ? 'use' : mate?.down && Math.hypot(mate.x - p.x, mate.z - p.z) < 1.8 ? 'help' : '';
+      q.prompt.classList.toggle('on', show === 'use' || show === 'help'); if (show === 'use' || show === 'help') { q.prompt.firstChild.textContent = touching() ? '✋' : game.input.name(i, 'use'); q.prompt.lastChild.textContent = show === 'use' ? p.near.label(p) : `Hold to help ${mate.name}`; }
+      q.help.classList.toggle('on', p.down || mate?.revive > 0); if (p.down) { q.help.firstChild.textContent = p.napping ? 'Getting up...' : !mate ? '' : p.revive > 0 ? 'Help is here!' : `${mate.name} can help you up!`; q.help.querySelector('i').style.width = `${100 * p.revive}%`; } else if (mate?.revive > 0) { q.help.firstChild.textContent = `Helping ${mate.name}...`; q.help.querySelector('i').style.width = `${100 * mate.revive}%`; }
+      q.touch.querySelector('.use').classList.toggle('ready', show === 'use' || show === 'help');
+    });
+  }
+  // Arrows at the edge of the view: one to the other elf when far away, one to the next thing to do.
+  place(i, toScreen, w, h) {
+    const q = this.halves[i], { game } = this, p = game.players[i], mate = p.mate, me = toScreen(p.x, 0.8, p.z), top = 120, low = 30;
+    const edge = (chip, x, z, y, always) => { const s = toScreen(x, y, z), seen = s.x > 24 && s.x < w - 24 && s.y > top && s.y < h - low; if (seen && !always) { chip.classList.remove('on'); return; } const a = Math.atan2(s.y - me.y, s.x - me.x), dx = Math.cos(a), dy = Math.sin(a), k = Math.min(dx > 0 ? (w - 44 - me.x) / dx : dx < 0 ? (44 - me.x) / dx : 1e9, dy > 0 ? (h - low - 24 - me.y) / dy : dy < 0 ? (top + 20 - me.y) / dy : 1e9); const r = always ? Math.min(k, Math.min(w, h) * 0.2, Math.hypot(s.x - me.x, s.y - me.y) - 34) : k; if (always && r < 40) { chip.classList.remove('on'); return; } chip.classList.add('on'); chip.style.transform = `translate(${me.x + dx * r}px,${me.y + dy * r}px) translate(-50%,-50%)`; chip.firstChild.style.transform = `rotate(${a}rad)`; };
+    if (game.state !== 'playing') { q.mate.classList.remove('on'); q.way.classList.remove('on'); } else {
+      if (mate) { edge(q.mate, mate.x, mate.z, 0.8, false); q.mate.classList.toggle('sos', mate.down); } else q.mate.classList.remove('on'); const g = !p.down && game.goalOf[i]; if (g) edge(q.way, g.x, g.z, 0.3, true); else q.way.classList.remove('on');
+    }
+    const at = toScreen(p.x, 2.35, p.z); q.prompt.style.transform = `translate(${Math.max(80, Math.min(w - 80, at.x))}px,${Math.max(top, at.y)}px) translate(-50%,-100%)`; q.help.style.transform = `translate(${me.x}px,${me.y + 40}px) translate(-50%,0)`;
+  }
+  upgradeCards(ids) { return ids.map(id => ({ id, ...UPGRADES[id] })); }
+}

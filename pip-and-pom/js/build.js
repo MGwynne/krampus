@@ -1,0 +1,84 @@
+// ---------------------------------------------------------------------------
+// build.js: makes things cheap to draw. Two views means everything is drawn twice,
+// so all the little shapes that move together are melted into one coloured shape.
+// The shape tools (add, pivot...) are the ones the Krampus game uses.
+// ---------------------------------------------------------------------------
+import * as T from '../../game/lib/three.module.js';
+import { FX } from '../../game/js/fx.js';
+
+export const SOLID = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+export const GLOW = new T.MeshBasicMaterial({ vertexColors: true }); GLOW.userData.shared = true;
+const CLEAR = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, transparent: true, opacity: 0.5, depthWrite: false });
+const WHITE = new T.MeshBasicMaterial({ color: 0xffffff }), ICE = new T.MeshStandardMaterial({ color: 0x8fdcff, roughness: 0.15, emissive: 0x2a6f9c, emissiveIntensity: 0.5 });
+WHITE.userData.shared = true;
+
+function join(list, material) {
+  const parts = list.map(([mesh, m]) => ({ g: (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()).applyMatrix4(m), c: mesh.material.color }));
+  const total = parts.reduce((n, q) => n + q.g.attributes.position.count, 0), pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 3);
+  let at = 0;
+  for (const { g, c } of parts) {
+    pos.set(g.attributes.position.array, at * 3); nor.set(g.attributes.normal.array, at * 3);
+    for (let i = 0, n = g.attributes.position.count; i < n; i++) col.set([c.r, c.g, c.b], (at + i) * 3);
+    at += g.attributes.position.count; g.dispose();
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); geo.setAttribute('color', new T.BufferAttribute(col, 3));
+  const mesh = new T.Mesh(geo, material); mesh.castShadow = material === SOLID; mesh.receiveShadow = material === SOLID;
+  return mesh;
+}
+// Melt everything under root. Parts listed in "keep" stay separate, so they can still move.
+export function melt(root, keep = []) {
+  const kept = new Set([root]);
+  for (let k of keep) for (; k && k !== root; k = k.parent) kept.add(k);
+  const piles = new Map([...kept].map(k => [k, new Map()]));
+  const visit = (node, owner, m) => {
+    if (node.userData.outline) return;
+    if (node.isMesh) { const f = node.material, mat = f.transparent ? CLEAR : f.emissiveIntensity >= 0.7 && f.emissive?.getHex() ? GLOW : SOLID, pile = piles.get(owner); if (!pile.has(mat)) pile.set(mat, []); pile.get(mat).push([node, m]); }
+    for (const c of node.children) { if (kept.has(c)) visit(c, c, new T.Matrix4()); else { c.updateMatrix(); visit(c, owner, m.clone().multiply(c.matrix)); } }
+  };
+  visit(root, root, new T.Matrix4());
+  for (const k of kept) for (const c of [...k.children]) if (!kept.has(c)) k.remove(c);
+  for (const [k, pile] of piles) for (const [mat, list] of pile) k.add(join(list, mat));
+  return root;
+}
+// Build a character once, then hand out copies that share its shapes.
+const models = new Map();
+export function copyOf(key, make) {
+  if (!models.has(key)) { const { root, p } = make(); melt(root, Object.values(p).flat()); models.set(key, { root, p }); }
+  const { root, p } = models.get(key), from = [], to = [], copy = root.clone(true);
+  root.traverse(o => from.push(o)); copy.traverse(o => to.push(o));
+  const same = v => Array.isArray(v) ? v.map(same) : to[from.indexOf(v)];
+  return { root: copy, p: Object.fromEntries(Object.entries(p).map(([k, v]) => [k, same(v)])) };
+}
+// Turns a character white for a blink, or icy blue while frozen.
+export class Paint {
+  constructor(root) { this.list = []; this.t = 0; this.ice = false; root.traverse(m => { if (m.isMesh) this.list.push([m, m.material]); }); }
+  flash() { this.t = 0.09; this.show(); }
+  freeze(on) { this.ice = on; this.show(); }
+  show() { for (const [m, own] of this.list) m.material = this.t > 0 ? WHITE : this.ice ? ICE : own; }
+  update(dt) { if (this.t > 0 && (this.t -= dt) <= 0) this.show(); }
+}
+
+// Sparks, warnings and explosions come from the Krampus game. Two things differ with two views:
+// floating words appear in both, and only the players nearby feel the ground shake.
+export class Effects extends FX {
+  constructor(scene, layers, players) { super(scene, layers[0]); this.layers = layers; this.players = players; this.shakes = [0, 0]; }
+  text(x, y, z, msg, cls = '') {
+    const els = this.layers.map(l => { const e = document.createElement('div'); e.className = 'float ' + cls; e.textContent = msg; l.appendChild(e); return e; });
+    this.texts.push({ els, el: { remove: () => els.forEach(e => e.remove()) }, x: x + Math.random() * 0.3 - 0.15, y, z, t: 0 });
+  }
+  placeText(i, toScreen) {
+    for (const t of this.texts) {
+      const s = toScreen(t.x, t.y + t.t * 0.9, t.z), st = t.els[i].style;
+      st.display = s.seen ? '' : 'none'; if (!s.seen) continue;
+      st.transform = `translate(${s.x}px,${s.y}px) translate(-50%,-50%) scale(${1 + 2 * Math.max(0, 0.2 - t.t)})`; st.opacity = Math.min(1, (0.9 - t.t) * 3);
+    }
+  }
+  bump(amount, at) { this.players().forEach((p, i) => { if (!at || Math.hypot(p.x - at.x, p.z - at.z) < 11) this.shakes[i] = Math.max(this.shakes[i], amount); }); }
+  update(dt) { super.update(dt); this.shakes = this.shakes.map(s => Math.max(0, s - dt * 0.9)); }
+  drop(obj) {
+    if (!obj) return;
+    this.scene.remove(obj);
+    obj.traverse(m => { if (m.isMesh && m.material.isMeshBasicMaterial && !m.material.userData.shared) { m.geometry.dispose(); m.material.dispose(); } });
+  }
+}

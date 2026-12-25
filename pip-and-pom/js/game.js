@@ -1,0 +1,225 @@
+// ---------------------------------------------------------------------------
+// game.js: the main loop, and the rules that join everything together.
+//
+// There is ONE world with ONE list of enemies, chests and doors. Two cameras look at it,
+// one for each elf (or one camera, when playing alone). game.state is always one of:
+//   title, playing, cards (level-up), paused, fallen (everybody is down), victory
+//
+// step() runs the rules, draw() draws the picture.
+// ---------------------------------------------------------------------------
+import * as T from '../../game/lib/three.module.js';
+import { SOLO, HEROES, ITEMS, OUTFITS, OUTFIT_ORDER, UPGRADES, ROOM_CHEST_CHANCE, HEART_DROP, ROOM_CLEAR_HEAL, STAR_XP } from './config.js';
+import { FLOORS } from './floors.js';
+import { World } from './world.js';
+import { Player, newStats } from './player.js';
+import { Enemy } from './enemies.js';
+import { Boss } from './bosses.js';
+import { Items } from './items.js';
+import { makePuzzle } from './puzzles.js';
+import { Effects } from './build.js';
+import { chest, thing } from './models.js';
+import { HUD } from './hud.js';
+import { Input, ACTIONS, LABELS } from './input.js';
+import { inside, pick } from '../../game/js/actor.js';
+import { sfx, music, tickMusic, unlock, toggleMute, muted } from './audio.js';
+
+const $ = id => document.getElementById(id), SAVES = { 1: 'pip-and-pom-save-1', 2: 'pip-and-pom-save-2' }, COUNT = 'pip-and-pom-players', SCREENS = ['title', 'controls', 'pause', 'fallen', 'victory'];
+// One player and two players each have their own saved game.
+const load = count => { try { const s = JSON.parse(localStorage.getItem(SAVES[count])); return s && FLOORS[s.floor] && s.stats?.length === count && s.stats.every(q => q.health >= 0 && OUTFITS[q.outfit]) ? s : null; } catch { return null; } };
+const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
+
+export class Game {
+  constructor() {
+    const r = this.renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.12;
+    this.scene = new T.Scene(); this.cameras = [0, 1].map(() => new T.PerspectiveCamera(32, 1, 1, 90)); this.looks = [new T.Vector3(), new T.Vector3()];
+    this.sky = new T.HemisphereLight(0xffffff, 0x888888, 1.9); this.sun = new T.DirectionalLight(0xffffff, 2.3); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.04; Object.assign(this.sun.shadow.camera, { left: -13, right: 13, top: 14, bottom: -14, near: 1, far: 50 }); this.scene.add(this.sky, this.sun, this.sun.target);
+    this.players = []; this.enemies = []; this.things = []; this.pickups = []; this.timers = []; this.extras = []; this.dangers = []; this.goalOf = [null, null]; this.clock = 0; this.state = 'title'; this.size = { w: 1, h: 1 }; this.quality = Math.min(devicePixelRatio || 1, 2);
+    this.count = 2; try { if (localStorage.getItem(COUNT) === '1') this.count = 1; } catch { /* private mode */ }
+    this.input = new Input(); this.hud = new HUD(this); this.items = new Items(this); this.fx = new Effects(this.scene, this.hud.halves.map(q => q.floats), () => this.players);
+    this.bindMenus(); addEventListener('resize', () => this.resize()); this.input.solo = this.solo; document.body.classList.toggle('solo', this.solo); this.resize(); this.title();
+  }
+  get solo() { return this.count === 1; }
+  fresh() { return Array.from({ length: this.count }, newStats); }
+  setCount(n) { this.count = n; this.input.solo = n === 1; try { localStorage.setItem(COUNT, n); } catch { /* private mode */ } document.body.classList.toggle('solo', n === 1); this.title(); }
+  after(seconds, fn) { this.timers.push({ t: seconds, fn }); }
+
+  // -------------------------------------------------------------- the rules ---
+  step(dt) {
+    this.clock += dt;
+    if (this.state === 'title') { this.world.update(dt); this.fx.update(dt); this.players.forEach(p => { p.moving = false; p.animate(dt); }); if (Math.random() < dt * 0.25) pick(this.players).cheer = 1; return; }
+    if (!['playing', 'fallen', 'victory'].includes(this.state)) return;          // paused, or choosing a card: nothing moves
+    this.dangers = this.dangers.filter(d => d.end > this.clock - 0.05);
+    this.players.forEach((p, i) => { p.room = this.world.roomAt(p.x, p.z) || p.room; p.near = p.down ? null : this.nearest(p); if (this.state === 'playing' && !this.hud.menus[i]) p.update(dt); else { p.moving = false; if (this.state === 'victory') p.cheer = Math.max(p.cheer, 0.5); p.animate(dt); } });
+    if (this.state !== 'victory') for (const e of [...this.enemies]) e.update(dt);
+    this.spread(); this.items.update(dt); this.puzzle.update(dt); this.world.update(dt); this.fx.update(dt); this.stepPickups(dt);
+    for (const t of this.things) t.tick?.(dt); this.things = this.things.filter(t => !t.gone);
+    for (const t of [...this.timers]) if ((t.t -= dt) <= 0) { this.timers.splice(this.timers.indexOf(t), 1); t.fn(); }
+    if (this.state !== 'playing') return;
+    for (const p of this.players) { const r = p.room; if (!p.down && !r.awake && !r.cleared && p.x > r.x0 - 0.2 && p.x < r.x1 + 0.2 && p.z > r.z0 - 0.2 && p.z < r.z1 + 0.2) this.wake(r); }
+    if ((this.goalWait = (this.goalWait || 0) - dt) <= 0) { this.goalWait = 0.25; this.goalOf = this.players.map(p => this.findGoal(p)); }
+    this.levelCards();
+  }
+  spread() {                                       // minions do not stand on top of each other
+    const L = this.enemies; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (a.room !== b.room) continue; const d = Math.hypot(a.x - b.x, a.z - b.z) || 0.01, over = a.radius + b.radius - d; if (over > 0) { const x = (a.x - b.x) / d * over / 2, z = (a.z - b.z) / d * over / 2; if (!a.isBoss) this.world.move(a, x, z); if (!b.isBoss) this.world.move(b, -x, -z); } }
+  }
+  strike(shape, damage, by) { for (const p of this.players) if (!p.down && inside(shape, p.x, p.z)) p.hurt(damage, by.x, by.z, { snow: by.cfg?.snow }); }
+  nearest(p) { let best = null, far = 99; for (const t of this.things) { const d = Math.hypot(t.x - p.x, t.z - p.z); if (d < (t.range || 1.5) && d < far && t.label(p)) { best = t; far = d; } } return best; }
+  addThing(t) { this.things.push(t); return t; }
+
+  // ------------------------------------------------------- floors and rooms ---
+  build(i) {
+    this.clear(); this.floorIndex = i; this.floor = FLOORS[i]; this.world = new World(this.floor, i * 10 + 1); const t = this.world.theme; this.scene.add(this.world.group); this.scene.background = new T.Color(t.bg); this.scene.fog = new T.Fog(t.bg, 34, 62); this.sky.color.set(t.sky); this.sky.groundColor.set(t.earth); this.sun.color.set(t.sun);
+    const at = this.world.mark('@'); this.players = this.stats.map((s, k) => { const p = new Player(this, k, s); p.x = at.x; p.z = at.z + (this.solo ? 0 : k ? 0.75 : -0.75); p.room = at.room; this.scene.add(p.root); p.animate(0); return p; }); this.players.forEach((p, k) => this.looks[k].set(p.x, 0, p.z));
+  }
+  clear() {
+    this.fx.clear(); this.items.clear(); if (this.world) { this.scene.remove(this.world.group); this.world.dispose(); } this.boss?.aura && this.scene.remove(this.boss.aura); this.boss?.ride && this.scene.remove(this.boss.ride);
+    for (const o of [...this.players.map(p => p.root), ...this.enemies.map(e => e.root), ...this.pickups.map(p => p.obj), ...this.extras]) this.scene.remove(o);
+    this.enemies = []; this.things = []; this.pickups = []; this.timers = []; this.extras = []; this.dangers = []; this.boss = null; this.exit = null; this.goalOf = [null, null]; this.hud.close(0); this.hud.close(1); this.hud.clear();
+  }
+  startFloor(i) {
+    this.stats.forEach(s => { s.health = s.maxHealth + (s.outfit === 'ginger' ? OUTFITS.ginger.health : 0); }); this.pending = [0, 0]; this.getUps = SOLO.getUps; this.build(i); this.save(); this.state = 'playing'; this.screen(null); document.body.classList.add('in-game'); this.input.letGo();
+    for (const room of Object.values(this.world.rooms)) for (const m of room.marks) { if (this.floor.minions[m.ch]) this.addEnemy(this.floor.minions[m.ch], m.x, m.z, room); if (m.ch === 'X') { this.boss = new Boss(this, this.floor.boss, m.x, m.z, room); this.enemies.push(this.boss); this.scene.add(this.boss.root); } if (m.ch === 'G') this.addChest(m, [`item:${this.floor.gift}`]); }
+    this.puzzle = makePuzzle(this); for (const r of Object.values(this.world.rooms)) if (!this.enemies.some(e => e.room === r)) this.clearRoom(r, true);
+    music('dungeon'); this.hud.banner(`Floor ${i + 1}`, this.floor.name); this.after(2.8, () => this.hud.toastAll(this.floor.intro, 4.5)); $('fade').classList.remove('go'); void $('fade').offsetWidth; $('fade').classList.add('go');
+  }
+  save(floor = this.floorIndex) { this.best = Math.max(this.best || 0, floor); try { localStorage.setItem(SAVES[this.count], JSON.stringify({ floor, best: this.best, won: !!this.won, stats: this.stats })); } catch { /* private mode */ } }
+  wake(room) {
+    room.awake = true; for (const e of this.enemies) if (e.room === room && e.state === 'sleep') { if (e.isBoss) e.start(); else e.set('walk'); }
+    if (room.boss) { music('boss'); sfx('intro'); this.hud.banner(this.boss.name, ['The biggest elf ever!', 'Tiny, but super fast!', 'Watch out, he rolls!', 'Step aside when it charges!', 'The last one. Be brave!'][this.floorIndex]); }
+  }
+  clearRoom(room, quiet = false) {
+    room.cleared = true; let moved = false; for (const d of Object.values(room.doors)) if (!d.lock || this.puzzle.solved) moved = this.world.setDoor(d, true) || moved;
+    if (quiet) return; if (moved) sfx('door'); this.hud.toastAll('Hooray! Room clear!'); this.players.forEach(p => p.heal(ROOM_CLEAR_HEAL));
+    const k = room.marks.find(m => m.ch === 'k'); if (k && Math.random() < ROOM_CHEST_CHANCE) this.after(0.5, () => this.addChest(k, [pick(['heart', 'star', 'item'])], true));
+  }
+  puzzleSolved() {
+    const d = this.puzzle.door; if (d.a.cleared) { this.world.setDoor(d, true); sfx('door'); } this.hud.banner('You did it!', this.floor.puzzle.done); this.players.forEach(p => { p.cheer = 1; });
+    const m = this.world.mark('C'); if (m) this.addChest(m, this.floor.puzzlePrize === 'items' ? ['item', 'star'] : [`outfit:${this.floor.puzzlePrize}`], true, true);
+  }
+  addEnemy(type, x, z, room) { const e = new Enemy(this, type, x, z, room); this.enemies.push(e); this.scene.add(e.root); return e; }
+  enemyDefeated(e) {
+    this.enemies = this.enemies.filter(q => q !== e); if (e.isBoss) return; this.players.forEach(p => p.gainXp(e.cfg.xp)); this.fx.text(e.x, 1.1, e.z, `+${e.cfg.xp} ⭐`, 'xp');
+    if (Math.random() < HEART_DROP.chance) this.drop('heart', e.x, e.z); this.after(0.05, () => { if (!e.room.cleared && !e.room.boss && !this.enemies.some(q => q.room === e.room)) this.clearRoom(e.room); });
+  }
+  bossDefeated(b) {
+    this.enemies = this.enemies.filter(e => e !== b); for (const e of [...this.enemies]) if (e.room === b.room) { e.cfg = { ...e.cfg, xp: 0, splits: null }; e.defeat(); } this.items.clear(); this.dangers = []; music(''); this.players.forEach(p => { if (p.down) p.getUp(0.5); p.safe = Math.max(p.safe, 2.5); p.shield = 0; });
+    this.after(2.8, () => {
+      const r = b.room, last = this.floorIndex === FLOORS.length - 1; r.cleared = true; this.players.forEach(p => p.gainXp(b.cfg.xp)); this.hud.banner(`${b.name} is beaten!`, `+${b.cfg.xp} stars${this.solo ? '' : ' each'}`); music('victory'); this.addChest({ x: r.x, z: r.z + 1.5, room: r }, last ? ['star', 'heart'] : [`outfit:${this.floor.bossPrize}`, 'heart'], true, true, last ? () => this.after(2.2, () => this.win()) : null);
+      if (last) return; const e = this.exit = { x: r.x, z: r.z0 + 1.2, room: r }, o = thing('arch'); o.position.set(e.x, 0, e.z); o.scale.setScalar(1.25); this.scene.add(o); this.extras.push(o); this.fx.explosion(e.x, e.z, 1.6, [0xffc93c, 0x4be07a, 0xffffff]); this.addThing({ ...e, range: 1.9, label: () => 'Next floor', use: () => this.nextFloor() });
+    });
+  }
+  nextFloor() { this.pickups.filter(q => q.kind === 'outfit').forEach(q => this.collect(this.players[q.owner], q)); sfx('bells'); this.startFloor(this.floorIndex + 1); }
+  checkAllDown() { if (this.players.every(p => p.down && !p.napping) && this.state === 'playing') { this.state = 'fallen'; music(''); this.after(1.6, () => { if (this.state === 'fallen') this.screen('fallen'); }); } }
+  win() { if (this.state === 'victory') return; this.won = true; this.save(0); this.state = 'victory'; music('victory'); this.hud.close(0); this.hud.close(1); $('win-text').textContent = this.stats.map((s, i) => `${HEROES[i].name}: level ${s.level}, ${s.outfits.length - 1} of 6 outfits`).join('   ·   '); this.screen('victory'); const party = () => { if (this.state !== 'victory') return; const p = pick(this.players); this.fx.burst(p.x + Math.random() * 8 - 4, 3, p.z + Math.random() * 6 - 4, { n: 40, colors: [0xff4b5c, 0xffc93c, 0x4be07a, 0x4da6ff], speed: 6, up: 6, life: 1.6 }); this.after(0.5, party); }; party(); }
+
+  // ----------------------------------------------------- chests and rewards ---
+  // Everything comes in twos, one for each elf, so there is nothing to argue about.
+  addChest(m, what, pop = false, gold = pop, then) {
+    const { root, p } = chest(gold), c = { x: m.x, z: m.z, room: m.room, open: false }; root.position.set(m.x, 0, m.z); root.scale.setScalar(1.25); this.scene.add(root); this.extras.push(root); this.world.bumpers.push({ x: m.x, z: m.z, r: 0.5 });
+    if (pop) { sfx('chestPop'); this.fx.burst(m.x, 0.6, m.z, { n: 20, colors: [0xffc93c, 0xffffff], up: 6 }); for (const q of this.players) this.world.move(q, 0, 0); }
+    return this.addThing({ ...c, chest: true, range: 1.8, label: () => 'Open', use: () => { const t = this.things.find(q => q.x === m.x && q.z === m.z && q.chest); if (!t || t.gone) return; t.gone = true; sfx('chest'); this.fx.play(null, 0.35, k => { p.lid.rotation.x = -1.9 * k; }); this.fx.burst(m.x, 0.8, m.z, { n: 30, colors: [0xffc93c, 0xffffff, 0xff7aa0], up: 7 }); what.forEach((w, n) => this.give(w, m, n)); then?.(); } });
+  }
+  give(what, m, n) {
+    const [kind, name] = what.split(':'), id = kind === 'item' ? name || pick(Object.keys(ITEMS)) : null;
+    this.players.forEach((p, i) => {
+      const x = m.x + (i ? 1 : -1) * (1.2 + n * 0.5), z = m.z + 0.7 + n * 0.6; if (kind !== 'outfit') { this.drop(kind, x, z, { id, owner: kind === 'star' ? i : undefined }); return; }
+      // Missed one before? You get that one first, so nothing is lost for ever.
+      const want = OUTFIT_ORDER.slice(0, OUTFIT_ORDER.indexOf(name) + 1).filter(o => !p.s.outfits.includes(o)), get = want.includes(name) ? name : want[0]; if (get) this.drop('outfit', x, z, { id: get, owner: i }); else this.drop('star', x, z, { owner: i });
+    });
+  }
+  drop(kind, x, z, { id, owner } = {}) {
+    const obj = new T.Group(), at = this.world.freeSpot(x, z, 0.3); if (kind === 'heart') obj.add(thing('heart')); if (kind === 'star') obj.add(thing('star')); if (kind === 'item') { const o = thing({ snowball: 'snowball', heart: 'heart', shield: 'bigstar', bomb: 'mint' }[id]); o.scale.multiplyScalar(id === 'heart' ? 1.4 : 1.2); obj.add(o); } if (kind === 'outfit') { const o = thing('box' + (owner ? 2 : 1)); o.scale.setScalar(0.75); obj.add(o); }
+    const ring = owner !== undefined ? HEROES[owner].color : kind === 'item' ? 0xffe27a : 0xffffff, m = new T.Mesh(new T.RingGeometry(0.42, 0.55, 28), new T.MeshBasicMaterial({ color: ring, transparent: true, opacity: 0.9, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; const base = new T.Group(); base.add(obj, m); base.position.set(at.x, 0, at.z); this.scene.add(base);
+    const q = { kind, id, owner, ...at, obj: base, model: obj, t: 0 }; this.pickups.push(q);
+    if (kind === 'item') this.addThing(q.thing = { x: at.x, z: at.z, range: 1.1, label: p => q.t > 0.5 && p.s.item !== id ? `Take ${ITEMS[id].name}` : '', use: p => this.collect(p, q) }); return q;
+  }
+  stepPickups(dt) {
+    for (const q of [...this.pickups]) { q.t += dt; q.model.position.y = 0.55 + Math.sin(q.t * 3) * 0.08 + Math.max(0, 0.4 - q.t) * 3; q.model.rotation.y += dt * 1.6; if (q.t < 0.5) continue; for (const p of this.players) if (!p.down && (q.owner === undefined || q.owner === p.i) && Math.hypot(p.x - q.x, p.z - q.z) < 0.85 && (q.kind !== 'item' || !p.s.item) && !(q.kind === 'heart' && p.s.health >= p.maxHealth)) { this.collect(p, q); break; } }
+  }
+  collect(p, q) {
+    if (!this.pickups.includes(q)) return; this.pickups = this.pickups.filter(o => o !== q); this.scene.remove(q.obj); if (q.thing) q.thing.gone = true;
+    if (q.kind === 'heart') { p.heal(HEART_DROP.heal); sfx('heal'); } if (q.kind === 'star') { this.fx.text(p.x, 2, p.z, `+${STAR_XP} ⭐`, 'xp'); p.gainXp(STAR_XP); sfx('item'); }
+    if (q.kind === 'item') { const old = p.s.item; p.s.item = q.id; p.itemWait = 0; sfx('item'); this.hud.toast(p.i, `${ITEMS[q.id].icon} ${ITEMS[q.id].name}! Press ${this.input.name(p.i, 'item')}. ${ITEMS[q.id].text}`, 4.5); if (old && old !== q.id) this.drop('item', q.x, q.z, { id: old }); }
+    if (q.kind === 'outfit') { p.wear(q.id); this.hud.toast(p.i, `${OUTFITS[q.id].icon} ${OUTFITS[q.id].name}! ${OUTFITS[q.id].text}`, 5); }
+  }
+
+  // ------------------------------------------------- level-ups and wardrobe ---
+  levelUp(p) { this.pending[p.i]++; this.fx.text(p.x, 2.3, p.z, 'Level up!', 'heal'); this.fx.ring(p.x, p.z, 1.6, 0xffc93c); sfx('level'); this.calmAt = this.clock + 0.9; }
+  get fighting() { return this.enemies.some(e => e.room.awake) || this.world.rooms.boss.awake && !this.world.rooms.boss.cleared; }
+  levelCards() {                                  // wait until nobody is fighting, then stop the game while both choose
+    if (!(this.pending[0] || this.pending[1]) || this.fighting || this.clock < this.calmAt || this.hud.menus.some(Boolean)) return;
+    this.state = 'cards'; this.players.forEach((p, i) => { if (!this.pending[i]) { this.hud.toast(i, `${this.players[1 - i].name} is choosing...`); return; } this.pending[i]--; this.hud.choose(i, { title: 'Level up!', sub: `${p.name} is now level ${p.s.level - this.pending[i]}. Pick one!`, cards: this.hud.upgradeCards(shuffle(Object.keys(UPGRADES)).slice(0, 3)), onPick: c => { UPGRADES[c.id].use(p.s); p.cheer = 1; if (!this.hud.menus[1 - i]) { this.state = 'playing'; this.calmAt = this.clock + 0.3; this.input.letGo(); } else this.hud.toast(i, `Waiting for ${this.players[1 - i].name}...`, 60); } }); });
+  }
+  openWardrobe(p) {
+    if (this.enemies.some(e => e.room === p.room && e.room.awake)) { sfx('no'); this.hud.toast(p.i, 'Not now! Clear the room first.'); return; }
+    this.hud.choose(p.i, { title: 'Wardrobe', sub: `What will ${p.name} wear?`, cards: p.s.outfits.map(id => ({ id, ...OUTFITS[id] })), at: p.s.outfits.indexOf(p.s.outfit), onPick: c => { this.input.of(p.i).pressed.clear(); if (c.id !== p.s.outfit) p.wear(c.id); }, onClose: () => this.input.of(p.i).pressed.clear() });
+  }
+
+  // ------------------------------------------------------ what to do next? ---
+  // The golden arrow. It is the same question the test robots ask.
+  findGoal(p) {
+    const mate = this.players[1 - p.i], R = Object.values(this.world.rooms), z = this.puzzle; if (mate?.down) return this.route(p, { x: mate.x, z: mate.z, room: mate.room, help: true }); if (p.room.awake && !p.room.cleared) return null;
+    const mine = this.pickups.find(q => q.kind === 'outfit' && q.owner === p.i), box = this.things.filter(t => t.chest && !t.gone), list = [mine && { ...mine, room: this.world.roomAt(mine.x, mine.z) }, ...box.map(t => ({ x: t.x, z: t.z, room: t.room, use: true })), this.exit && { ...this.exit, use: true }, !z.solved && { use: true, ...z.next(p) }, ...R.filter(r => !r.cleared && !r.boss).map(r => ({ x: r.x, z: r.z, room: r })), z.solved && !this.world.rooms.boss.cleared && { ...this.world.rooms.boss, room: this.world.rooms.boss }];
+    for (const g of list) if (g?.room) { const way = this.route(p, g); if (way) return way; } return null;
+  }
+  route(p, g) {                                   // which open door is on the way?
+    if (g.room === p.room) return g; const seen = new Set([p.room]), todo = [[p.room, null]];
+    while (todo.length) { const [r, first] = todo.shift(); for (const [side, d] of Object.entries(r.doors)) { const to = d.a === r ? d.b : d.a; if (!d.open || seen.has(to)) continue; seen.add(to); const f = first || { x: d.x + { e: 1.2, w: -1.2 }[side] || d.x, z: d.z + { s: 1.2, n: -1.2 }[side] || d.z, door: d, side }; if (to === g.room) return f; todo.push([to, f]); } } return null;
+  }
+  goalText() {
+    const z = this.puzzle, r = this.world?.rooms.boss; if (!z || !r) return ''; if (r.cleared) return this.floorIndex === 4 ? '🎁 Open the big chest!' : '🎁 Open the chest, then go through the arch'; if (r.awake) return ''; if (z.solved) return `🚪 Find ${this.boss.name}!`; if (z.hasKey) return `🔑 ${this.floor.puzzle.open}`; return `${z.icons()} ${this.floor.puzzle.goal}`;
+  }
+
+  // ---------------------------------------------------------------- screens ---
+  screen(id) { for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id); this.open = id; if (id) this.focus(0); }
+  buttons() { return this.open ? [...$(this.open).querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent) : []; }
+  focus(k) { const B = this.buttons(); B.forEach((b, i) => b.classList.toggle('picked', i === k)); this.at = k; }
+  title() {
+    const s = load(this.count); this.stats = s ? s.stats : this.fresh(); this.best = s?.best || 0; this.won = !!s?.won; this.state = 'title'; this.build(0); document.body.classList.remove('in-game'); music('title'); this.players.forEach((p, i) => { p.angle = 0; p.x = 8 + (this.solo ? 0 : i ? 1 : -1); p.z = 18; });
+    $('btn-continue').hidden = !s; if (s) $('btn-continue').querySelector('small').textContent = s.won && !s.floor ? 'Play again with all your outfits' : `Floor ${s.floor + 1}: ${FLOORS[s.floor].name}`; $('floors').hidden = !this.best; $('floor-list').replaceChildren(...FLOORS.slice(0, (this.won ? 4 : this.best) + 1).map((f, i) => { const b = document.createElement('button'); b.textContent = i + 1; b.title = f.name; b.onclick = () => this.startFloor(i); return b; })); for (const n of [1, 2]) $('btn-' + n).classList.toggle('chosen', n === this.count); $('fallen-text').textContent = this.solo ? 'Time for a cuddle and a mince pie.' : 'Both elves need a cuddle and a mince pie.'; this.showKeys(); this.screen('title'); this.focus(this.buttons().findIndex(b => b.classList.contains('go')));
+  }
+  showKeys() {
+    document.querySelectorAll('.keylist').forEach(box => { const i = Number(box.dataset.player), k = a => `<kbd>${this.input.name(i, a)}</kbd>`; box.style.setProperty('--me', HEROES[i].css); box.innerHTML = `<h3>${HEROES[i].name}</h3><p>${['up', 'left', 'down', 'right'].map(k).join('')} move</p><p>${k('attack')} sword</p><p>${k('item')} special item</p><p>${k('use')} use, open, help</p><p>${k('wardrobe')} wardrobe</p>`; });
+    document.querySelectorAll('.rebind').forEach(box => { const i = Number(box.dataset.player); box.style.setProperty('--me', HEROES[i].css); box.replaceChildren(Object.assign(document.createElement('h3'), { textContent: HEROES[i].name }), ...ACTIONS.map(a => { const b = document.createElement('button'); b.innerHTML = `<span>${LABELS[a]}</span><kbd>${this.input.name(i, a)}</kbd>`; b.onclick = () => { b.classList.add('wait'); b.lastChild.textContent = 'press a key'; this.input.catching = code => { if (/^(Control|Alt|Meta|Escape|Tab|F\d)/.test(code || '')) $('key-note').textContent = 'That key belongs to the browser. Please pick another.'; else if (code) this.input.bind(i, a, code); const at = this.at; this.showKeys(); this.focus(at); }; }; return b; })); });
+  }
+  bindMenus() {
+    const on = (id, fn) => { $(id).onclick = () => { unlock(); sfx('menu'); fn(); }; };
+    for (const n of [1, 2]) on('btn-' + n, () => this.setCount(n));
+    on('btn-new', () => { this.stats = this.fresh(); this.best = 0; this.won = false; this.startFloor(0); }); on('btn-continue', () => { const s = load(this.count); this.stats = s.stats; this.startFloor(s.floor); });
+    for (const b of document.querySelectorAll('.btn-controls')) b.onclick = () => { this.back = this.open; $('key-note').textContent = 'Tap an action, then press the key you want.'; this.screen('controls'); }; on('btn-keys-reset', () => { this.input.reset(); this.showKeys(); }); on('btn-keys-done', () => this.screen(this.back || 'title'));
+    on('btn-resume', () => this.pause(false)); on('btn-restart', () => this.startFloor(this.floorIndex)); on('btn-title', () => this.title()); on('btn-retry', () => this.startFloor(this.floorIndex)); on('btn-again', () => this.title());
+    on('btn-pause', () => this.pause(this.state === 'playing')); on('btn-mute', () => { $('btn-mute').textContent = toggleMute() ? '🔇' : '🔊'; }); $('btn-mute').textContent = muted ? '🔇' : '🔊';
+    const touch = v => { document.body.classList.toggle('touch', v); $('btn-touch').classList.toggle('on', v); }; on('btn-touch', () => touch(!document.body.classList.contains('touch'))); if (matchMedia('(hover: none) and (pointer: coarse)').matches) touch(true);
+    this.input.onAny = unlock; this.input.onKey = c => { if (c === 'Escape' || c === 'KeyP') { if (this.open === 'controls') this.screen(this.back || 'title'); else if (this.state === 'playing' || this.state === 'paused') this.pause(this.state === 'playing'); return true; } if (c === 'KeyM') { $('btn-mute').click(); return true; } if (this.open && c === 'Space') { this.buttons()[this.at]?.click(); return true; } return false; };
+    this.input.onPress = (i, a) => { if (this.open) { const B = this.buttons(), n = B.length; if (['up', 'left'].includes(a)) this.focus((this.at + n - 1) % n); if (['down', 'right'].includes(a)) this.focus((this.at + 1) % n); if (a === 'attack' && n) B[this.at].click(); this.input.of(i).pressed.clear(); } else if (this.hud.menus[i]) { this.hud.press(i, a); this.input.of(i).pressed.clear(); } };
+    addEventListener('blur', () => { if (this.state === 'playing' && !this.manual) this.pause(true); });
+  }
+  pause(on) { if (on) { this.state = 'paused'; this.screen('pause'); } else { this.state = 'playing'; this.screen(null); this.input.letGo(); } }
+
+  // ---------------------------------------------------------------- drawing ---
+  resize() { const w = innerWidth, h = innerHeight; this.size = { w, h }; this.renderer.setPixelRatio(this.quality); this.renderer.setSize(w, h, false); }
+  // Draw the same world twice: left half through Pip's camera, right half through Pom's.
+  draw(dt) {
+    const { w, h } = this.size, r = this.renderer, title = this.state === 'title', views = title ? 1 : this.count, vw = views === 1 ? w : Math.floor(w / 2); r.setScissorTest(true);
+    for (let i = 0; i < views; i++) {
+      const cam = this.cameras[i], look = this.looks[i], p = this.players[i], left = i * vw, width = i === views - 1 ? w - left : vw, aspect = width / h; if (cam.aspect !== aspect) { cam.aspect = aspect; cam.updateProjectionMatrix(); }
+      const tx = title ? 8 : p.x, tz = title ? 18.3 : p.z - 0.4; look.x += (tx - look.x) * Math.min(1, dt * 7); look.z += (tz - look.z) * Math.min(1, dt * 7);
+      const tan = Math.tan(T.MathUtils.degToRad(16)), far = title ? Math.max(8.5, 5 / (tan * aspect)) : Math.max(11.4 / (2 * tan * aspect), views === 1 ? 17.5 : 14.5), tilt = title ? 0.42 : 0.96, s = this.fx.shakes[i], jx = (Math.random() - 0.5) * s, jz = (Math.random() - 0.5) * s;
+      cam.position.set(look.x + jx, Math.sin(tilt) * far + (title ? 1 : 0), look.z + Math.cos(tilt) * far + jz); cam.lookAt(look.x + jx, title ? 0.2 : 0.4, look.z + jz); cam.updateMatrixWorld();
+      const sx = Math.round(look.x), sz = Math.round(look.z); this.sun.position.set(sx - 7, 20, sz + 6); this.sun.target.position.set(sx, 0, sz); this.sun.target.updateMatrixWorld();
+      r.setViewport(left, 0, width, h); r.setScissor(left, 0, width, h); r.render(this.scene, cam);
+      if (title) continue; const v = new T.Vector3(), toScreen = (x, y, z) => { v.set(x, y, z).project(cam); const behind = v.z > 1, q = { x: (v.x + 1) / 2 * width, y: (1 - v.y) / 2 * h }; q.seen = !behind && q.x > -20 && q.x < width + 20 && q.y > 0 && q.y < h; return q; }; this.fx.placeText(i, toScreen); this.hud.place(i, toScreen, width, h);
+    }
+    if (!title) this.hud.update(dt);
+  }
+}
+
+const game = window.pippom = new Game(), q = new URLSearchParams(location.search); game.manual = q.has('manual');
+if (q.has('floor')) { game.save = () => {}; if (q.has('players')) { game.count = q.get('players') === '1' ? 1 : 2; game.input.solo = game.solo; document.body.classList.toggle('solo', game.solo); } game.stats = game.fresh(); if (q.has('outfit')) game.stats.forEach(s => { s.outfits = ['plain', ...OUTFIT_ORDER]; if (OUTFITS[q.get('outfit')]) s.outfit = q.get('outfit'); }); game.startFloor(Math.min(4, Math.max(0, Number(q.get('floor')) - 1 || 0))); }   // ?floor=3 looks around without touching the save
+let last = performance.now(), extra = 0, slow = 0;
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000); last = now; game.input.readPads();
+  if (game.manual) return; extra += dt; while (extra >= 1 / 60) { game.step(1 / 60); extra -= 1 / 60; } game.draw(dt); tickMusic();
+  slow = dt > 0.026 ? slow + dt : Math.max(0, slow - dt); if (slow > 3 && game.quality > 1) { game.quality = Math.max(1, game.quality - 0.35); slow = 0; game.resize(); }      // a slow tablet gets a slightly softer picture
+}
+requestAnimationFrame(frame);
