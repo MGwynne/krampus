@@ -4,6 +4,7 @@ import { launch } from './browser.mjs';
 import { STEPS, program, pieces } from '../guide/lesson/steps.mjs';
 import { IDEAS } from '../guide/lesson/ideas.mjs';
 import { GROW, growProgram, FILES, OWN, EXTRA_TILES } from '../guide/lesson/grow.mjs';
+import { OWN_FILES, SNIPS, STOMP, FEELING, MOOD, MONSTER, MONSTERS, CUSTOM } from '../guide/lesson/own.mjs';
 import { ART, MORE } from '../guide/lesson/art.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs'; import { spawn, execFile } from 'node:child_process';
 const here = new URL('.', import.meta.url).pathname, work = `${process.env.WORK || here + '.lesson'}/`, cli = here + 'node_modules/makecode/makecode', sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -35,7 +36,7 @@ async function play(b, name, code, go, again = true, extra = '""') {
 }
 const pool = async (n, jobs) => { if (process.argv[3]) jobs = jobs.filter(j => String(j).includes(process.argv[3])); await Promise.all(Array.from({ length: n }, async () => { while (jobs.length) await jobs.shift()(); })); };
 const only = process.argv[2];
-if (only !== 'play') await pool(4, [...STEPS.map((s, i) => () => build(`${i + 1}-${s.id}`, program(i + 1))), ...Object.entries(IDEAS).map(([k, v]) => () => build(`idea-${k}`, `${v.before}\n${v.code}\n`)), ...GROW.map((s, i) => () => build(`grow-${i + 1}-${s.id}`, growProgram(i + 1))), () => build('objects', { ...FILES, 'custom.ts': `${OWN.custom}\n${OWN.boss}\n` })]);
+if (only !== 'play') await pool(4, [...STEPS.map((s, i) => () => build(`${i + 1}-${s.id}`, program(i + 1))), ...Object.entries(IDEAS).map(([k, v]) => () => build(`idea-${k}`, `${v.before}\n${v.code}\n`)), ...GROW.map((s, i) => () => build(`grow-${i + 1}-${s.id}`, growProgram(i + 1))), () => build('objects', { ...FILES, 'boss.ts': `${OWN.boss}\n` }), ...Object.entries({ stomp: STOMP, feeling: STOMP + FEELING, monsters: [STOMP, FEELING, MOOD, MONSTER, MONSTERS].join('\n') }).map(([k, c]) => () => build(`own-stage-${k}`, { 'main.ts': k === 'monsters' ? SNIPS.team.code : SNIPS.stomp.code, 'custom.ts': c })), ...Object.entries(SNIPS).filter(([, v]) => v.code).map(([k, v]) => () => build(`own-${k}`, { 'main.ts': v.code, 'custom.ts': CUSTOM })), () => build('own-game', OWN_FILES)]);
 if (only !== 'build') {
   const b = await launch(), noPause = c => c.replace('    pause(1000)\n', ''), grow = id => growProgram(GROW.findIndex(s => s.id === id) + 1);
   const calm = c => `${c}\nfor (let m of sprites.allOfKind(SpriteKind.Enemy)) m.setPosition(200, 150)\nfor (let m of sprites.allOfKind(SpriteKind.Enemy)) { m.follow(null); m.setVelocity(0, 0); sprites.setDataString(m, "state", "asleep") }`;
@@ -64,6 +65,11 @@ if (only !== 'build') {
     () => play(b, 'health-bars', program(9), async g => { await g.until(s => s.m[0].x - s.x < 62, 9000); await g.shot('health'); return g.now().m.length === 3 || g.now(); }),
     () => play(b, 'stairs-appear', `${program(10)}\nfor (let m of sprites.allOfKind(SpriteKind.Enemy)) m.destroy()\ninfo.setScore(30)\nelf.x = 176\n`, async g => { await sleep(900); await g.shot('stairs'); return !g.now().m.length || g.now(); }),
     () => play(b, 'brain-stops-to-warn', `${IDEAS.brain.before.replace('let elf: Sprite = null', 'let elf = sprites.create(img`2`, SpriteKind.Player)').replace('let monster: Sprite = null', 'let monster = sprites.create(img`4`, SpriteKind.Enemy)')}\nmonster.x = 150\n${IDEAS.brain.code}`, async g => { if (!await g.until(s => s.m[0].moving, 3000)) return 'never walked'; const t = g.now().t; await g.until(s => !s.m[0].moving, 5000); const w = g.now().t - t; return w > 1500 && w < 2600 || { w }; }),
+    // ---- "Your own blocks" ----
+    () => play(b, 'own-game', OWN_FILES, async g => {
+      const press = async k => { await g.hold(k, 60); await sleep(350); }; if (g.more() !== '2,4') return g.more(); await g.until(s => s.m[0].x - s.x < 48, 9000); await g.shot('own-game'); await press('z'); await sleep(700); const one = g.more(); await press('z'); await sleep(900); const two = g.more(); const life = g.now().life; await press('z');
+      return one === '1,4' && two === '4' && g.now().life === life + 1 || { one, two, life, now: g.now() }; }, true, 'monsters.all().map(m => m.hearts).join(",")'),
+    () => play(b, 'own-monsters-only-hurt-when-dashing', OWN_FILES, async g => { const seen = new Set(); let was = 3; for (let i = 0; i < 220 && g.now().life > 1; i++) { seen.add(g.more()); if (g.now().life < was) { was = g.now().life; seen.add('ouch'); } await sleep(60); } return ['walk', 'warn', 'dash', 'ouch'].every(w => seen.has(w)) || [...seen]; }, true, '["walk", "warn", "dash", "rest"][monsters.all()[0].mood]'),
     // ---- "Grow your game" ----
     ...['notes', 'table'].map(id => () => play(b, `grow-${id}`, grow(id), async g => { await g.until(s => s.m.filter(m => Math.hypot(m.x - s.x, m.y - s.y) < 90).length > 1, 6000); await g.shot(`grow-${id}`); if (g.now().m.length !== (id === 'notes' ? 3 : 4)) return g.now(); const drops = new Set(); let was = 6; await g.until(s => { if (s.life < was) { drops.add(was - s.life); was = s.life; } return s.life <= 2; }, 14000); return drops.has(2) || [...drops]; })),
     () => play(b, 'grow-pie-hurts-less', `${grow('notes')}\nfor (let m of sprites.allOfKind(SpriteKind.Enemy)) { if (m.vx == 50) { m.setVelocity(0, 0); m.setPosition(elf.x, elf.y) } else m.follow(null) }\n`, async g => { await sleep(700); return g.now().life === 5 || g.now(); }),

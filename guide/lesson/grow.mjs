@@ -441,12 +441,4 @@ export const OWN = {
         }
     }
 }`,
-  custom: `//% color="#c2185b"
-namespace krampus {
-    //% block="stomp with power $power"
-    export function stomp(power: number) {
-        scene.cameraShake(power, 500)
-        music.thump.play()
-    }
-}`,
 };

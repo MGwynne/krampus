@@ -1,6 +1,8 @@
 import { $, $$, ticks } from './deck.js';
 import { ART, MORE, PALETTE } from './lesson/art.mjs';
-import { FILES, OWN } from './lesson/grow.mjs';
+import { FILES as GROWN, OWN } from './lesson/grow.mjs';
+import { CUSTOM } from './lesson/own.mjs';
+const FILES = { ...GROWN, 'custom.ts': CUSTOM };
 const PICS = { ...ART, ...MORE };
 const paint = (c, name) => { c.width = c.height = 160; const g = c.getContext('2d'); PICS[name].forEach((row, y) => row.forEach((v, x) => { if (v !== '.') { g.fillStyle = PALETTE[v][1]; g.fillRect(x * 10, y * 10, 10, 10); } })); return c; };
 const pic = name => paint(document.createElement('canvas'), name).toDataURL();
@@ -35,3 +37,7 @@ $$('pre[data-own]').forEach(p => { p.innerHTML = colour(OWN[p.dataset.own]); });
   window.fillBag = () => { bag = ['cane', 'snowball', 'snowball', 'cookie']; chosen = 1; say = 'The second snowball is number 2. The cookie is number 3.'; draw(); }; draw();
 }
 ticks($('#grow-next'), 'guide-grow');
+$('#copy-own').onclick = async () => {
+  let ok = true; try { await navigator.clipboard.writeText(CUSTOM); } catch { const t = document.createElement('textarea'); t.value = CUSTOM; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); }
+  $('#copy-say').textContent = ok ? 'Copied! Now paste it into custom.ts.' : 'Your browser said no. Try another one.';
+};

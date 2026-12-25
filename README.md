@@ -13,7 +13,7 @@ this computer, `--lan` also opens it to other networks.
 - Game: `/`. (On GitHub Pages: `game/`.)
 - Ideas guide, "How would YOU build it?": `/guide/`
 - Workshop, "Build your first level" in MakeCode Arcade: `/guide/first-level.html`
-- Workshop, "Grow your game" (many monsters, a bag, objects, tidy files): `/guide/grow.html`
+- Workshop, "Grow your game" (many monsters, a bag, objects, tidy files, your own blocks): `/guide/grow.html`
 - Keys: WASD or arrows, Space (sword), E (item), F (open/use), Esc or P (pause), M (sound).
 - No keyboard? The gamepad button at the top shows on-screen controls.
 - The game saves at the start of each floor, in that browser only.
@@ -39,6 +39,7 @@ These are built files, so they are not in git. Make them (after `npm install` in
 | `guide/` | The slides, plus their pictures, which are in git because the pages show them |
 | `guide/lesson/` | The MakeCode programs and pixel art shown in the guides |
 | `tools/make-blocks.mjs` | Draws those programs as MakeCode blocks, using MakeCode's own drawer (needs internet) |
+| `tools/make-own-blocks.mjs` | Loads the "your own blocks" code into the real MakeCode editor and photographs it (needs internet) |
 | `tools/make-sprites.mjs` | Redraws those PNGs from the game |
 | `tests/` | `cd tests && npm install && npx playwright install chromium webkit && npm test` |
 
