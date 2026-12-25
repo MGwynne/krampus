@@ -16,9 +16,11 @@ export const MAP = [
   '#..............#',
   '#..............#',
   '################'];
-const W = MAP[0].length, H = MAP.length, hex = n => n.toString(16).padStart(2, '0');
-const TILES = ['myTiles.transparency16', 'sprites.dungeon.floorDark2', 'sprites.builtin.brick'];
-const tilemap = `tiles.createTilemap(hex\`${hex(W)}00${hex(H)}00${MAP.join('').replace(/./g, c => ({ '.': '01', '#': '02' })[c])}\`, img\`\n${MAP.map(r => '    ' + [...r].map(c => c === '.' ? '.' : '2').join(' ')).join('\n')}\n\`, [${TILES.join(', ')}], TileScale.Sixteen)`;
+const hex = n => n.toString(16).padStart(2, '0');
+// g, p and n are tiles that say "a monster starts here". The bigger game uses them.
+const TILES = ['myTiles.transparency16', 'sprites.dungeon.floorDark2', 'sprites.builtin.brick'], CODE = { '.': '01', '#': '02', g: '03', p: '04', n: '05' };
+export const makeMap = map => `tiles.createTilemap(hex\`${hex(map[0].length)}00${hex(map.length)}00${map.join('').replace(/./g, c => CODE[c])}\`, img\`\n${map.map(r => '    ' + [...r].map(c => c === '#' ? '2' : '.').join(' ')).join('\n')}\n\`, [${[...TILES, ...(/[gpn]/.test(map.join('')) ? ['myTiles.tile1', 'myTiles.tile2', 'myTiles.tile3'] : [])].join(', ')}], TileScale.Sixteen)`;
+const tilemap = makeMap(MAP);
 
 const ELF = `let elf = sprites.create(${img('elf')}, SpriteKind.Player)
 controller.moveSprite(elf, 80, 80)`;

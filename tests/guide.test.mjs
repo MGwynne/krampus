@@ -7,7 +7,7 @@ async function open(t, path) {
   p.on('pageerror', e => errors.push(e.message)); p.on('response', r => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`)); await p.goto(`${BASE}/guide/${path}`); return { p, errors };
 }
 const slideWith = (p, sel) => p.evaluate(s => { location.hash = [...document.querySelectorAll('.slide')].indexOf(document.querySelector(s).closest('.slide')) + 1; }, sel);
-for (const [name, path, least] of [['ideas', '', 20], ['first-level', 'first-level.html', 16]]) test(`${name}: all slides fit, all pictures load, all answers open`, async t => {
+for (const [name, path, least] of [['ideas', '', 20], ['first-level', 'first-level.html', 16], ['grow', 'grow.html', 25]]) test(`${name}: all slides fit, all pictures load, all answers open`, async t => {
   const { p, errors } = await open(t, path), n = await p.locator('.slide').count(), bad = []; assert.ok(n >= least);
   const shot = async (i, k) => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${name}-${String(i).padStart(2, '0')}${k}.png` }); };
   for (let i = 1; i <= n; i++) {
@@ -32,4 +32,10 @@ test('the drawing helper shows each sprite, and ticks are remembered', async t =
   const { p, errors } = await open(t, 'first-level.html'); await slideWith(p, '#dots');
   const pic = () => p.evaluate(() => document.querySelector('#dots').toDataURL()), all = new Set(); for (const w of ['elf', 'gingerbread', 'pie', 'swing']) { await p.click(`[data-who=${w}]`); all.add(await pic()); } await p.click('[data-col="2"]'); all.add(await pic()); assert.equal(all.size, 5);
   await slideWith(p, '#next-steps'); await p.locator('#next-steps input').nth(2).check(); await p.reload(); assert.ok(await p.locator('#next-steps input').nth(2).isChecked()); assert.deepEqual(errors, []);
+});
+test('the toys in "Grow your game" work, and the chapters jump to the right place', async t => {
+  const { p, errors } = await open(t, 'grow.html'); await slideWith(p, '#map a'); await p.click('[data-to=what-bag]'); await p.waitForSelector('#what-bag.on', { timeout: 3000 });
+  const press = async (...names) => { for (const n of names) await p.click(`#bag-buttons button:text-is("${n}")`); }, list = () => p.locator('#bag-list').textContent();
+  await press('pick up snowball', 'pick up cookie', 'B: next'); assert.match(await list(), /"cane", "snowball", "cookie"[\s\S]*chosen = 1/); await press('A: use'); assert.match(await list(), /\["cane", "cookie"\][\s\S]*chosen = 0/); await press('A: use', 'B: next', 'B: next'); assert.match(await list(), /length = 2[\s\S]*chosen = 0/);
+  await p.click('#home'); await p.waitForSelector('#map.on', { timeout: 3000 }); await slideWith(p, '#columns'); await p.click('#who-row button:text-is("nutcracker")'); assert.match(await p.locator('#who-say').textContent(), /says 2.*hearts 4/); assert.deepEqual(errors, []);
 });
