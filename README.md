@@ -56,7 +56,7 @@ To look at one without touching a saved game: `?game=castle&players=1&cat` (`hou
 
 ### Keeping your progress
 
-💾 My progress (`safe.js`) shows how much you have found, in %. It saves everything from both games to one file and opens it again, on any device. A copy is kept every day, and before a new game, a cheat or opening a file. 🔑 Cheats, on the same page, sets the saved game to anything you like: the password is `mincepie`.
+💾 My progress (`safe.js`) shows how much you have found, in %. It saves everything from both games to one file and opens it again, on any device. The game saves at the start of a floor, when you get something important, and when the page closes. A copy is kept every day, and before a new game, a cheat or opening a file. 🔑 Cheats, on the same page, sets the saved game to anything you like: the password is `mincepie`.
 
 The spec is `docs/PIP-AND-POM-SPEC.md`. Every number is in `pip-and-pom/js/config.js` and the maps are in
 `floors.js`. It borrows three.js, the fonts and a few models from `game/`, so keep the folders side by side.

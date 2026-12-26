@@ -23,7 +23,7 @@ export class Siege extends Extra {
   ride = true; above = true;
   start(at) { const { game: g } = this; this.at = at; g.clear(); g.input.letGo(); g.ending = new Catapult(g, this); g.state = 'ending'; g.screen(null); document.body.classList.add('in-game', 'riding'); music('boss'); g.whiteOut(); }
   leave() { document.body.classList.remove('riding'); document.getElementById('ride').textContent = ''; }
-  won() { const { game: g } = this; g.skit('castle-in', () => g.openExtra('castle', this.at)); }
+  won() { const { game: g } = this; g.skit('castle-in', () => { g.openExtra('castle', this.at); g.getReady('castle'); }); }
 }
 
 export class Catapult {

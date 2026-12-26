@@ -80,7 +80,7 @@ for (const n of [1, 2]) check(`the ending with ${n}: Santa falls, threatens, is 
   await p.click('#btn-again'); assert.deepEqual(await p.evaluate(() => [g.state, g.ending, document.body.classList.contains('film')]), ['title', null, false]);
 });
 check('the ending can be skipped, but only as far as the party', '&ending&players=2', async p => {
-  await p.evaluate(() => step(5)); await p.click('#btn-skip'); assert.deepEqual(await p.evaluate(() => { step(1); return [g.state, g.ending.santa.root.visible, g.ending.t < 41]; }), ['ending', false, true]); assert.equal(await p.evaluate(() => { step(7); return g.open; }), 'victory');
+  await p.evaluate(() => step(5)); await p.click('#btn-skip'); await p.click('#btn-yes'); assert.deepEqual(await p.evaluate(() => { step(1); return [g.state, g.ending.santa.root.visible, g.ending.t < 41]; }), ['ending', false, true]); assert.equal(await p.evaluate(() => { step(7); return g.open; }), 'victory');
 });
 check('the four voice files load and are real sounds', '&floor=1', async p => {
   const r = await p.evaluate(async () => { const c = new OfflineAudioContext(1, 1, 16000), out = []; for (const n of [1, 2, 3, 4]) { const b = await c.decodeAudioData(await (await fetch(`sound/santa-${n}.wav`)).arrayBuffer()); out.push([b.duration, Math.max(...b.getChannelData(0).slice(0, 48000))]); } return out; }); assert.ok(r.every(([d, v]) => d > 4 && d < 10 && v > 0.3), JSON.stringify(r));
