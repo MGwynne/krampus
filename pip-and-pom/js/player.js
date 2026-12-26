@@ -22,7 +22,7 @@ export const LEAN = -0.22;                        // everybody leans back a litt
 export const newStats = () => ({ health: PLAYER.health, maxHealth: PLAYER.health, sword: PLAYER.sword, power: 1, wait: 1, tough: 0, xp: 0, level: 1, item: null, friend: 0, outfit: 'plain', outfits: ['plain'], weapon: 'sword', weapons: ['sword'], spells: [], spell: null, mana: 100, pet: false, petAway: false });
 
 // A baddie has no cape or candy cane, so it gets empty ones: then the same poses fit everybody.
-const bodyOf = type => { const { root, p } = person(type), none = () => { const g = new T.Group(); root.add(g); return g; }; p.sword ??= p.weapon || none(); p.cape ??= none(); root.scale.setScalar(0.72); return { root, p }; };
+const bodyOf = type => { const { root, p } = person(type), none = () => { const g = new T.Group(); root.add(g); return g; }; p.sword ??= p.weapon || none(); p.cape ??= none(); p.armless = !p.armR; for (const k of ['legL', 'legR', 'armL', 'armR', 'head']) p[k] ??= none(); root.scale.setScalar(0.72); return { root, p }; };
 const QUIET = { held: [], dir: null, take: () => false, down: () => false };      // the keys do nothing for an elf who has code
 
 export class Player {
@@ -162,7 +162,7 @@ export class Player {
     this.model.rotation.y = turnTo(this.model.rotation.y, this.angle, dt * 16); this.walk += dt * (this.moving ? 13 : 2.4);
     const s = Math.sin(this.walk), go = this.moving && !this.down ? 0.75 : 0;
     p.legL.rotation.x = s * go; p.legR.rotation.x = -s * go; p.armL.rotation.x = -s * go; p.armR.rotation.x = s * go - 0.2; p.armL.rotation.z = 0.12; p.armR.rotation.z = -0.12; p.sword.rotation.y = 0;
-    p.body.position.y = go ? Math.abs(Math.cos(this.walk)) * 0.07 : Math.max(0, s) * 0.015; p.body.rotation.x = go * 0.1; p.body.rotation.z = 0; p.cape.rotation.x = go ? 0.45 + s * 0.12 : 0.05; p.head.rotation.z = go ? 0 : s * 0.03;
+    p.body.position.y = go ? Math.abs(Math.cos(this.walk)) * 0.07 : Math.max(0, s) * 0.015; p.body.rotation.x = go * 0.1; p.body.rotation.z = 0; p.cape.rotation.x = go ? 0.45 + s * 0.12 : 0.05; p.head.rotation.z = go ? 0 : s * 0.03; p.legs?.forEach((l, i) => { l.rotation.x = s * go * (i % 3 ? -1 : 1); });
     if (this.swing > 0) { const k = 1 - this.swing / 0.2; p.armR.rotation.x = -1.7; p.armR.rotation.z = (this.flip ? 1 : -1) * (1.2 - 2.4 * k); p.body.rotation.x = 0.18; }
     if (this.dash > 0) { p.body.rotation.x = 0.6; p.armL.rotation.x = p.armR.rotation.x = 1.2; }
     if (this.cheer > 0) { p.armL.rotation.x = p.armR.rotation.x = -2.8; p.body.position.y = Math.abs(Math.sin(this.cheer * 12)) * 0.25; }

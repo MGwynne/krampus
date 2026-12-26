@@ -16,6 +16,7 @@ const KEY = 'pip-and-pom-extras', $ = id => document.getElementById(id);
 export const GAMES = {
   house: { icon: '🏠', name: 'Your house', text: 'Your costumes, pets and prizes', step: 1 },
   duel: { icon: '❄️', name: 'Snowball fight', text: 'Pip against Pom!', step: 1 },
+  brothers: { icon: '🥊', name: "Brothers' ring", text: 'An elf against a boss, with pillows!', step: 1 },
   sleigh: { icon: '🛷', name: 'Sleigh chase', text: 'Fly over the rooftops', step: 2 },
   tower: { icon: '🗼', name: 'Endless tower', text: 'How high can you climb?', step: 2 },
   mask: { icon: '🎭', name: 'The Mask', text: "Krampus's mask has woken up", step: 3 },
@@ -45,7 +46,7 @@ const how = o => (o.krampus ? 'Beat Krampus, in the secret place' : progress.ste
 export function showGames(game) {
   $('games-list').replaceChildren(...Object.entries(GAMES).map(([id, o]) => { const b = document.createElement('button'), ok = isOpen(id), best = record(id), big = id === 'house' && game.hundred; b.dataset.game = id; b.className = 'game' + (ok ? '' : ' locked'); for (const [tag, t] of [['span', ok ? big ? '🏰' : o.icon : '🔒'], ['b', ok ? big ? "Santa's castle" : o.name : '???'], ['small', ok ? big ? 'You found everything! Come in!' : best || o.text : how(o)]]) b.appendChild(Object.assign(document.createElement(tag), { textContent: t })); b.onclick = () => { if (!isOpen(id)) { sfx('no'); return; } sfx('menu'); game.startExtra(id); }; return b; }));
 }
-export function record(id) { const n = progress.best[id]; return id === 'tower' && n ? `Your best: floor ${n}` : id === 'sleigh' && n ? `Your best: ${n} points` : id === 'castle' && n && n < 5 ? `Next: level ${n + 1} of 5` : progress.done[id] ? '🏆 You did it!' : ''; }
+export function record(id) { const n = progress.best[id], w = progress.found.pillow; return id === 'brothers' && w ? `🧝 Elves ${w[0]} · 👹 Bosses ${w[1]}` : id === 'tower' && n ? `Your best: floor ${n}` : id === 'sleigh' && n ? `Your best: ${n} points` : id === 'castle' && n && n < 5 ? `Next: level ${n + 1} of 5` : progress.done[id] ? '🏆 You did it!' : ''; }
 
 // ------------------------------------------------------ what they share ---
 export const plainRoom = (W, H, o, seed) => drawRoom(W, H, o, seed).map(r => [...r]);
@@ -65,7 +66,7 @@ export class Extra {
   add(e) { this.game.enemies.push(e); this.game.scene.add(e.root); return e; }
   crowd(room, list, make, seed = 1, enter = '') { spots(this.game.world, room, list.length, { seed, enter }).forEach((s, k) => make(list[k], s.x, s.z, room)); }
   minion(type, x, z, room, cfg) { return this.add(new Enemy(this.game, type, x, z, room, cfg)); }
-  finish(title, story, text = '', then) { const { game: g } = this; if (!progress.done[this.id]) { progress.done[this.id] = true; keepProgress(g); } g.skit(`${this.id}-end`, () => { g.winExtra(title, story, text); then?.(); }, { winner: this.winner }); }
+  finish(title, story, text = '', then) { const { game: g } = this; if (!progress.done[this.id]) { progress.done[this.id] = true; keepProgress(g); } g.skit(`${this.id}-end`, () => { g.winExtra(title, story, text); then?.(); }, { winner: this.winner, ...this.forFilm }); }
   best(n) { this.game.tally.score(n); const old = progress.best[this.id] || 0; if (n > old) { progress.best[this.id] = n; keepProgress(this.game); } return n > old; }
   // Everything below can be changed by a game.
   goal() { return ''; }

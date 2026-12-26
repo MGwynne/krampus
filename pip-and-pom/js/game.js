@@ -160,10 +160,10 @@ export class Game {
   // Everything is found, all 100%? Then the house is a castle: see santahome.js.
   get hundred() { return this.everything || !!progress.found.castle ||          // once it is a castle, it stays one, whatever is new in the game
     percent(this.counted || [['', '', 0, 1]]) === 100; }
-  startExtra(id, at, film = true) { const siege = film && id === 'castle' && !this.quick; const big = id === 'house' && this.hundred; whenReady([id, ...(film ? ['skit'] : []), ...(big ? ['home', 'glitch', 'spain', 'ghost', 'shop', 'robots'] : []), ...(siege || id === 'catapult' ? ['catapult', 'skit', 'castle'] : [])], () => { const go = () => { this.openExtra(siege ? 'catapult' : id, at); if (film) this.getReady(siege ? 'catapult' : id); }; if (film && (id !== 'house' || this.newHouse())) this.skit(big ? 'santa-home' : id, go); else go(); }, () => this.sorry()); }
+  startExtra(id, at, film = true) { const siege = film && id === 'castle' && !this.quick; const big = id === 'house' && this.hundred; whenReady([id, ...(film ? ['skit'] : []), ...(id === 'brothers' ? ['glitch', 'spain'] : []), ...(big ? ['home', 'glitch', 'spain', 'ghost', 'shop', 'robots'] : []), ...(siege || id === 'catapult' ? ['catapult', 'skit', 'castle'] : [])], () => { const go = () => { this.openExtra(siege ? 'catapult' : id, at); if (film) this.getReady(siege ? 'catapult' : id); }; if (film && (id !== 'house' || this.newHouse())) this.skit(big ? 'santa-home' : id, go); else go(); }, () => this.sorry()); }
   // After a film the game waits for you: whoever is still tapping to skip the film does not miss the start.
   getReady(id) {
-    if (this.quick || id === 'house' || !['playing', 'ending'].includes(this.state) || this.hud.menus.some(Boolean)) return; const o = id === 'catapult' ? { icon: '🎯', name: 'Open the gate!', text: 'Aim the catapult, and hit the gate' } : GAMES[id];
+    if (this.quick || id === 'house' || !['playing', 'ending'].includes(this.state) || (id !== 'brothers' && this.hud.menus.some(Boolean))) return; const o = id === 'catapult' ? { icon: '🎯', name: 'Open the gate!', text: 'Aim the catapult, and hit the gate' } : GAMES[id];
     $('ready-icon').textContent = o.icon; $('ready-name').textContent = o.name; $('ready-text').textContent = o.text; this.before = this.state; this.state = 'paused'; this.screen('ready');
   }
   newHouse() { const n = this.round || 0, first = (progress.seen[this.hundred ? 'santa-home' : 'house'] || 0) <= n; return first || this.take !== undefined; }          // the house has a new film after every win
