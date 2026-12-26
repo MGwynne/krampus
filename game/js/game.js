@@ -14,6 +14,8 @@ import { FLOORS } from './floors.js';
 import { BUILD, chest, heartShape, add, pivot, outline } from './models.js';
 import { throne } from './themes.js';
 import { Room, DIRS } from './room.js';
+import { Eyes, drawMap } from './eyes.js';
+import { view } from './actor.js';
 import { Player, newStats } from './player.js';
 import { Enemy } from './enemies.js';
 import { Boss } from './bosses.js';
@@ -50,7 +52,7 @@ export class Game {
     this.scene.add(this.sky, this.sun, this.sun.target, ...this.lamps);
     this.fx = new FX(this.scene, $('floats')); this.input = new Input(); this.hud = new HUD(this); this.items = new Items(this);
     this.enemies = []; this.things = []; this.pickups = []; this.timers = []; this.cardQueue = []; this.hazards = null;
-    this.levelUps = 0; this.clock = 0; this.difficulty = 'normal'; this.state = 'title'; this.target = new T.Vector3(); this.view = { x: 0, y: 0 };
+    this.levelUps = 0; this.clock = 0; this.difficulty = 'normal'; this.state = 'title'; this.target = new T.Vector3(); this.eyesOn = false; try { this.eyesOn = localStorage.getItem('krampus-view') === 'eyes'; } catch { /* private mode */ } this.eyes = new Eyes(this.scene);
     this.bindMenus();
     addEventListener('resize', () => this.resize()); this.resize();
     this.showTitle();
@@ -164,7 +166,7 @@ export class Game {
     const at = dir ? room.doors[DIRS[dir].back] ?? { x: this.stats.secret.x, z: -room.H / 2 + 0.5 } : room.mark('@'), v = dir ? DIRS[dir] : { x: 0, z: 0 };
     Object.assign(this.player, { x: at.x + v.x * 1.25, z: at.z + v.z * 1.25, bumpX: 0, bumpZ: 0, slideX: 0, slideZ: 0 });
     if (this.diff.hazards && !secret) this.hazards = new Hazards(this, room, this.floor.theme, this.floorIndex * 10 + ids.indexOf(id) + 1);
-    if (dir) this.player.angle = Math.atan2(v.x, v.z);
+    if (dir) this.player.angle = Math.atan2(v.x, v.z); else if (this.eyesOn) { const d = Object.values(room.doors)[0]; if (d) this.player.angle = Math.atan2(d.x - at.x, d.z - at.z); }      // start by looking at a door
     this.player.animate(0);
     if (id === 'boss' && this.floor.boss === 'krampus') { const g = new T.Group(); throne(g); outline(g); g.position.set(0, 0, -room.H / 2 + 1.3); room.group.add(g); }
 
@@ -376,7 +378,7 @@ export class Game {
     click('btn-resume', () => this.pause(false)); click('btn-floor', () => this.startFloor(this.floorIndex)); click('btn-title', () => this.showTitle());
     sure('btn-restart', () => this.newGame(this.difficulty), () => !this.rush); 
     click('btn-retry', () => this.startFloor(this.floorIndex)); click('btn-again', () => this.showTitle()); click('btn-over-title', () => this.showTitle());
-    click('btn-pause', () => this.pause()); const m = () => $('btn-mute').classList.toggle('off', muted); click('btn-mute', () => { toggleMute(); m(); }); m();
+    click('btn-pause', () => this.pause()); const m = () => $('btn-mute').classList.toggle('off', muted); click('btn-view', () => this.switchView()); click('btn-mute', () => { toggleMute(); m(); }); m();
     // The on-screen controls button: for when the keyboard is detached.
     let touch = false; try { touch = localStorage.getItem('krampus-touch') === '1'; } catch { /* private mode */ }
     const apply = () => { document.body.classList.toggle('touch', touch); $('btn-touch').classList.toggle('on', touch); this.resize(); };
@@ -385,6 +387,7 @@ export class Game {
     this.input.onAny = unlock;
     this.input.onAction = a => {
       if (a === 'mute') { toggleMute(); m(); }
+      else if (a === 'view') this.switchView();
       else if (a === 'pause') this.pause();
       else if (this.hud.menu) this.hud.key(a);
     };
@@ -392,6 +395,16 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- drawing ---
+  // From above, or through the elf's own eyes. You can change at any moment, even in the middle of a fight.
+  switchView() {
+    this.eyesOn = !this.eyesOn; try { localStorage.setItem('krampus-view', this.eyesOn ? 'eyes' : 'above'); } catch { /* private mode */ } this.input.releaseAll(); this.applyView(); sfx('magic');
+    this.hud.toast(this.eyesOn ? "The elf's own eyes! Left and right turn, up walks. V or 👁 goes back." : 'Back to the view from above.', 3.5);
+  }
+  applyView() {
+    const on = this.eyesOn && !!this.floorState && !['title', 'victory'].includes(this.state); $('btn-view').classList.toggle('on', this.eyesOn);
+    if (on === view.first && !!this.room?.first === on) return;
+    view.first = this.input.both = on; document.body.classList.toggle('first', on); this.room.setFirst(on); if (!on && !this.dark) this.scene.fog = null; this.dark?.update(0); this.frameRoom();
+  }
   resize() {
     const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); this.renderer.setSize(w, h, false);
     if (this.room) this.frameRoom();
@@ -401,6 +414,7 @@ export class Game {
   //   screen x = x * tile size          screen y = z * tile size (height nudges things up)
   frameRoom() {
     const w = innerWidth, h = innerHeight;
+    if (view.first) return;                        // the camera in the elf's head needs no framing
     if (this.state === 'title') {                  // only the title picture uses a normal 3D camera
       this.camera = this.cover; this.cover.aspect = w / h; this.cover.updateProjectionMatrix();
       this.target.set(0, 1.5, 0); this.eye = new T.Vector3(0, 4.3, Math.max(13, 21 * h / w)); return;
@@ -411,14 +425,25 @@ export class Game {
     Object.assign(cam, { left: -w / 2 / tile, right: w / 2 / tile, top: h / 2 / tile * Math.sin(tilt), bottom: -h / 2 / tile * Math.sin(tilt) }); cam.updateProjectionMatrix();
     this.target.set(0, 0, z); this.eye = new T.Vector3(0, Math.sin(tilt) * 40, z + Math.cos(tilt) * 40);
   }
-  toScreen(x, y, z) { const v = new T.Vector3(x, y, z).project(this.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
+  toScreen(x, y, z) { const v = new T.Vector3(x, y, z).project(this.camera); return { behind: v.z > 1, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
   draw(dt) {
+    this.applyView(); if (view.first) return this.drawFirst(dt);
     const s = this.fx.shake, r = () => (Math.random() - 0.5) * s, sway = this.state === 'title' ? Math.sin(this.clock * 0.3) * 1.2 : 0;
     this.camera.position.set(this.eye.x + r() + sway, this.eye.y + r(), this.eye.z + r()); this.camera.lookAt(this.target);
     this.renderer.render(this.scene, this.camera);
+    this.drawWords(dt);
+  }
+  drawFirst(dt) {
+    const p = this.player, { root } = p, was = root.visible, santa = p.santaTime > 0; this.camera = this.eyes.camera; this.eyes.hold(p.p, santa || !trophy() ? (santa ? 0xd8283f : 0x2f9d55) : 0xffc93c, 0xffffff);
+    this.eyes.look(p, { aspect: innerWidth / innerHeight, swing: p.swingAnim, flip: p.flip, down: !!p.fallen, shake: this.fx.shake, dt, big: this.boss && !['hidden', 'dying'].includes(this.boss.state) ? this.boss : null });
+    root.visible = false; this.eyes.show(true); this.renderer.render(this.scene, this.camera); this.eyes.show(false); root.visible = was;
+    const { room } = this, gold = '#ffc93c', off = [((room.W - 1) / 2) % 1, ((room.H - 1) / 2) % 1]; drawMap($('map'), p, { off, solid: (x, z) => { const s = room.solid[Math.round(z + (room.H - 1) / 2)]?.[Math.round(x + (room.W - 1) / 2)]; return s === 1 ? 2 : s ? 1 : 0; }, shapes: this.fx.timed.filter(h => h.shape && !h.dead).map(h => h.shape), spots: [...Object.values(room.doors).map(d => ({ x: d.x, z: d.z, color: d.open ? '#4dff88' : '#7a6fa5', r: 0.6 })), ...this.things.filter(t => t.label && !(this.dark && !t.obj)).map(t => ({ x: t.x, z: t.z, color: gold })), ...this.pickups.map(q => ({ x: q.x, z: q.z, color: '#ff8ac0', r: 0.3 })), ...this.enemies.filter(e => e.state !== 'hidden').map(e => ({ x: e.x, z: e.z, color: '#ff4b5c', r: e.isBoss ? 0.9 : 0.42 }))] });
+    this.drawWords(dt);
+  }
+  drawWords(dt) {
     this.fx.placeText((x, y, z) => this.toScreen(x, y, z));
     if (this.floorState && this.room && this.state !== 'title') { this.hud.update(dt); if (this.state === 'playing') this.refreshGoal(); }
-    const n = this.state === 'playing' && this.near; this.hud.prompt(n ? n.label : '', n && this.toScreen(n.x, 1.75, n.z)); document.body.classList.toggle('can-use', !!n);
+    const n = this.state === 'playing' && this.near; this.hud.prompt(n ? n.label : '', n && (view.first ? { x: innerWidth / 2, y: innerHeight * 0.6 } : this.toScreen(n.x, 1.75, n.z))); document.body.classList.toggle('can-use', !!n);
     tickMusic();
   }
   // Jump to any floor (1-5) and room with sensible stats. Never saves, so it cannot spoil a real run.

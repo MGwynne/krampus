@@ -4,8 +4,8 @@
 //   watch -> gone                       (ordinary rooms)
 //   watch -> sulk -> aim -> gone        (the boss room)
 // ---------------------------------------------------------------------------
-import { BUILD } from './models.js';
-import { drawnAngle, turnTo, LEAN } from './actor.js';
+import { BUILD, add } from './models.js';
+import { drawnAngle, turnTo, lean, view } from './actor.js';
 import { darkBolt } from './bosses.js';
 import { sfx } from './audio.js';
 
@@ -13,7 +13,7 @@ export class Watcher {
   constructor(game, room) {
     this.game = game; this.room = room; const { root, p } = BUILD.krampus(); this.root = root; this.p = p;
     this.x = room.doors.n ? 3 : 0; this.z = -room.H / 2 + 1.15; this.angle = 0; this.laughWait = 3; this.laugh = 0; this.set('watch');
-    root.scale.setScalar(0.62); room.group.add(root); this.pose(0);
+    root.scale.setScalar(0.62); room.group.add(root); this.shelf = add(room.group, 'box', [1.5, 0.16, 0.7, 0.05], 0x3a2a30, [this.x, 1.3, this.z + 0.2]); this.pose(0);
   }
   set(state) { this.state = state; this.t = 0; }
   say(text) { this.game.fx.text(this.x, 2.2, this.z + 1.2, text, 'xp'); }
@@ -39,7 +39,8 @@ export class Watcher {
   pose(dt) {
     const { root, p, t } = this, pl = this.game.player, up = this.state === 'aim' ? 1 : 0, shake = this.laugh > 0 ? Math.sin(t * 34) * 0.05 : 0;
     this.angle = turnTo(this.angle, Math.atan2(pl.x - this.x, pl.z - this.z), dt * 5);
-    root.position.set(this.x, 0.95 + shake + Math.sin(t * 1.6) * 0.03, this.z); root.rotation.set(LEAN, drawnAngle(this.angle), 0);
+    root.position.set(this.x, 0.95 + shake + Math.sin(t * 1.6) * 0.03 + (view.first ? 0.38 : 0), this.z + (view.first ? 0.25 : 0)); this.shelf.visible = view.first;        // from above he sits on the wall. The high wall has a shelf for him.
+    root.rotation.set(lean(), drawnAngle(this.angle), 0);
     p.legL.rotation.x = -1.1 + Math.sin(t * 2) * 0.2; p.legR.rotation.x = -1.1 - Math.sin(t * 2) * 0.2;      // swinging his legs
     p.armL.rotation.x = -0.9; p.armR.rotation.x = up ? -2.7 : -0.9; p.head.rotation.z = Math.sin(t * 1.1) * 0.08;
   }

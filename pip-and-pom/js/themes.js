@@ -94,6 +94,12 @@ export function paintRot(x, w, h, theme, r, boss = false) {
   for (let i = 0; i < 80; i++) { const side = i % 4, k = r(), d = r() * r() * 70; blob(side < 2 ? k * w : side === 2 ? d : w - d, side < 2 ? (side ? h - d : d) : k * h, 30 + r() * 45, '#07060a', 0.3); }
 }
 // The floor of one room, painted as a picture.
+// The high walls of the Tanglewood, for when you look through an elf's eyes: old roots, pressed together.
+export function paintBark(theme) {
+  const S = 512, c = document.createElement('canvas'), x = c.getContext('2d'), css = v => '#' + new T.Color(v).getHexString(); c.width = c.height = S; let s = 99; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; x.fillStyle = theme.rot[3]; x.fillRect(0, 0, S, S); x.lineCap = 'round';
+  for (let i = 0; i < 90; i++) { const X = r() * S, w = 8 + r() * 30, k = r() * 6, b = 10 + r() * 30; for (const [color, wide, move] of [['#07050a', w + 7, 0], [css(theme.strands[i % 4]), w, 0], ['rgba(255,235,255,.07)', w * 0.3, -w * 0.22]]) for (const off of [-S, 0, S]) { x.strokeStyle = color; x.lineWidth = wide; x.beginPath(); for (let j = 0; j <= 16; j++) { const px = X + off + move + Math.sin(k + j / 16 * Math.PI * 2) * b, py = j / 16 * S; j ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); } }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t;
+}
 export function paintFloor(theme, W, H, seed, icy, boss) {
   const S = 64, c = document.createElement('canvas'), x = c.getContext('2d'), css = v => '#' + v.toString(16).padStart(6, '0'); c.width = W * S; c.height = H * S;
   let s = seed * 77 + 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;

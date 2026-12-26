@@ -8,6 +8,7 @@ import { useWeapon } from './weapons.js';
 import { callFriend } from './friend.js';
 import { Paint } from './build.js';
 import { turnTo } from '../../game/js/actor.js';
+import { steer } from '../../game/js/eyes.js';
 import { sfx } from './audio.js';
 import * as T from '../../game/lib/three.module.js';
 
@@ -17,7 +18,7 @@ export const newStats = () => ({ health: PLAYER.health, maxHealth: PLAYER.health
 
 export class Player {
   constructor(game, i, stats) {
-    this.game = game; this.i = i; this.s = stats; this.radius = PLAYER.radius; this.x = this.z = 0; this.vx = this.vz = 0; this.angle = 0; this.root = new T.Group();
+    this.game = game; this.i = i; this.s = stats; this.radius = PLAYER.radius; this.first = false; this.x = this.z = 0; this.vx = this.vz = 0; this.angle = 0; this.root = new T.Group();
     this.walk = 0; this.swing = 0; this.swingWait = 0; this.safe = 0; this.itemWait = 0; this.shield = 0; this.down = false; this.downTime = 0; this.revive = 0;
     this.dash = 0; this.dashWait = 0; this.snowWait = 0; this.guard = true; this.guardWait = 0; this.pushX = this.pushZ = 0; this.flame = false; this.cheer = 0; this.tree = 0; this.dizzy = 0; this.friendWait = 0;
     const ring = new T.Mesh(new T.RingGeometry(0.4, 0.52, 32), new T.MeshBasicMaterial({ color: HEROES[i].color, transparent: true, opacity: 0.9, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.renderOrder = 1; this.root.add(this.ring = ring);
@@ -42,10 +43,10 @@ export class Player {
     this.safe -= dt; this.swingWait -= dt; this.itemWait = Math.max(0, this.itemWait - dt); this.shield -= dt; this.tree -= dt; this.dizzy -= dt; this.friendWait = Math.max(0, this.friendWait - dt); this.dashWait -= dt; this.snowWait -= dt; this.swing = Math.max(0, this.swing - dt); this.cheer = Math.max(0, this.cheer - dt);
     if (this.outfit === 'guardian' && !this.guard && (this.guardWait -= dt) <= 0) { this.guard = true; sfx('good'); }
     if (this.down) { this.updateDown(dt, input); return; }
-    const dir = input.dir, turn = this.dizzy > 0 ? -1 : 1, v = dir ? DIR[dir].map(n => n * turn) : [0, 0], icy = game.world.icy(this.x, this.z);
+    const turn = this.dizzy > 0 ? -1 : 1, go = this.first ? steer(this, input.held, dt, turn) : null, dir = this.first ? go : input.dir, v = go || (dir ? DIR[dir].map(n => n * turn) : [0, 0]), icy = game.world.icy(this.x, this.z);
     // On ice you speed up and stop slowly. Everywhere else it is instant.
     const grip = icy ? (this.outfit === 'explorer' ? 11 : 3.2) : 60, k = Math.min(1, grip * dt); this.vx += (v[0] * this.speed - this.vx) * k; this.vz += (v[1] * this.speed - this.vz) * k;
-    if (dir && this.swing <= 0) this.angle = Math.atan2(v[0], v[1]);
+    if (dir && !this.first && this.swing <= 0) this.angle = Math.atan2(v[0], v[1]);
     this.moving = !!dir;
     let dx = this.vx * dt, dz = this.vz * dt;
     if (this.dash > 0) { this.dash -= dt; const f = OUTFITS.reindeer.dashSpeed; dx = Math.sin(this.angle) * f * dt; dz = Math.cos(this.angle) * f * dt; for (const e of game.enemies) if (!e.isBoss && Math.hypot(e.x - this.x, e.z - this.z) < e.radius + 0.8 && !this.bumped.has(e)) { this.bumped.add(e); e.hurt(5, 'dash', this.x, this.z, 11); } game.fx.burst(this.x, 0.2, this.z, { n: 2, colors: [0xffffff, 0xffe27a], speed: 1, up: 1 }); }

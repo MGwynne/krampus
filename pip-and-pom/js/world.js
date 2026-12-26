@@ -6,11 +6,24 @@
 import * as T from '../../game/lib/three.module.js';
 import { add, pivot, candyCane } from '../../game/js/models.js';
 import { melt, SWAY, swayTime } from './build.js';
+import { tallRoom, gateTop, sky, wreath, softFlakes } from '../../game/js/eyes.js';
+import { wallMaterial } from '../../game/js/textures.js';
+import { paintBark } from './themes.js';
 import { vine, curl } from './creatures.js';
 import { THEMES, SCENERY, paintFloor } from './themes.js';
 
 const ROOM = [15, 11];                                        // the inside of a room (a level from the Workshop can have bigger ones)
 const SIDE = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }, BACK = { n: 's', s: 'n', e: 'w', w: 'e' };
+const ROOFS = { [THEMES.workshop.wall[0]]: 0xb97a4a, [THEMES.barracks.wall[0]]: 0xcdbdf2, [THEMES.fortress.wall[0]]: 0x3f8f6a }, WALLS = new Map(), BARKS = new Map();       // these three places have a ceiling. The others are under the sky.
+const barkOf = t => { if (!BARKS.has(t)) BARKS.set(t, new T.MeshLambertMaterial({ map: paintBark(t) })); return BARKS.get(t); };
+const goldStar = g => { for (let i = 0; i < 5; i++) add(g, 'cone', [0.15, 0.36, 4], 0xffc93c, [Math.sin(i * 1.2566) * 0.2, Math.cos(i * 1.2566) * 0.2, 0.09], { rot: [0, 0, -i * 1.2566], scale: [1, 1, 0.45], glow: 0.3 }); add(g, 'sph', [0.17, 12], 0xffe27a, [0, 0, 0.1], { scale: [1, 1, 0.5], glow: 0.3 }); };
+// Roots climb the high walls of the Tanglewood, hang over the top, and frame its gaps.
+function climbing(g, t, L, door, high, seed) {
+  let n = 0; const h = () => mix(++n, seed), C = t.strands, lit = v => new T.Color(v).multiplyScalar(1.35).getHex();
+  for (let i = 0; i < L * 2.6; i++) { let x = (h() * 2 - 1) * L; if (door && Math.abs(x) < 2) x = (x < 0 ? -1 : 1) * (1.75 + h() * 0.5); const w = h() * 6, tall = 0.6 + h() * 0.55, fat = 0.07 + h() * 0.12; vine(g, Array.from({ length: 8 }, (_, j) => [door && Math.abs(x) < 2.4 ? x + Math.sin(w + j) * 0.12 : Math.max(-L, Math.min(L, x + Math.sin(w + j * 0.9) * 0.45)), j / 7 * high * tall, 0.03 + Math.abs(Math.sin(w + j * 1.4)) * 0.14]), fat, fat * 0.3, lit(C[i % 4]), i % 3 ? 0 : 2); }
+  if (door) for (let i = 0; i < 5; i++) vine(g, Array.from({ length: 7 }, (_, j) => [-1.9 + j * 0.634, 2.05 + Math.sin(j / 6 * Math.PI) * (0.1 + i * 0.13) + (h() - 0.5) * 0.16, 0.08 + h() * 0.12]), 0.13, 0.07, lit(C[i % 4]), i % 2 ? 0 : 3);
+  for (let i = 0; i < L * 1.2; i++) { const x = (h() * 2 - 1) * L, y = 0.5 + h() * (high - 0.8); if (door && Math.abs(x) < 1.7) continue; add(g, 'sph', [0.05 + h() * 0.06, 8], h() < 0.6 ? 0xd8344a : 0x5cffd8, [x, y, 0.1], { glow: 1 }); }
+}
 const FLOOR = 0, THING = 1, WALL = 2;
 const mix = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -55,7 +68,7 @@ export class World {
   // ------------------------------------------------------------------ rooms ---
   buildRoom(id, def, seed) {
     const [W, H] = this.size, [gx, gz] = def.at, x0 = gx * (W + 1) + 1, z0 = gz * (H + 1) + 1, t = THEMES[def.look] || this.theme, own = (def.things || []).map(k => SCENERY[k]);       // a room can have its own look, and its own things
-    const room = this.rooms[id] = { id, theme: t, boss: !!def.boss, x0, z0, x1: x0 + W - 1, z1: z0 + H - 1, x: x0 + (W - 1) / 2, z: z0 + (H - 1) / 2, marks: [], doors: {}, cleared: false, awake: false, g: new T.Group() };
+    const room = this.rooms[id] = { id, theme: t, boss: !!def.boss, x0, z0, x1: x0 + W - 1, z1: z0 + H - 1, x: x0 + (W - 1) / 2, z: z0 + (H - 1) / 2, parts: [], marks: [], doors: {}, cleared: false, awake: false, g: new T.Group() };
     def.map.forEach((row, r) => [...row].forEach((ch, c) => {
       const x = x0 + c, z = z0 + r, h = mix(c, r, seed);
       this.grid[z][x] = 'oO'.includes(ch) ? THING : FLOOR;
@@ -66,11 +79,11 @@ export class World {
       if (ch === ',') t.deco(at, h); else list[Math.floor(mix(r, c, seed + 3) * list.length)](at, h);
     }));
     const tile = (c, r) => def.map[r]?.[c] === '~', floor = new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshLambertMaterial({ map: paintFloor(t, W, H, seed + 1, tile, def.boss) }));
-    floor.rotation.x = -Math.PI / 2; floor.position.set(room.x, 0, room.z); floor.receiveShadow = true; this.group.add(floor);
+    floor.rotation.x = -Math.PI / 2; floor.position.set(room.x, 0, room.z); floor.receiveShadow = true; this.group.add(floor); room.parts.push(floor);
   }
   buildWalls(room, seed) {
     const t = room.theme, g = room.g, tall = 0.85, done = this.wallDone ??= new Set();
-    if (t.dark) { this.buildHeaps(room, seed, g, done); this.group.add(melt(g)); this.buildVines(room, seed); return; }
+    room.parts.push(g); if (t.dark) { this.buildHeaps(room, seed, g, done); this.group.add(melt(g)); this.buildVines(room, seed); return; }
     for (let z = room.z0 - 1; z <= room.z1 + 1; z++) for (let x = room.x0 - 1; x <= room.x1 + 1; x++) {
       if ((x >= room.x0 && x <= room.x1 && z >= room.z0 && z <= room.z1) || done.has(`${x},${z}`)) continue; done.add(`${x},${z}`);
       if (this.doors.some(d => d.tiles.some(([a, b]) => a === x && b === z))) continue;
@@ -101,7 +114,7 @@ export class World {
     }
     for (let i = 0; i < 7; i++) { let x = room.x0 + h() * (W - 1), z = room.z0 + h() * (H - 1), a = h() * 6; const line = []; for (let j = 0; j < 11; j++) { line.push([x, 0.02 + Math.max(0, Math.sin(j * 1.3)) * 0.07, z]); a += (h() - 0.5) * 1.1; x = Math.max(room.x0, Math.min(room.x1, x + Math.sin(a) * 0.45)); z = Math.max(room.z0, Math.min(room.z1, z + Math.cos(a) * 0.45)); } vine(still, line, 0.09, 0.02, C[i % 4]); }      // and some lie about in the middle (you can walk over them)
     for (let i = 0; i < 22; i++) { const side = [0, 2, 3, 0][i % 4], k = h(), x = side < 2 ? room.x0 + k * (W - 1) : side === 2 ? room.x0 - 1 : room.x1 + 1, z = side < 2 ? room.z0 - 1 : room.z0 + k * (H - 1), [dx, dz] = [[0, 1], [0, 1], [1, 0], [-1, 0]][side]; if (!free(x, z)) continue; vine(wavy, curl(x, 0.4, z, dx * (0.5 + h()) + (h() - 0.5) * 0.9, dz * 0.7 + (h() - 0.5) * 0.7, 0.9 + h() * 1.5), 0.1 + h() * 0.09, 0.025, C[i % 4], 2); }
-    this.group.add(melt(still)); melt(wavy); wavy.children.forEach(m => { m.material = SWAY; m.castShadow = false; m.frustumCulled = false; }); this.group.add(wavy);
+    this.group.add(melt(still)); room.parts.push(still, wavy); melt(wavy); wavy.children.forEach(m => { m.material = SWAY; m.castShadow = false; m.frustumCulled = false; }); this.group.add(wavy);
   }
   // A gap in the roots. Shut, it is a knot of thorns; the big one has a red heart that holds it tight.
   darkDoor(g, d, lock, t) {
@@ -123,7 +136,7 @@ export class World {
     const bars = dark ? this.darkDoor(g, d, lock, t) : new T.Group(); if (!dark) { for (let i = -3; i <= 3; i++) for (let k = 0; k < 4; k++) add(bars, 'cyl', [0.09, 0.09, 0.22, 10], (k + i + 9) % 2 ? c1 : gold, [i * 0.42, 0.11 + k * 0.22, 0]); add(bars, 'box', [3, 0.13, 0.2, 0.05], 0xffc93c, [0, 0.9, 0]);
     if (lock) { add(bars, 'box', [0.8, 0.65, 0.5, 0.14], 0xffc93c, [0, 0.95, 0]); add(bars, 'tor', [0.24, 0.08, Math.PI], 0xffffff, [0, 1.27, 0]); add(bars, 'cyl', [0.09, 0.09, 0.54], 0x2a1a2e, [0, 0.98, 0], { rot: [Math.PI / 2, 0, 0] }); }
     }
-    d.gate = melt(bars); g.add(d.gate);
+    d.gate = melt(bars); g.add(d.gate); d.dark = dark; if (!dark) { d.top = gateTop(c1, gold, 0xffc93c); d.gate.add(d.top); }
     d.glow = new T.Mesh(dark ? new T.CircleGeometry(0.5, 24).scale(2.5, 0.95, 1) : new T.PlaneGeometry(2.8, 0.95), new T.MeshBasicMaterial({ color: 0x6dff9a, transparent: true, opacity: 0.6, depthWrite: false })); d.glow.rotation.x = -Math.PI / 2; d.glow.position.y = 0.04; g.add(d.glow);
     this.setDoor(d, false);
   }
@@ -137,16 +150,36 @@ export class World {
       if (Object.values(this.rooms).some(r => px > r.x0 - 2.4 && px < r.x1 + 2.4 && pz > r.z0 - 2.4 && pz < r.z1 + 3.4)) continue;     // never in front of a room
       const key = `${Math.floor(px / 12)},${Math.floor(pz / 12)}`; if (!parts.has(key)) parts.set(key, new T.Group()); const at = pivot(parts.get(key), px, 0, pz); at.scale.setScalar(0.9 + h * 0.8); t.outside[Math.floor(mix(x, z, seed + 5) * t.outside.length)](at, h);
     }
-    for (const g of parts.values()) { melt(g); g.children.forEach(m => { m.castShadow = false; }); this.group.add(g); }
+    for (const g of parts.values()) { melt(g); g.children.forEach(m => { m.castShadow = false; }); this.group.add(g); (this.outside ??= []).push(g); }
   }
   buildSnow() {
     const n = this.theme.weather, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) pos.set([Math.random() * (this.cols + 8) - 4, Math.random() * 7, Math.random() * (this.rows + 8) - 4], i * 3);
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); this.snow = new T.Points(geo, new T.PointsMaterial({ color: this.theme.flake || 0xffffff, size: 0.14, transparent: true, opacity: 0.85, depthWrite: false })); this.snow.frustumCulled = false; this.group.add(this.snow);
+  }
+  // ------------------------------------------------------- through an elf's eyes ---
+  // Each half of the screen can be different, so this is called just before each picture is drawn.
+  // p is the elf whose eyes we use, or nothing for the view from above, which looks as it always did.
+  setFirst(p) {
+    if (!p && !this.first) return; this.first = !!p; const all = Object.values(this.rooms), seen = new Set();
+    if (p) {                                                       // walls hide the rooms further away, so do not draw them
+      if (!this.tall) this.buildTall(); const go = (r, far) => { seen.add(r); for (const d of Object.values(r.doors)) { const next = d.a === r ? d.b : d.a; if (far === 0 || (far < 2 && d.open)) if (!seen.has(next) || far === 0) go(next, far + 1); } }; go(p.room, 0);
+    }
+    for (const r of all) { const on = !p || seen.has(r); r.parts.forEach(o => { o.visible = on; }); if (r.tall) r.tall.visible = !!p && on; }
+    if (this.soft) this.snow.material = p ? this.soft : this.hard;
+    const roof = p && ROOFS[p.room.theme.wall[0]]; this.outside?.forEach(g => { g.visible = !roof; }); if (this.sky) { this.sky.visible = !!p; if (p) this.sky.position.set(p.x, 0, p.z); }
+    for (const d of this.doors) { if (d.top) { d.top.visible = !!p; d.top.scale.y = Math.max(0.01, 1 + d.gate.position.y / 1.6); } else d.gate.scale.y = p ? 1.65 : 1; }
+  }
+  buildTall() {
+    const [W, H] = this.size; this.sky = sky(this.theme.bg, !!this.theme.dark); this.group.add(this.sky); this.hard = this.snow.material; this.soft = softFlakes(this.hard);
+    for (const r of Object.values(this.rooms)) {
+      const t = r.theme, roof = ROOFS[t.wall[0]] || 0, wall = t.dark ? barkOf(t) : wallMaterial(WALLS.get(t) || WALLS.set(t, { wall: [t.wall[0], t.wall[1], t.wall[0]], paint: ['planks'].includes(t.paint) || t === THEMES.forest ? 'wood' : 'stone' }).get(t));
+      r.tall = tallRoom({ W, H, doors: Object.keys(r.doors).join(''), wall, trim: t.cap, high: t.dark ? 3.3 : roof ? 4 : 2.6, roof, deep: 0.5, inset: 0.108, lights: t.bulbs || [0xff4b5c, 0xffd23c, 0x4be07a, 0x4da6ff], art: (g, i) => (i % 2 ? goldStar(g) : wreath(g)), dark: t.dark && ((g, side, L, door, high) => climbing(g, t, L, door, high, r.x0 + r.z0 * 3 + side.charCodeAt(0))) }); r.tall.position.set(r.x, 0, r.z); this.group.add(r.tall);
+    }
   }
   update(dt) {
     this.time += dt; swayTime.value = this.time;
     for (const d of this.doors) { d.gate.position.y += ((d.open ? -1.8 : 0) - d.gate.position.y) * Math.min(1, dt * 7); d.gate.visible = d.gate.position.y > -1.6; d.glow.material.opacity = 0.45 + 0.25 * Math.sin(this.time * 4); }
     const p = this.snow.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - dt * (0.5 + (i % 5) * 0.15); if (y < 0) y = 7; p.setY(i, y); } p.needsUpdate = true;
   }
-  dispose() { this.group.traverse(m => { if (m.isMesh || m.isPoints) { m.geometry.dispose(); if (m.material.map) m.material.map.dispose(); if (!m.material.vertexColors) m.material.dispose(); } }); }
+  dispose() { this.soft?.dispose(); for (const r of Object.values(this.rooms)) if (r.tall) { r.tall.userData.dispose(); this.group.remove(r.tall); } this.group.traverse(m => { if (m.isMesh || m.isPoints) { m.geometry.dispose(); if (m.material.map) m.material.map.dispose(); if (!m.material.vertexColors) m.material.dispose(); } }); }
 }

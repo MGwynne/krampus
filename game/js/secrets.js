@@ -8,7 +8,8 @@ import * as T from '../lib/three.module.js';
 import { FLOORS } from './floors.js';
 import { trophy } from './progress.js';
 import { BUILD, add, pivot, outline, reindeer, sleigh } from './models.js';
-import { pick } from './actor.js';
+import { pick, view } from './actor.js';
+import { face } from './eyes.js';
 import { sfx } from './audio.js';
 
 export const REINDEER = ['Dasher', 'Dancer', 'Comet', 'Blitzen', 'Rudolph'];
@@ -50,12 +51,13 @@ export class Secrets {
 
   addCrack(secret) {
     const { game, room } = this, z = -room.H / 2 + 1, x = secret.x; let hits = 0;
-    const face = pivot(room.group, x, 0, z + 0.03), cracks = [0, 1, 2].map(i => {
-      const g = pivot(face, 0, 0.75, 0), lines = [[[0, 0.42], [0.1, 0.15], [-0.08, -0.08], [0.06, -0.42]], [[0.1, 0.15], [0.32, 0.28], [0.4, 0.1]], [[-0.08, -0.08], [-0.34, 0.02], [-0.4, -0.25]]][i];
+    const face0 = pivot(room.group, x, 0, z + 0.03 + (view.first ? 0.03 : 0)), cracks = [0, 1, 2].map(i => {
+      const g = pivot(face0, 0, 0.75, 0), lines = [[[0, 0.42], [0.1, 0.15], [-0.08, -0.08], [0.06, -0.42]], [[0.1, 0.15], [0.32, 0.28], [0.4, 0.1]], [[-0.08, -0.08], [-0.34, 0.02], [-0.4, -0.25]]][i];
       for (let k = 1; k < lines.length; k++) { const [ax, ay] = lines[k - 1], [bx, by] = lines[k], len = Math.hypot(bx - ax, by - ay); add(g, 'box', [0.045, Math.round(len * 100) / 100 + 0.03, 0.02, 0.005], 0x1b1024, [(ax + bx) / 2, (ay + by) / 2, 0], { rot: [0, 0, Math.atan2(ax - bx, by - ay)] }); }
       g.visible = i < 2; return g;
     });
-    const open = () => { cracks.forEach(c => { c.visible = false; }); const g = pivot(face); add(g, 'box', [0.95, 1.2, 0.05, 0.02], 0x120a10, [0, 0.6, 0]); add(g, 'sph', [0.13, 10], 0xffe27a, [0, 0.55, 0.05], { glow: 1.2 }); for (const [a, b, s] of [[-0.6, 0.1, 0.3], [0.62, 0.08, 0.26], [-0.35, 0.05, 0.18]]) add(g, 'box', [s, s * 0.8, s, 0.04], 0x8b8398, [a, b, 0.2], { rot: [0, a, 0] }); outline(g); };
+    this.wall = face0;
+    const open = () => { cracks.forEach(c => { c.visible = false; }); const g = pivot(face0); add(g, 'box', [0.95, 1.2, 0.05, 0.02], 0x120a10, [0, 0.6, 0]); add(g, 'sph', [0.13, 10], 0xffe27a, [0, 0.55, 0.05], { glow: 1.2 }); for (const [a, b, s] of [[-0.6, 0.1, 0.3], [0.62, 0.08, 0.26], [-0.35, 0.05, 0.18]]) add(g, 'box', [s, s * 0.8, s, 0.04], 0x8b8398, [a, b, 0.2], { rot: [0, a, 0] }); outline(g); };
     if (secret.found) open();
     const smash = n => {
       if (secret.found) return; hits += n; sfx('block'); game.fx.burst(x, 0.7, z + 0.2, { n: 14, colors: [0x8b8398, 0xc9c2d6], speed: 3 }); cracks.forEach((c, i) => { c.visible = i <= hits + 1; });
@@ -65,8 +67,8 @@ export class Secrets {
   }
 
   update(dt) {
-    this.time += dt;
-    if (!this.nose) return;
+    this.time += dt; if (this.wall) this.wall.position.z = -this.room.H / 2 + (view.first ? 1.06 : 1.03);      // the high walls are a tiny bit nearer
+    if (!this.nose) return; face(this.nose, this.game.player, view.first);
     this.nose.material.opacity = this.time % 4 < 0.6 ? Math.sin(this.time % 4 / 0.6 * Math.PI) * 0.9 : 0;
     if (this.room.cleared && !this.told) { this.told = true; this.game.after(1.6, () => { if (this.nose) { sfx('ice'); this.game.hud.toast('Shh... can you hear sleigh bells?', 4); } }); }
   }

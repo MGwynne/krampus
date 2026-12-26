@@ -15,6 +15,9 @@ Open `/pip-and-pom/` and choose 1 or 2 players. The two choices have separate sa
 | Pom | arrows | Enter | Right Shift or comma | / | full stop | L |
 
 Esc pauses. With one player, both sets of keys move Pip. Keys can be changed on the title screen.
+
+The 👁 button (or V for Pip, K for Pom) looks through that elf's own eyes, and goes back again: left and right turn, up walks.
+Each player chooses for themselves, and it works in Workshop levels too.
 Game controllers and touch buttons (🎮) work too. Ctrl and Alt are not used, because Ctrl+W closes the tab.
 
 There are four modes: Easy, Normal, Hard and Extreme. Extreme opens after finishing floors 1 to 5 on Hard or above.
@@ -56,7 +59,7 @@ this computer, `--lan` also opens it to other networks.
 - Ideas guide, "How would YOU build it?": `/guide/`
 - Workshop, "Build your first level" in MakeCode Arcade: `/guide/first-level.html`
 - Workshop, "Grow your game" (many monsters, a bag, objects, tidy files, your own blocks): `/guide/grow.html`
-- Keys: WASD or arrows, Space (sword), E (item), F (open/use), Esc or P (pause), M (sound).
+- Keys: WASD or arrows, Space (sword), E (item), F (open/use), Esc or P (pause), M (sound), V (👁: from above, or through the elf's eyes).
 - No keyboard? The gamepad button at the top shows on-screen controls.
 - The game saves at the start of each floor, in that browser only.
 - To look around: `/?floor=3` starts on floor 3; add `&room=boss`, `&item=snowball` or `&mode=easy` (or `hard`, `extreme`). This never touches the save.

@@ -5,6 +5,8 @@
 import * as T from '../lib/three.module.js';
 import { add, pivot, outline, key, gift, ingredient } from './models.js';
 import { train } from './themes.js';
+import { view } from './actor.js';
+import { carried } from './eyes.js';
 import { sfx } from './audio.js';
 
 const SWITCH_COLORS = { 1: 0xe2273b, 2: 0x2fae55, 3: 0x3d7be0 };
@@ -66,7 +68,7 @@ function buildPuzzle(game, room) {
     const above = pivot(g); let shown = null;
     const show = kind => { if (shown) above.remove(shown); shown = kind ? ingredient(kind) : null; if (shown) above.add(shown); };
     game.things.push({ x: pot.x, z: pot.z, range: 1.6, get label() { return st.solved ? '' : st.carrying ? 'Drop it in' : 'Listen'; },
-      tick: (t, dt) => { good.visible = st.solved; soup.visible = !st.solved; if (Math.random() < dt * 5) game.fx.burst(pot.x, 0.8, pot.z, { n: 1, colors: [st.solved ? 0xffc07a : 0xc9a4ff], speed: 0.4, up: 1.4, grav: 0.5, life: 0.9, spread: 0.3 }); above.position.set(game.player.x, 1.95 + Math.sin(t * 4) * 0.05, game.player.z); above.rotation.y = t * 2; },
+      tick: (t, dt) => { good.visible = st.solved; soup.visible = !st.solved; if (Math.random() < dt * 5) game.fx.burst(pot.x, 0.8, pot.z, { n: 1, colors: [st.solved ? 0xffc07a : 0xc9a4ff], speed: 0.4, up: 1.4, grav: 0.5, life: 0.9, spread: 0.3 }); above.position.set(game.player.x, 1.95 + Math.sin(t * 4) * 0.05, game.player.z); if (view.first) above.position.set(...carried(game.player)); above.rotation.y = t * 2; },
       use() {
         if (st.solved || busy()) return;
         if (!st.carrying) { game.hud.toast(puzzle.riddle, 7); return; }

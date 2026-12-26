@@ -5,18 +5,19 @@ import { PLAYER } from './config.js';
 const WHITE = new T.MeshBasicMaterial({ color: 0xffffff });
 
 // Characters lean back a little, so the 2D view shows their faces and not just their hats.
-export const LEAN = -0.5;
+// Seen through the elf's eyes (view.first) everybody stands up straight.
+export const view = { first: false }, lean = () => view.first ? 0 : -0.5;
 
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const angleTo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 export const pick = list => list[Math.floor(Math.random() * list.length)];
 
 // Where will the elf be soon, if it keeps walking? Clever creatures aim there.
-export const ahead = (player, seconds) => { const d = player.moving ? PLAYER.speed * seconds : 0; return { x: player.x + Math.sin(player.angle) * d, z: player.z + Math.cos(player.angle) * d }; };
+export const ahead = (player, seconds) => { const d = player.moving ? PLAYER.speed * seconds * (player.backwards ? -1 : 1) : 0; return { x: player.x + Math.sin(player.angle) * d, z: player.z + Math.cos(player.angle) * d }; };
 
 // How a character is drawn for each direction: sideways is only a three-quarter turn, so you
 // can still see the face. (The rules always use the real angle.)
-export const drawnAngle = a => Math.atan2(Math.sin(a), Math.cos(a) + 0.8);
+export const drawnAngle = a => view.first ? a : Math.atan2(Math.sin(a), Math.cos(a) + 0.8);
 
 // Turn smoothly the short way round.
 export function turnTo(from, to, amount) {

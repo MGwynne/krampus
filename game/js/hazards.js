@@ -10,7 +10,7 @@ import * as T from '../lib/three.module.js';
 import { HAZARDS } from './config.js';
 import { add, pivot, outline } from './models.js';
 import { train } from './themes.js';
-import { ahead, inside, pick } from './actor.js';
+import { ahead, inside, pick, view } from './actor.js';
 import { sfx } from './audio.js';
 
 const LOOKS = {                      // how each patch is painted: middle, edge, shine
@@ -123,9 +123,9 @@ const EVENTS = {
   // The blizzard does not hurt. It pushes you into things that do.
   blizzard(h, game) {
     const [x, z, arrow] = pick([[1, 0, '➡'], [-1, 0, '⬅'], [0, 1, '⬇'], [0, -1, '⬆']]), blows = 3, time = blows + game.diff.warning, { W, H } = h.room;
-    h.wind = { x, z, time, blows }; game.hud.toast(`Blizzard! ${arrow} Walk against the wind!`, time); sfx('swing');
+    h.wind = { x, z, time, blows }; const turn = view.first ? Math.round((game.player.angle - Math.atan2(x, z)) / (Math.PI / 2)) & 3 : 0; game.hud.toast(`Blizzard! ${view.first ? '⬆➡⬇⬅'[turn] : arrow} Walk against the wind!`, time); sfx('swing');
     const g = new T.Group(), flakes = Array.from({ length: 70 }, () => { const m = game.fx.flat(new T.PlaneGeometry(x ? 0.9 : 0.07, x ? 0.07 : 0.9), 0xffffff, 0.8, 1.6); m.userData.at = [(Math.random() - 0.5) * W, (Math.random() - 0.5) * H, 9 + Math.random() * 7]; g.add(m); return m; });
-    game.fx.play(g, time, (k, dt = 0.016) => { g.visible = !!h.wind; const wrap = (v, n) => ((v + n / 2) % n + n) % n - n / 2, on = k * time > time - blows ? 1 : 0.25; for (const m of flakes) { const q = m.userData.at; q[0] = wrap(q[0] + x * q[2] * on * dt, W); q[1] = wrap(q[1] + z * q[2] * on * dt, H); m.position.set(q[0], 1.6, q[1]); } });
+    game.fx.play(g, time, (k, dt = 0.016) => { g.visible = !!h.wind; const wrap = (v, n) => ((v + n / 2) % n + n) % n - n / 2, on = k * time > time - blows ? 1 : 0.25; for (const m of flakes) { const q = m.userData.at; q[0] = wrap(q[0] + x * q[2] * on * dt, W); q[1] = wrap(q[1] + z * q[2] * on * dt, H); m.position.set(q[0], view.first ? 0.4 + q[2] % 1 * 2.4 : 1.6, q[1]); m.rotation.x = view.first && x ? 0 : -Math.PI / 2; } });
   },
 
   // Naughty fairy lights: one string along your row and one along your column. Then... zap!

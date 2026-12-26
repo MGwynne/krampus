@@ -2,6 +2,7 @@
 // puzzles.js: one short puzzle per floor. Solving it opens the big gold door.
 // Each puzzle says what to do next: next(player) gives a place to go, and icons() is for the screen.
 // ---------------------------------------------------------------------------
+import { carried } from '../../game/js/eyes.js';
 import * as T from '../../game/lib/three.module.js';
 import { add, pivot } from '../../game/js/models.js';
 import { copyOf } from './build.js';
@@ -78,7 +79,7 @@ const PUZZLES = {
       this.game.addThing({ x: f.x, z: f.z, range: 1.7, label: p => this.solved || p.flame ? '' : 'Take fire', use: p => { p.flame = true; sfx('magic'); this.game.hud.toast(p.i, 'You have fire! Light a candle.'); } });
       this.candles = ['1', '2', '3', '4'].map(n => { const m = this.world.mark(n), c = { ...m, lit: false }; this.put(candle(), m.x, m.z); this.world.bumpers.push({ x: m.x, z: m.z, r: 0.4 }); this.game.addThing({ x: m.x, z: m.z, range: 1.6, label: () => c.lit ? '' : 'Light', use: p => { if (!p.flame) { sfx('no'); this.game.hud.toast(p.i, 'You need fire from the campfire first.'); return; } c.lit = true; this.flames.push(this.put(thing('flame'), m.x, m.z, 1)); sfx('good'); this.game.fx.burst(m.x, 1.2, m.z, { n: 16, colors: [0xffa02c, 0xfff1a8] }); if (this.candles.every(q => q.lit)) { this.game.players.forEach(q => { q.flame = false; }); this.solve(); } } }); return c; });
     }
-    update() { this.flames.forEach((f, i) => { const s = (i ? 1.1 : 1.8) + Math.sin(this.world.time * 11 + i * 2) * 0.13; f.scale.set(s, s * 1.1, s); }); this.carried.forEach((o, i) => { const p = this.game.players[i]; o.visible = !!p?.flame; if (p) o.position.set(p.x, 1.75, p.z); }); }
+    update() { this.flames.forEach((f, i) => { const s = (i ? 1.1 : 1.8) + Math.sin(this.world.time * 11 + i * 2) * 0.13; f.scale.set(s, s * 1.1, s); }); this.carried.forEach((o, i) => { const p = this.game.players[i]; o.visible = !!p?.flame; if (p?.first) o.position.set(...carried(p)); else if (p) o.position.set(p.x, 1.75, p.z); }); }
     next(p) { return p.flame ? this.candles.filter(c => !c.lit).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] : this.fire; }
     icons() { return this.candles.map(c => c.lit ? '🔥' : '🕯️').join(''); }
   },

@@ -5,7 +5,8 @@ import * as T from '../lib/three.module.js';
 import { PLAYER, HAZARDS, SANTA, XP_LEVELS } from './config.js';
 import { BUILD, add } from './models.js';
 import { trophy } from './progress.js';
-import { Flash, turnTo, drawnAngle, LEAN } from './actor.js';
+import { Flash, turnTo, drawnAngle, lean, view } from './actor.js';
+import { steer } from './eyes.js';
 import { sfx } from './audio.js';
 
 // Facing as an angle: 0 is down (towards the camera).
@@ -36,7 +37,7 @@ export class Player {
     const { game } = this; this.blessed = true; this.rising = 1.7; this.s.health = Math.round(this.s.maxHealth * SANTA.healthAfter); this.bumpX = this.bumpZ = 0;
     game.items.clear(); sfx('solve'); game.hud.banner('Saint Nicholas answers!', 'Not today, Krampus.');
     // A beam from the sky: in a flat 2D view, "from above" simply means "from the top of the screen".
-    const g = new T.Group(); for (const [w, o] of [[2.6, 0.22], [1.5, 0.35], [0.7, 0.5]]) { const m = game.fx.flat(new T.PlaneGeometry(w, 16).translate(0, 8, 0), 0xfff1a8, o, 0.05); m.material.depthTest = false; m.renderOrder = 4; const c = game.fx.flat(new T.CircleGeometry(w / 2, 32), 0xfff1a8, o, 0.05); c.scale.y = 0.5; g.add(m, c); }
+    const g = new T.Group(); for (const [w, o] of view.first ? [] : [[2.6, 0.22], [1.5, 0.35], [0.7, 0.5]]) { const m = game.fx.flat(new T.PlaneGeometry(w, 16).translate(0, 8, 0), 0xfff1a8, o, 0.05); m.material.depthTest = false; m.renderOrder = 4; const c = game.fx.flat(new T.CircleGeometry(w / 2, 32), 0xfff1a8, o, 0.05); c.scale.y = 0.5; g.add(m, c); }
     game.fx.play(g, 2.1, k => { g.position.set(this.x, 0, this.z + 0.3); g.scale.x = Math.max(0.01, Math.min(1, k * 5) * Math.min(1, (1 - k) * 5)); if (Math.random() < 0.6) game.fx.burst(this.x, 2, this.z, { n: 1, colors: [0xffe27a, 0xffffff], speed: 1, up: 1, grav: 2, spread: 1, life: 1 }); });
   }
   riseUp() {
@@ -57,14 +58,15 @@ export class Player {
     if (this.santaTime > 0 && (this.santaTime -= dt) <= 0) { this.wear(this.elf); this.hurtWait = 1.5; sfx('magic'); this.game.fx.burst(this.x, 1, this.z, { n: 40, colors: [0xffe27a, 0xffffff], speed: 4, up: 5 }); this.game.hud.toast('Santa has gone. You can do this, elf!', 3); }
 
     // --- walk: the newest direction key wins, always at the same speed ---
-    const dir = input.dir;
+    // Seen from above, a key is a direction. Through the elf's eyes, left and right turn, and up is forwards.
+    let dir = view.first ? null : FACING[input.dir]; if (view.first) { const go = steer(this, input.held, dt); dir = go && [...go, this.angle]; } else this.backwards = false;
     this.moving = !!dir;
     const { hazards } = this.game, icy = hazards?.slippery(this.x, this.z);
     if (icy) this.slide(dir, dt);
     else if (dir) {
-      const [dx, dz, angle] = FACING[dir], step = PLAYER.speed * (hazards?.grip(this.x, this.z) ?? 1) * dt;
+      const [dx, dz, angle] = dir, step = PLAYER.speed * (hazards?.grip(this.x, this.z) ?? 1) * dt;
       this.angle = angle; this.slideX = dx * PLAYER.speed; this.slideZ = dz * PLAYER.speed;
-      if (room.move(this, dx * step, dz * step)) this.slipRoundCorner(dx, dz, step);
+      if (room.move(this, dx * step, dz * step) && !view.first) this.slipRoundCorner(dx, dz, step);
     } else this.slideX = this.slideZ = 0;
     // a small shove after being hit
     if (this.bumpX || this.bumpZ) {
@@ -85,7 +87,7 @@ export class Player {
 
   // On ice (Extreme only) you keep the speed you had, and only slowly get the speed you want.
   slide(dir, dt) {
-    const [dx, dz, angle] = dir ? FACING[dir] : [0, 0, this.angle], k = Math.min(1, HAZARDS.iceGrip * dt), { room } = this.game;
+    const [dx, dz, angle] = dir || [0, 0, this.angle], k = Math.min(1, HAZARDS.iceGrip * dt), { room } = this.game;
     this.angle = angle; this.slideX += (dx * PLAYER.speed - this.slideX) * k; this.slideZ += (dz * PLAYER.speed - this.slideZ) * k;
     if (room.move(this, this.slideX * dt, 0)) this.slideX = 0;
     if (room.move(this, 0, this.slideZ * dt)) this.slideZ = 0;
@@ -150,7 +152,7 @@ export class Player {
   animate(dt) {
     const { p } = this;
     this.flash.update(dt);
-    this.root.position.set(this.x, 0, this.z); this.root.rotation.x = LEAN;
+    this.root.position.set(this.x, 0, this.z); this.root.rotation.x = lean();
     this.root.rotation.y = turnTo(this.root.rotation.y, drawnAngle(this.angle), dt * 18);
     this.walk += dt * (this.moving ? 13 : 2.5);
     const s = Math.sin(this.walk), amt = this.moving ? 0.75 : 0;

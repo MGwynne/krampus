@@ -11,7 +11,7 @@
 // ---------------------------------------------------------------------------
 import { ENEMIES } from './config.js';
 import { BUILD, mincePie } from './models.js';
-import { Flash, dist, angleTo, ahead, turnTo, inside, drawnAngle, LEAN } from './actor.js';
+import { Flash, dist, angleTo, ahead, turnTo, inside, drawnAngle, lean, view } from './actor.js';
 import { sfx } from './audio.js';
 
 const COLORS = { grunt: [0xc67a35, 0xfff6e8], sprite: [0xf0bd6e, 0x5a1f2b], nutcracker: [0xd1202f, 0xf2c795], pudding: [0xe9ac52, 0x5d2f14], turkey: [0xbd6224, 0xfff0dc], gremlin: [0x9bd35a, 0x3b7d28], sproutling: [0x9bd35a, 0x3b7d28] };
@@ -97,7 +97,7 @@ export class Enemy {
     sfx('defeat');
     this.game.fx.burst(this.x, 0.5, this.z, { n: 20, colors: this.colors, speed: 4, up: 4, size: 0.12, life: 0.9 });
     const { root } = this, spin = Math.random() < 0.5 ? -1 : 1;       // tumble, squash and vanish
-    this.game.fx.play(root, 0.45, k => { root.rotation.x = LEAN - k * 1.1; root.rotation.y += spin * 0.12; root.position.y = Math.sin(k * 3.1) * 0.6; root.scale.setScalar(1 - k * k); });
+    this.game.fx.play(root, 0.45, k => { root.rotation.x = lean() - k * 1.1; root.rotation.y += spin * 0.12; root.position.y = Math.sin(k * 3.1) * 0.6; root.scale.setScalar(1 - k * k); });
     this.game.enemyDefeated(this);
   }
 
@@ -105,7 +105,7 @@ export class Enemy {
   pose(dt) {
     const { p, root, state, t } = this, wind = state === 'windup' ? Math.min(1, t / (this.windupTime || 1)) : 0;
     root.position.set(this.x, this.y, this.z);
-    root.rotation.y = turnTo(root.rotation.y, drawnAngle(this.angle), dt * 12); root.rotation.x = LEAN;
+    root.rotation.y = turnTo(root.rotation.y, drawnAngle(this.angle), dt * 12); root.rotation.x = lean();
     if (state === 'appear') root.scale.setScalar(Math.min(1, t / 0.35) * (1 + 0.25 * Math.sin(Math.min(1, t / 0.5) * Math.PI)));
     else root.scale.setScalar(1);
     this.walk += dt * (this.moving ? 9 : 2.2);

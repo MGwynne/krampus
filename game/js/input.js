@@ -7,12 +7,15 @@
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'attack', KeyE: 'item', KeyF: 'use', Escape: 'pause', KeyP: 'pause', Enter: 'confirm', NumpadEnter: 'confirm',
-  Digit1: 'pick1', Digit2: 'pick2', Digit3: 'pick3', KeyM: 'mute',
+  Digit1: 'pick1', Digit2: 'pick2', Digit3: 'pick3', KeyM: 'mute', KeyV: 'view',
 };
 // Some tablet keyboards report no "code", so fall back to the letter itself.
-const BY_LETTER = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', f: 'KeyF', p: 'KeyP', m: 'KeyM', ' ': 'Space', 1: 'Digit1', 2: 'Digit2', 3: 'Digit3' };
-export const VERSION = 'v7';      // shown on the title screen, to tell which copy a phone has loaded
+const BY_LETTER = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', f: 'KeyF', p: 'KeyP', m: 'KeyM', v: 'KeyV', ' ': 'Space', 1: 'Digit1', 2: 'Digit2', 3: 'Digit3' };
+export const VERSION = 'v8';      // shown on the title screen, to tell which copy a phone has loaded
 const DIRS = ['up', 'down', 'left', 'right'];
+
+// Which ways is a thumb pointing? One way, or two at once (both) when left and right mean "turn", so that you can walk round a corner.
+export const padWays = (x, y, both) => { const len = Math.hypot(x, y), wide = Math.abs(x) > Math.abs(y), h = x > 0 ? 'right' : 'left', v = y > 0 ? 'down' : 'up'; return !both ? [wide ? h : v] : [...(Math.abs(y) > len * 0.38 ? [v] : []), ...(Math.abs(x) > len * 0.38 ? [h] : [])]; };
 
 export class Input {
   constructor() {
@@ -75,23 +78,21 @@ export class Input {
 
   // On-screen buttons: a direction pad you can slide your thumb around, and round buttons.
   bindTouch(pad, buttons) {
-    let padId = null, padDir = null;
+    let padId = null, padDirs = [];
     const knob = pad.querySelector('.knob');
-    const setDir = d => {
-      if (d === padDir) return;
-      if (padDir) this.release(padDir);
-      padDir = d;
-      if (d) this.press(d);
-      pad.dataset.dir = d || '';
+    const setDirs = list => {
+      for (const d of padDirs) if (!list.includes(d)) this.release(d);
+      for (const d of list) if (!padDirs.includes(d)) this.press(d);
+      padDirs = list; pad.dataset.dir = list[0] || '';
     };
     const move = e => {
       const r = pad.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
       const len = Math.hypot(x, y), k = Math.min(1, r.width * 0.32 / (len || 1));
       knob.style.transform = `translate(${x * k}px, ${y * k}px)`;
-      if (len < r.width * 0.09) return setDir(null);
-      setDir(Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'down' : 'up'));
+      if (len < r.width * 0.09) return setDirs([]);
+      setDirs(padWays(x, y, this.both));
     };
-    const end = e => { if (e.pointerId !== padId) return; padId = null; knob.style.transform = ''; setDir(null); };
+    const end = e => { if (e.pointerId !== padId) return; padId = null; knob.style.transform = ''; setDirs([]); };
     pad.addEventListener('pointerdown', e => { e.preventDefault(); padId = e.pointerId; pad.setPointerCapture(padId); move(e); });
     pad.addEventListener('pointermove', e => { if (e.pointerId === padId) move(e); });
     pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);

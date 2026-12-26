@@ -27,6 +27,7 @@ import { DarkFilm } from './darkfilm.js';
 import { FinalFilm } from './finalfilm.js';
 import { addDoor, addLanterns, Hazards } from './dark.js';
 import { LOOT } from './parts.js';
+import { Eyes, drawMap } from '../../game/js/eyes.js';
 import { Workshop } from './workshop.js';
 import { Monster, MyBoss, isDesign } from './monsters.js';
 import { makeFloor, spots, noPuzzle } from './custom.js';
@@ -35,7 +36,7 @@ import { Input, ACTIONS, LABELS } from './input.js';
 import { inside, pick } from '../../game/js/actor.js';
 import { sfx, music, tickMusic, unlock, toggleMute, muted, loadVoices } from './audio.js';
 
-const $ = id => document.getElementById(id), SAVES = { 1: 'pip-and-pom-save-1', 2: 'pip-and-pom-save-2' }, COUNT = 'pip-and-pom-players', MODE = 'pip-and-pom-mode', BEATEN = 'pip-and-pom-beaten', LAST = FLOORS.length - 1, SCREENS = ['title', 'controls', 'pause', 'fallen', 'victory', 'workshop'];
+const $ = id => document.getElementById(id), SAVES = { 1: 'pip-and-pom-save-1', 2: 'pip-and-pom-save-2' }, COUNT = 'pip-and-pom-players', MODE = 'pip-and-pom-mode', VIEW = 'pip-and-pom-view-', BEATEN = 'pip-and-pom-beaten', LAST = FLOORS.length - 1, SCREENS = ['title', 'controls', 'pause', 'fallen', 'victory', 'workshop'];
 // One player and two players each have their own saved game.
 const load = count => { try { const s = JSON.parse(localStorage.getItem(SAVES[count])); return s && FLOORS[s.floor] && s.stats?.length === count && s.stats.every(q => q.health >= 0 && OUTFITS[q.outfit]) ? s : null; } catch { return null; } };
 const recall = (key, or) => { try { return localStorage.getItem(key) ?? or; } catch { return or; } }, keep = (key, v) => { try { localStorage.setItem(key, v); } catch { /* private mode */ } };
@@ -46,7 +47,7 @@ export class Game {
     const r = this.renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.12;
     this.scene = new T.Scene(); this.cameras = [0, 1].map(() => new T.PerspectiveCamera(32, 1, 1, 90)); this.looks = [new T.Vector3(), new T.Vector3()];
     this.sky = new T.HemisphereLight(0xffffff, 0x888888, 1.9); this.sun = new T.DirectionalLight(0xffffff, 2.3); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.04; Object.assign(this.sun.shadow.camera, { left: -13, right: 13, top: 14, bottom: -14, near: 1, far: 50 }); this.scene.add(this.sky, this.sun, this.sun.target);
-    this.players = []; this.enemies = []; this.things = []; this.pickups = []; this.timers = []; this.extras = []; this.dangers = []; this.friends = []; this.lanterns = []; this.goalOf = [null, null]; this.clock = 0; this.stage = ''; this.beaten = recall(BEATEN, '').split(',').filter(m => MODES[m]); this.modeName = recall(MODE, 'normal'); if (!this.canPlay(this.modeName)) this.modeName = 'normal'; this.state = 'title'; this.size = { w: 1, h: 1 }; this.quality = Math.min(devicePixelRatio || 1, 2);
+    this.eyes = [0, 1].map(() => new Eyes(this.scene)); this.eyesOn = [0, 1].map(i => recall(VIEW + i, '') === 'eyes'); this.players = []; this.enemies = []; this.things = []; this.pickups = []; this.timers = []; this.extras = []; this.dangers = []; this.friends = []; this.lanterns = []; this.goalOf = [null, null]; this.clock = 0; this.stage = ''; this.beaten = recall(BEATEN, '').split(',').filter(m => MODES[m]); this.modeName = recall(MODE, 'normal'); if (!this.canPlay(this.modeName)) this.modeName = 'normal'; this.state = 'title'; this.size = { w: 1, h: 1 }; this.quality = Math.min(devicePixelRatio || 1, 2);
     this.count = 2; try { if (localStorage.getItem(COUNT) === '1') this.count = 1; } catch { /* private mode */ }
     this.input = new Input(); this.hud = new HUD(this); this.items = new Items(this); this.fx = new Effects(this.scene, this.hud.halves.map(q => q.floats), () => this.players);
     this.workshop = new Workshop(this); this.bindMenus(); addEventListener('resize', () => this.resize()); this.input.solo = this.solo; document.body.classList.toggle('solo', this.solo); this.resize(); this.title();
@@ -90,7 +91,7 @@ export class Game {
   // ------------------------------------------------------- floors and rooms ---
   build(i, floor = FLOORS[i]) {
     this.clear(); this.floorIndex = i; this.floor = floor; this.world = new World(floor, Math.abs(i) * 10 + 1); const t = this.world.theme; this.scene.add(this.world.group); this.scene.background = new T.Color(t.bg); this.scene.fog = new T.Fog(t.bg, 34, 62); this.sky.intensity = 1.9 * (t.light || 1); this.sun.intensity = 2.3 * (t.light || 1); this.sky.color.set(t.sky); this.sky.groundColor.set(t.earth); this.sun.color.set(t.sun);
-    this.renderer.toneMappingExposure = 1.12; const at = this.world.mark('@'); this.players = this.stats.map((s, k) => { const p = new Player(this, k, s); p.x = at.x; p.z = at.z + (this.solo ? 0 : k ? 0.75 : -0.75); p.room = at.room; this.scene.add(p.root); p.animate(0); return p; }); this.players.forEach((p, k) => this.looks[k].set(p.x, 0, p.z)); if (t.dark) this.lanterns = addLanterns(this); this.hud.names();
+    this.renderer.toneMappingExposure = 1.12; const at = this.world.mark('@'); this.players = this.stats.map((s, k) => { const p = new Player(this, k, s); p.x = at.x; p.z = at.z + (this.solo ? 0 : k ? 0.75 : -0.75); p.room = at.room; const way = Object.values(at.room.doors)[0]; if (this.eyesOn[k] && way) p.angle = Math.atan2(way.x - p.x, way.z - p.z); this.scene.add(p.root); p.animate(0); return p; }); this.players.forEach((p, k) => this.looks[k].set(p.x, 0, p.z)); if (t.dark) this.lanterns = addLanterns(this); this.hud.names();
   }
   clear() {
     this.ending?.dispose(); this.ending = null; document.body.classList.remove('film');
@@ -245,7 +246,7 @@ export class Game {
     $('btn-continue').hidden = !s; if (s) $('btn-continue').querySelector('small').textContent = s.won && !s.floor ? 'Play again with all your outfits' : s.floor < MAIN ? `Floor ${s.floor + 1}: ${FLOORS[s.floor].name}` : `${FLOORS[s.floor].name}${s.stage ? ': Krampus!' : ''}`; $('floors').hidden = !this.best && !this.darkBest; this.showModes(); $('floor-list').replaceChildren(...FLOORS.map((f, i) => [f, i]).filter(([, i]) => i < MAIN ? i <= (this.won ? MAIN - 1 : this.best) : i - MAIN < this.darkBest).map(([f, i]) => { const b = document.createElement('button'); b.textContent = i < MAIN ? i + 1 : ['🌀', '🌿', '🌙'][i - MAIN]; b.title = f.name; b.classList.toggle('dark', i >= MAIN); b.onclick = () => this.startFloor(i); return b; })); for (const n of [1, 2]) $('btn-' + n).classList.toggle('chosen', n === this.count); $('fallen-text').textContent = this.solo ? 'Time for a cuddle and a mince pie.' : 'Both elves need a cuddle and a mince pie.'; this.showKeys(); this.screen('title'); this.focus(this.buttons().findIndex(b => b.classList.contains('go')));
   }
   showKeys() {
-    document.querySelectorAll('.keylist').forEach(box => { const i = Number(box.dataset.player), k = a => `<kbd>${this.input.name(i, a)}</kbd>`; box.style.setProperty('--me', HEROES[i].css); box.innerHTML = `<h3>${HEROES[i].name}</h3><p>${['up', 'left', 'down', 'right'].map(k).join('')} move</p><p>${k('attack')} sword</p><p>${k('item')} special item</p><p>${k('use')} use, open, help</p><p>${k('wardrobe')} wardrobe</p><p>${k('friend')} call your snowman ⛄</p>`; });
+    document.querySelectorAll('.keylist').forEach(box => { const i = Number(box.dataset.player), k = a => `<kbd>${this.input.name(i, a)}</kbd>`; box.style.setProperty('--me', HEROES[i].css); box.innerHTML = `<h3>${HEROES[i].name}</h3><p>${['up', 'left', 'down', 'right'].map(k).join('')} move</p><p>${k('attack')} sword</p><p>${k('item')} special item</p><p>${k('use')} use, open, help</p><p>${k('wardrobe')} wardrobe</p><p>${k('friend')} call your snowman ⛄</p><p>${k('view')} change the view 👁</p>`; });
     document.querySelectorAll('.rebind').forEach(box => { const i = Number(box.dataset.player); box.style.setProperty('--me', HEROES[i].css); box.replaceChildren(Object.assign(document.createElement('h3'), { textContent: HEROES[i].name }), ...ACTIONS.map(a => { const b = document.createElement('button'); b.innerHTML = `<span>${LABELS[a]}</span><kbd>${this.input.name(i, a)}</kbd>`; b.onclick = () => { b.classList.add('wait'); b.lastChild.textContent = 'press a key'; this.input.catching = code => { if (/^(Control|Alt|Meta|Escape|Tab|F\d)/.test(code || '')) $('key-note').textContent = 'That key belongs to the browser. Please pick another.'; else if (code) this.input.bind(i, a, code); const at = this.at; this.showKeys(); this.focus(at); }; }; return b; })); });
   }
   bindMenus() {
@@ -254,31 +255,53 @@ export class Game {
     on('btn-new', () => { this.stats = this.fresh(); this.best = this.darkBest = 0; this.won = this.darkWon = this.found = false; this.startFloor(0); }); on('btn-continue', () => { const s = load(this.count); this.stats = s.stats; this.startFloor(s.floor, s.stage); });
     for (const b of document.querySelectorAll('.btn-controls')) b.onclick = () => { this.back = this.open; $('key-note').textContent = 'Tap an action, then press the key you want.'; this.screen('controls'); }; on('btn-keys-reset', () => { this.input.reset(); this.showKeys(); }); on('btn-keys-done', () => this.screen(this.back || 'title'));
     on('btn-resume', () => this.pause(false)); const leave = () => { if (this.mine) this.openWorkshop(); else this.title(); }; on('btn-restart', () => this.again()); on('btn-title', leave); on('btn-retry', () => this.again()); on('btn-again', leave); on('btn-replay', () => this.again()); on('btn-change', leave); on('btn-workshop', () => this.openWorkshop()); on('btn-skip', () => this.ending?.skip());
-    on('btn-pause', () => this.pause(this.state === 'playing')); on('btn-mute', () => { $('btn-mute').textContent = toggleMute() ? '🔇' : '🔊'; }); $('btn-mute').textContent = muted ? '🔇' : '🔊';
+    on('btn-view', () => { const on = !this.eyesOn.slice(0, this.count).some(Boolean); for (let i = 0; i < this.count; i++) if (this.eyesOn[i] !== on) this.switchView(i); }); on('btn-pause', () => this.pause(this.state === 'playing')); on('btn-mute', () => { $('btn-mute').textContent = toggleMute() ? '🔇' : '🔊'; }); $('btn-mute').textContent = muted ? '🔇' : '🔊';
     const touch = v => { document.body.classList.toggle('touch', v); $('btn-touch').classList.toggle('on', v); }; on('btn-touch', () => touch(!document.body.classList.contains('touch'))); if (matchMedia('(hover: none) and (pointer: coarse)').matches) touch(true);
     this.input.onAny = unlock; this.input.onKey = c => { if (c === 'Escape' || c === 'KeyP') { if (this.state === 'ending') this.ending.skip(); else if (this.open === 'controls') this.screen(this.back || 'title'); else if (this.open === 'workshop') this.title(); else if (this.state === 'playing' || this.state === 'paused') this.pause(this.state === 'playing'); return true; } if (c === 'KeyM') { $('btn-mute').click(); return true; } if (this.open && c === 'Space') { this.buttons()[this.at]?.click(); return true; } return false; };
-    this.input.onPress = (i, a) => { document.body.classList.add('keys'); if (this.open) { const B = this.buttons(), n = B.length; if (['up', 'left'].includes(a)) this.focus((this.at + n - 1) % n); if (['down', 'right'].includes(a)) this.focus((this.at + 1) % n); if (a === 'attack' && n) B[this.at].click(); else if (this.open === 'workshop') this.buttons()[this.at]?.scrollIntoView({ block: 'nearest' }); this.input.of(i).pressed.clear(); } else if (this.hud.menus[i]) { this.hud.press(i, a); this.input.of(i).pressed.clear(); } };
+    this.input.onPress = (i, a) => { document.body.classList.add('keys'); if (this.open) { const B = this.buttons(), n = B.length; if (['up', 'left'].includes(a)) this.focus((this.at + n - 1) % n); if (['down', 'right'].includes(a)) this.focus((this.at + 1) % n); if (a === 'attack' && n) B[this.at].click(); else if (this.open === 'workshop') this.buttons()[this.at]?.scrollIntoView({ block: 'nearest' }); this.input.of(i).pressed.clear(); } else if (this.hud.menus[i]) { this.hud.press(i, a); this.input.of(i).pressed.clear(); } else if (a === 'view') { this.input.of(i).pressed.clear(); if (this.state === 'playing') this.switchView(i); } };
     addEventListener('blur', () => { if (this.state === 'playing' && !this.manual) this.pause(true); });
   }
   pause(on) { if (on) { this.state = 'paused'; this.screen('pause'); } else { this.state = 'playing'; this.screen(null); this.input.letGo(); } }
 
   // ---------------------------------------------------------------- drawing ---
+  // From above, or through an elf's own eyes. Each player chooses, at any moment.
+  switchView(i) {
+    this.eyesOn[i] = !this.eyesOn[i]; keep(VIEW + i, this.eyesOn[i] ? 'eyes' : ''); this.applyView(); sfx('magic'); const name = this.players[i]?.name || '';
+    this.hud.toast(i, this.eyesOn[i] ? `You are looking through ${name}'s eyes! Left and right turn, up walks.` : 'Back to the view from above.', 3.5);
+  }
+  applyView() { this.players.forEach((p, i) => { const on = this.eyesOn[i] && this.state !== 'title' && this.state !== 'victory' && !this.ending; if (p.first !== on) { p.first = this.input.of(i).both = on; p.turning = 0; const h = this.input.of(i); h.held = h.held.filter(a => !['up', 'down', 'left', 'right'].includes(a)); } }); $('btn-view').classList.toggle('on', this.eyesOn.slice(0, this.count).some(Boolean)); }
+  // Everybody leans back for the view from above. Through somebody's eyes they stand up straight. Gives back a way to undo it.
+  standUp() {
+    const all = [...this.enemies.map(e => e.root), ...this.friends.map(f => f.root), ...this.players.map(p => p.model)].map(o => [o, o.rotation.x]); for (const [o, x] of all) if (Math.abs(x + 0.22) < 1e-6 || Math.abs(x + 0.16) < 1e-6) o.rotation.x = 0;
+    return () => { for (const [o, x] of all) o.rotation.x = x; };
+  }
+  drawFirst(i, left, width, h, dt) {
+    const p = this.players[i], E = this.eyes[i], r = this.renderer, { world: w, scene: s } = this, t = p.room.theme, d = p.s.design, fog = s.fog; E.hold(p.p, d ? d.color : HEROES[i].color, d ? d.color2 : 0xffffff);
+    const cam = E.look(p, { aspect: width / h, swing: p.swing > 0 ? 1 - p.swing / 0.2 : 1, flip: p.flip, down: p.down, shake: this.fx.shakes[i], dt, big: this.boss?.room === p.room && !['sleep', 'dying'].includes(this.boss.state) ? this.boss : null, tilt: p.dizzy > 0 ? Math.sin(this.clock * 3) * 0.12 : 0 }), back = this.standUp();
+    w.setFirst(p); s.fog = t.dark ? new T.Fog(t.bg, 3, 24) : null; p.root.visible = false; E.show(true); const X = Math.round(p.x), Z = Math.round(p.z); this.sun.position.set(X - 7, 20, Z + 6); this.sun.target.position.set(X, 0, Z); this.sun.target.updateMatrixWorld();
+    r.setViewport(left, 0, width, h); r.setScissor(left, 0, width, h); r.render(s, cam); E.show(false); p.root.visible = true; s.fog = fog; w.setFirst(null); back();
+    const goal = this.goalOf[i], mate = p.mate, room = q => q.room === p.room; drawMap(this.hud.halves[i].map, p, { solid: (x, z) => w.grid[Math.round(z)]?.[Math.round(x)] ?? 2, shapes: this.dangers.map(q => q.s), spots: [...w.doors.map(q => ({ x: q.x, z: q.z, color: q.open ? '#4dff88' : '#7a6fa5', r: 0.6 })), ...this.things.filter(q => !q.secret && q.label(p)).map(q => ({ x: q.x, z: q.z, color: '#ffe9a8' })), ...this.pickups.map(q => ({ x: q.x, z: q.z, color: '#ff8ac0', r: 0.3 })), ...this.enemies.filter(e => room(e) && e.state !== 'dying').map(e => ({ x: e.x, z: e.z, color: '#ff4b5c', r: e.isBoss ? 0.9 : 0.42 })), ...(goal ? [{ x: goal.x, z: goal.z, color: '#ffc93c', r: 0.5, always: true }] : []), ...(mate ? [{ x: mate.x, z: mate.z, color: HEROES[1 - i].css, r: 0.5, always: true }] : [])] }); return cam;
+  }
   resize() { const w = innerWidth, h = innerHeight; this.size = { w, h }; this.renderer.setPixelRatio(this.quality); this.renderer.setSize(w, h, false); }
   // Draw the same world twice: left half through Pip's camera, right half through Pom's.
   draw(dt) {
+    this.applyView();
     const { w, h } = this.size, r = this.renderer, title = this.state === 'title', views = title ? 1 : this.count, vw = views === 1 ? w : Math.floor(w / 2); r.setScissorTest(true);
     if (this.ending) { this.ending.draw(r, w, h); return; } if (this.state === 'workshop') { this.workshop.draw(r, w, h, dt); return; }
     for (let i = 0; i < views; i++) {
-      const cam = this.cameras[i], look = this.looks[i], p = this.players[i], left = i * vw, width = i === views - 1 ? w - left : vw, aspect = width / h; if (cam.aspect !== aspect) { cam.aspect = aspect; cam.updateProjectionMatrix(); }
+      const cam = this.cameras[i], look = this.looks[i], p = this.players[i], left = i * vw, width = i === views - 1 ? w - left : vw, aspect = width / h; if (p?.first) { this.label(i, this.drawFirst(i, left, width, h, dt), width, h, true); continue; } if (cam.aspect !== aspect) { cam.aspect = aspect; cam.updateProjectionMatrix(); }
       const tx = title ? 8 : p.x, B = this.boss, lean = B && !title && B.room.awake && !B.room.cleared && p.room === B.room ? Math.max(-2.2, Math.min(0.6, (B.z - p.z) * 0.42)) : 0, tz = title ? 18.3 : p.z - 0.4 + lean;      // lean towards the boss, so it is not hidden behind its own health bar
       look.x += (tx - look.x) * Math.min(1, dt * 7); look.z += (tz - look.z) * Math.min(1, dt * 7);
       const tan = Math.tan(T.MathUtils.degToRad(16)), far = title ? Math.max(8.5, 5 / (tan * aspect)) : Math.max(11.4 / (2 * tan * aspect), views === 1 ? 17.5 : 14.5), tilt = title ? 0.42 : 0.96, s = this.fx.shakes[i], jx = (Math.random() - 0.5) * s, jz = (Math.random() - 0.5) * s;
       cam.position.set(look.x + jx, Math.sin(tilt) * far + (title ? 1 : 0), look.z + Math.cos(tilt) * far + jz); cam.lookAt(look.x + jx, title ? 0.2 : 0.4, look.z + jz); cam.updateMatrixWorld();
       const sx = Math.round(look.x), sz = Math.round(look.z); this.sun.position.set(sx - 7, 20, sz + 6); this.sun.target.position.set(sx, 0, sz); this.sun.target.updateMatrixWorld();
       r.setViewport(left, 0, width, h); r.setScissor(left, 0, width, h); r.render(this.scene, cam);
-      if (title) continue; const v = new T.Vector3(), toScreen = (x, y, z) => { v.set(x, y, z).project(cam); const behind = v.z > 1, q = { x: (v.x + 1) / 2 * width, y: (1 - v.y) / 2 * h }; q.seen = !behind && q.x > -20 && q.x < width + 20 && q.y > 0 && q.y < h; return q; }; this.fx.placeText(i, toScreen); this.hud.place(i, toScreen, width, h);
+      if (!title) this.label(i, cam, width, h, false);
     }
     if (!title) this.hud.update(dt);
+  }
+  label(i, cam, width, h, first) {
+      const v = new T.Vector3(), toScreen = (x, y, z) => { v.set(x, y, z).project(cam); const behind = v.z > 1, q = { x: (v.x + 1) / 2 * width, y: (1 - v.y) / 2 * h }; q.seen = !behind && q.x > -20 && q.x < width + 20 && q.y > 0 && q.y < h; return q; }; this.fx.placeText(i, toScreen); this.hud.place(i, toScreen, width, h, first);
   }
 }
 

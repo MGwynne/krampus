@@ -77,7 +77,7 @@ export class FX {
       full = k => fill.scale.setScalar(Math.max(k, 0.01));
     }
     g.add(fill);
-    return this.play(g, time, full);
+    const h = this.play(g, time, full); h.shape = s; return h;             // the little map draws the shape too
   }
 
   ring(x, z, r, color = 0xffffff, time = 0.35, y = 0.1) {
@@ -131,7 +131,7 @@ export class FX {
   // Place floating text over the 3D scene (called once per drawn frame).
   placeText(toScreen) {
     for (const t of this.texts) {
-      const s = toScreen(t.x, t.y + t.t * 0.9, t.z);
+      const s = toScreen(t.x, t.y + t.t * 0.9, t.z); t.el.style.display = s.behind ? 'none' : '';
       t.el.style.transform = `translate(${s.x}px,${s.y}px) translate(-50%,-50%) scale(${1 + 0.4 * Math.max(0, 0.2 - t.t) / 0.2})`;
       t.el.style.opacity = Math.min(1, (0.9 - t.t) * 3);
     }

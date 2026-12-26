@@ -6,6 +6,7 @@ import * as T from '../lib/three.module.js';
 import { add, pivot, bake, mat } from './models.js';
 import { THEMES } from './themes.js';
 import { paintFloor, wallMaterial } from './textures.js';
+import { tallRoom, gateTop, sky } from './eyes.js';
 
 export const DIRS = {
   n: { x: 0, z: -1, back: 's' }, s: { x: 0, z: 1, back: 'n' },
@@ -129,15 +130,15 @@ export class Room {
       if (this.map[r][c] === '.') theme.scatter(pivot(g, this.tileX(c) + hash(i, 3) * 0.5 - 0.25, 0, this.tileZ(r)), hash(i, 4, seed));
     }
     // A string of Christmas lights along the back wall, and wall decorations.
-    const zb = -H / 2 + 1.03;
+    const zb = -H / 2 + 1.03, low = new T.Group();       // the high walls have their own, so these are only for the view from above
     let n = 0;
     for (let x = -W / 2 + 1.2; x < W / 2 - 1; x += 0.42, n++) {
       if (this.doors.n && Math.abs(x) < 1.9) continue;
       const y = 1.25 - Math.abs(Math.sin(n * 0.52)) * 0.24;
-      add(g, 'sph', [0.065, 8], theme.bulbs[n % 4], [x, y, zb], { glow: 1.01 });
+      add(low, 'sph', [0.065, 8], theme.bulbs[n % 4], [x, y, zb], { glow: 1.01 });
     }
     this.bulbs = theme.bulbs.map(c => mat(c, 1.01));
-    for (let x = -W / 2 + 2.5; x <= W / 2 - 2; x += 3) if (!this.doors.n || Math.abs(x) > 2.4) theme.wallArt(pivot(g, x, 0.62, zb - 0.02), hash(x, 9, seed));
+    for (let x = -W / 2 + 2.5; x <= W / 2 - 2; x += 3) if (!this.doors.n || Math.abs(x) > 2.4) theme.wallArt(pivot(low, x, 0.62, zb - 0.02), hash(x, 9, seed));
     // Scenery outside the walls.
     for (let i = 0; i < 26; i++) {
       const side = i % 3, a = hash(i, 5, seed), b = hash(i, 6, seed);
@@ -147,7 +148,7 @@ export class Room {
       theme.outside(at, b);
     }
     this.fixed = bake(g);
-    this.group.add(this.fixed);
+    this.group.add(this.fixed); this.low = bake(low); this.group.add(this.low);
     for (const d of Object.values(this.doors)) this.buildDoor(d);
     this.buildWeather();
   }
@@ -167,8 +168,8 @@ export class Room {
     const bars = new T.Group();
     for (let i = -3; i <= 3; i++) for (let k = 0; k < 5; k++) add(bars, 'cyl', [0.075, 0.075, 0.2, 10], (k + i + 9) % 2 ? c1 : c2, [i * 0.42, 0.1 + k * 0.2, 0]);
     add(bars, 'box', [3, 0.1, 0.13, 0.04], boss ? 0x54404c : 0xffc93c, [0, 0.8, 0]);
-    if (side) bars.rotation.x = d.dir === 'w' ? -0.75 : 0.75;     // lean side gates over so you can see the bars
-    const leaning = new T.Group(); leaning.add(bars); d.gate.add(bake(leaning));
+    d.lean = side ? (d.dir === 'w' ? -0.75 : 0.75) : 0;           // lean side gates over so you can see the bars
+    const leaning = new T.Group(); leaning.add(bars); d.bars = bake(leaning); d.bars.rotation.x = d.lean; d.gate.add(d.bars); d.top = gateTop(c1, c2, boss ? 0x54404c : 0xffc93c); d.gate.add(d.top);
     // Green mat = you can go through. Red mat = shut.
     const pad = (color) => { const m = new T.Mesh(new T.PlaneGeometry(2.8, 0.8), new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.02; g.add(m); return m; };
     d.glow = pad(boss ? 0xff7a2a : 0x4dff88); d.bar = pad(0xff2b2b); d.bar.material.opacity = 0.3;
@@ -183,9 +184,19 @@ export class Room {
       add(lock, 'gem', [0.17], 0xe7b8ff, [0, 0, 0], { glow: 0.9 });
     }
     if (side) lock.rotation.y = -Math.PI / 2;     // always face the camera
-    d.lockSign.add(lock); d.lockSign.visible = false;
+    d.lock3 = lock; d.side = side; d.lockSign.add(lock); d.lockSign.visible = false;
   }
 
+  // Through the elf's eyes: high walls, a ceiling, upright gates. From above: everything as it always was.
+  setFirst(on) {
+    if (on === !!this.first) return; this.first = on;
+    if (on && !this.tall) {
+      const { theme: t } = this, open = t === THEMES.entrance; this.tall = tallRoom({ W: this.W - 2, H: this.H - 2, doors: Object.keys(this.doors).join(''), wall: wallMaterial(t), trim: t.cap, high: open ? 2.7 : 4, roof: open ? 0 : t.wall[2], lights: t.bulbs, ends: true, art: (g, i) => { g.scale.setScalar(1.35); t.wallArt(g, hash(i, 9, this.W)); } }); this.sky = sky(t.bg, true); this.group.add(this.tall, this.sky);
+    }
+    if (this.tall) this.tall.visible = this.sky.visible = on; this.low.visible = !on;
+    for (const d of Object.values(this.doors)) { d.bars.rotation.x = on ? 0 : d.lean; this.sinkTop(d); if (d.side) d.lock3.rotation.y = on ? 0 : -Math.PI / 2; d.lockSign.scale.setScalar(on ? 1.5 : 1); }
+  }
+  sinkTop(d) { d.top.visible = !!this.first && d.gate.position.y > -1.4; d.top.scale.y = Math.max(0.01, 1 + d.gate.position.y / 1.45); }
   buildWeather() {
     const n = this.theme.weather.count, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * (this.W + 8); pos[i * 3 + 1] = Math.random() * 5; pos[i * 3 + 2] = (Math.random() - 0.5) * (this.H + 5); }
@@ -200,6 +211,7 @@ export class Room {
     for (const d of Object.values(this.doors)) {
       const want = d.open ? -1.5 : 0;
       d.gate.position.y += (want - d.gate.position.y) * Math.min(1, dt * 9);
+      this.sinkTop(d);
       d.glow.material.opacity = 0.4 + 0.2 * Math.sin(this.time * 4);
       if (d.locked) d.lockSign.position.y = 1.05 + Math.sin(this.time * 3) * 0.06;
     }
