@@ -4,6 +4,7 @@
 // ---------------------------------------------------------------------------
 import { ITEMS, OUTFITS } from './config.js';
 import { thing } from './models.js';
+import { part } from './later.js';
 import { sfx } from './audio.js';
 import * as T from '../../game/lib/three.module.js';
 
@@ -13,7 +14,7 @@ export class Items {
     const id = player.s.item, cfg = ITEMS[id], { game } = this;
     if (!cfg) { game.hud.toast(player.i, 'No special item yet. Look in chests!'); return; }
     if (player.itemWait > 0) { sfx('no'); return; }
-    if (id === 'heart') { if (player.s.health >= player.maxHealth) { game.fx.text(player.x, 1.8, player.z, 'Already full!', 'xp'); return; } player.heal(cfg.heal); sfx('heal'); game.fx.burst(player.x, 0.9, player.z, { n: 16, colors: [0xff4460, 0xffb0c0], up: 5, grav: 3 }); }
+    if (id === 'heart') { const ghosts = game.haunted && part('ghost').warm(player); if (player.s.health >= player.maxHealth && !ghosts) { game.fx.text(player.x, 1.8, player.z, 'Already full!', 'xp'); return; } player.heal(cfg.heal); sfx('heal'); game.fx.burst(player.x, 0.9, player.z, { n: 16, colors: [0xff4460, 0xffb0c0], up: 5, grav: 3 }); }
     if (id === 'shield') { player.shield = cfg.time; sfx('shield'); game.fx.ring(player.x, player.z, 1.5, 0xffd23c); }
     if (id === 'snowball') { this.shoot({ from: player, angle: player.angle, speed: 9.5, model: 'snowball', damage: cfg.damage * player.power, friendly: true, size: 1.3 }); sfx('throw'); }
     if (id === 'bomb') { const d = Math.min(3, game.world.reach(player.x, player.z, player.angle, 0.3, 3)); this.lob({ from: player, to: { x: player.x + Math.sin(player.angle) * d, z: player.z + Math.cos(player.angle) * d }, model: 'mint', r: cfg.radius, damage: cfg.damage * player.power, friendly: true, time: 0.45, fuse: 0.6 }); }

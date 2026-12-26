@@ -12,6 +12,8 @@ import { Paint } from './build.js';
 import { turnTo } from '../../game/js/actor.js';
 import { steer } from '../../game/js/eyes.js';
 import { JINGLE, hasJingle, jingle } from '../../game/js/stronger.js';
+import { aura, strikeWith, wiggle } from './elements.js';
+import { part } from './later.js';
 import { sfx } from './audio.js';
 import * as T from '../../game/lib/three.module.js';
 
@@ -45,7 +47,7 @@ export class Player {
   get name() { return this.s.design?.name || this.s.name || HEROES[this.i].name; }
   get speed() { return PLAYER.speed * (this.s.design ? this.s.design.speed / 100 : 1) * (OUTFITS[this.outfit].speed || 1) * (this.game.twist?.fast || 1); }
   dress() {
-    if (this.model) this.root.remove(this.model); const { root, p } = this.s.body ? bodyOf(this.s.body) : this.s.design ? heroDesign(this.s.design, HEROES[this.i].color) : heroModel(this.i, HEROES[this.i].color, this.outfit); this.model = root; this.p = p; if (!this.s.design && this.arms) { p.sword.clear(); p.sword.add(weaponModel(this.arms)); } this.blade = thing('treesword'); this.blade.visible = false; p.sword.add(this.blade); this.paint = new Paint(root); this.root.add(root); root.rotation.x = LEAN;
+    if (this.model) this.root.remove(this.model); const { root, p } = this.s.body ? bodyOf(this.s.body) : this.s.design ? heroDesign(this.s.design, HEROES[this.i].color) : heroModel(this.i, HEROES[this.i].color, this.outfit); this.model = root; this.p = p; if (!this.s.design && this.arms) { p.sword.clear(); p.sword.add(weaponModel(this.arms)); } this.blade = thing('treesword'); this.blade.visible = false; p.sword.add(this.blade); this.paint = new Paint(root); this.root.add(root); root.rotation.x = LEAN; if (this.outfit === 'ghost' && !this.s.design && !this.s.body) this.paint.veil('elf');
     this.s.health = Math.min(this.s.health, this.maxHealth); this.guard = true; this.guardWait = 0;
   }
   wear(id) { if (!this.s.outfits.includes(id)) this.s.outfits.push(id); const more = id === 'ginger' && this.outfit !== 'ginger'; this.s.outfit = id; this.dress(); if (more) this.s.health += OUTFITS.ginger.health; this.game.fx.burst(this.x, 0.9, this.z, { n: 26, colors: [0xffc93c, 0xffffff, HEROES[this.i].color], speed: 3, up: 5 }); sfx('outfit'); this.cheer = 1; }
@@ -59,7 +61,7 @@ export class Player {
     this.castWait -= dt; this.mana = Math.min(this.maxMana, this.mana + MANA.back * dt); this.safe -= dt; this.swingWait -= dt; this.itemWait = Math.max(0, this.itemWait - dt); this.shield -= dt; this.tree -= dt; this.dizzy -= dt; this.friendWait = Math.max(0, this.friendWait - dt); this.jingleWait = Math.max(0, this.jingleWait - dt); if (hasJingle(this.s) && !this.s.jingle) this.learnJingle(); this.dashWait -= dt; this.snowWait -= dt; this.swing = Math.max(0, this.swing - dt); this.cheer = Math.max(0, this.cheer - dt);
     if (this.outfit === 'guardian' && !this.guard && (this.guardWait -= dt) <= 0) { this.guard = true; sfx('good'); }
     if (this.outfit === 'mushroom' && !this.down && this.s.health < this.maxHealth && (this.sprout = (this.sprout || 0) + dt) > OUTFITS.mushroom.every) { this.sprout = 0; this.s.health++; }
-    if (this.down) { this.updateDown(dt, input); return; } this.role?.step?.(this, dt);
+    if (this.down) { this.updateDown(dt, input); return; } this.role?.step?.(this, dt); aura(this, dt);
     const turn = this.dizzy > 0 ? -1 : 1, go = brain ? (brain.step(dt), brain.want?.map(n => n * turn)) : this.first ? steer(this, input.held, dt, turn) : null, dir = brain || this.first ? go : input.dir, v = go || (dir ? DIR[dir].map(n => n * turn) : [0, 0]), icy = game.world.icy(this.x, this.z);
     // On ice you speed up and stop slowly. Everywhere else it is instant.
     const grip = icy ? (this.outfit === 'explorer' ? 11 : this.outfit === 'sock' ? 60 : 3.2) : 60, k = Math.min(1, grip * dt); this.vx += (v[0] * this.speed - this.vx) * k; this.vz += (v[1] * this.speed - this.vz) * k;
@@ -90,7 +92,7 @@ export class Player {
   jingle() {
     const { game, s } = this; if (!hasJingle(s) && !this.role?.big) return; if (this.jingleWait > 0) { sfx('no'); return; }
     if (this.role) { if (!this.role.big) return; this.jingleWait = this.jingleTotal = 12; this.cheer = 0.4; this.role.big(this); return; }
-    this.jingleWait = this.jingleTotal = JINGLE.wait * s.wait; this.cheer = 0.4; sfx('bells'); sfx('boom'); jingle(game, this, s.sword * JINGLE.damage * this.power, 'item', e => e.room === this.room);
+    this.jingleWait = this.jingleTotal = JINGLE.wait * s.wait; this.cheer = 0.4; sfx('bells'); sfx('boom'); jingle(game, this, s.sword * JINGLE.damage * this.power, 'item', e => e.room === this.room); if (game.haunted) part('ghost').scare(this);
   }
   callFriend() { callFriend(this.game, this); }
   startRide() { this.ride = thing('sleigh'); this.ride.scale.setScalar(0.9); this.game.scene.add(this.ride); this.game.extras.push(this.ride); this.rideTime = 0.75; this.bumped = new Set(); }
@@ -117,11 +119,12 @@ export class Player {
     const { game } = this, big = this.tree > 0 && ITEMS.treesword, o = OUTFITS[this.outfit], long = o.reach || 1, reach = (big ? big.reach : PLAYER.swordReach) * long, wide = (big ? big.radius : PLAYER.swordRadius) * long, fire = this.outfit === 'dragon' && (this.swings = (this.swings || 0) + 1) % o.every === 0, x = this.x + Math.sin(this.angle) * reach, z = this.z + Math.cos(this.angle) * reach; game.fx.slash(this.x, this.z, this.angle, this.flip);
     const damage = this.s.sword * this.might * (fire ? o.damage : 1) * (big ? big.damage * this.power : 1); if (big) { game.fx.ring(x, z, wide, 0x4be07a, 0.25); game.fx.burst(x, 0.7, z, { n: 10, colors: [0x2a9d5a, 0x5fd08a, 0xffc93c, 0xe2273b], speed: 5, up: 3 }); }
     if (fire) { game.fx.ring(x, z, wide, 0xff7a2f, 0.25); game.fx.burst(x, 0.7, z, { n: 14, colors: [0xff7a2f, 0xffc93c, 0xe2273b], speed: 4, up: 3 }); }
-    for (const e of [...game.enemies]) if (Math.hypot(e.x - x, e.z - z) < wide + e.radius) { e.hurt(damage, 'sword', this.x, this.z, big ? 8 : 5); if (this.outfit === 'frost' && (this.chill = (this.chill || 0) + 1) % o.every === 0 && e.state !== 'dying') { e.freeze(e.isBoss ? 0.5 : o.time); sfx('ice'); } }
+    for (const e of [...game.enemies]) if (Math.hypot(e.x - x, e.z - z) < wide + e.radius) { e.hurt(damage, 'sword', this.x, this.z, big ? 8 : 5); strikeWith(this, e, damage); if (this.outfit === 'frost' && (this.chill = (this.chill || 0) + 1) % o.every === 0 && e.state !== 'dying') { e.freeze(e.isBoss ? 0.5 : o.time); sfx('ice'); } }
   }
   hurt(damage, fromX, fromZ, { snow = false, dizzy = false } = {}) {
     const { game } = this; if (this.role?.hurt) return this.role.hurt(this, damage, fromX, fromZ); if (this.outfit === 'owl') dizzy = false; if (this.down || this.safe > 0 || game.state !== 'playing') return false;
-    if (this.shield > 0) { game.fx.text(this.x, 1.8, this.z, 'Ting!', 'xp'); sfx('block'); this.safe = 0.4; return false; }
+    if (this.outfit === 'ghost' && !game.haunted && !game.extra) { this.safe = 0.3; game.fx.text(this.x, 1.8, this.z, 'Whoosh!', 'ice'); game.fx.burst(this.x, 0.8, this.z, { n: 8, colors: [0xbfd8ff, 0xffffff], speed: 2 }); return false; }                          // normal baddies cannot touch a ghost
+    if (this.shield > 0) { game.fx.text(this.x, 1.8, this.z, 'Ting!', 'xp'); sfx('block'); this.safe = 0.4; if (game.haunted) part('ghost').scare(this, 2.4); return false; }
     if (this.outfit === 'guardian' && this.guard) { this.guard = false; this.guardWait = OUTFITS.guardian.wait; this.safe = 0.8; game.fx.text(this.x, 1.8, this.z, 'Blocked!', 'xp'); game.fx.burst(this.x, 0.9, this.z, { n: 20, colors: [0xffc93c, 0xffffff], speed: 4 }); sfx('block'); return false; }
     if (snow && this.outfit === 'explorer') damage *= 0.5;
     damage = Math.max(1, Math.round(damage - this.s.tough - (this.outfit === 'ginger' ? OUTFITS.ginger.tough : 0)));
@@ -132,15 +135,17 @@ export class Player {
     if (this.s.health <= 0) this.fall();
     return true;
   }
-  fall() { this.s.health = 0; this.down = true; this.downTime = 0; this.revive = 0; this.flame = this.flame && 'kept'; this.shield = this.tree = this.dizzy = this.dash = this.pushX = this.pushZ = this.vx = this.vz = 0; sfx('down'); if (this.mate) this.game.hud.toast(1 - this.i, `${this.name} needs a hug! Hold USE next to ${this.name}.`, 5); else if (this.game.getUps > 0) { this.game.getUps--; this.napping = true; this.game.hud.toast(0, 'Oof! Have a little rest...', 3); } this.game.checkAllDown(); }
+  fall() { this.s.health = 0; this.down = true; this.downTime = 0; this.revive = 0; this.flame = this.flame && 'kept'; this.shield = this.tree = this.dizzy = this.dash = this.pushX = this.pushZ = this.vx = this.vz = 0; sfx('down'); if (this.game.haunted) { this.paint.veil('elf'); this.game.fx.text(this.x, 2.2, this.z, 'Boo?', 'ice'); } if (this.mate) this.game.hud.toast(1 - this.i, `${this.name} needs a hug! Hold USE next to ${this.name}.`, 5); else if (this.game.getUps > 0) { this.game.getUps--; this.napping = true; this.game.hud.toast(0, 'Oof! Have a little rest...', 3); } this.game.checkAllDown(); }
   // Knocked down: sit with stars going round until somebody helps, or until rested.
   updateDown(dt, input) {
     this.downTime += dt; input.take('attack'); input.take('use'); input.take('item'); input.take('wardrobe'); input.take('friend'); input.take('jingle'); input.take('spell'); input.take('swap');
     if (this.beingHelped) { this.revive += dt / REVIVE.hold; this.beingHelped = 0; } else this.revive = this.napping ? this.downTime / SOLO.after : Math.max(0, this.revive - dt);
+    // In ghost mode you are a little ghost until somebody helps you, so you can float over to your friend.
+    if (this.game.haunted && !this.brain) { const d = this.first ? steer(this, input.held, dt, 1) : input.dir && DIR[input.dir]; this.moving = !!d; if (d) { if (!this.first) this.angle = Math.atan2(d[0], d[1]); this.game.world.move(this, d[0] * PLAYER.speed * 0.7 * dt, d[1] * PLAYER.speed * 0.7 * dt); } }
     if (this.revive >= 1) this.getUp(REVIVE.health); else if (this.downTime > REVIVE.wakeAfter) this.getUp(REVIVE.wakeHealth);
     this.animate(dt);
   }
-  getUp(share) { this.down = this.napping = false; this.s.health = Math.round(this.maxHealth * share); this.safe = 2.5; this.revive = 0; sfx('revive'); this.cheer = 0.8; this.game.fx.burst(this.x, 0.8, this.z, { n: 24, colors: [0xff7aa0, 0xffffff, 0xffc93c], up: 5 }); this.game.fx.text(this.x, 1.8, this.z, 'Hooray!', 'heal'); }
+  getUp(share) { this.down = this.napping = false; if (this.outfit !== 'ghost') this.paint.veil(null); this.s.health = Math.round(this.maxHealth * share); this.safe = 2.5; this.revive = 0; sfx('revive'); this.cheer = 0.8; this.game.fx.burst(this.x, 0.8, this.z, { n: 24, colors: [0xff7aa0, 0xffffff, 0xffc93c], up: 5 }); this.game.fx.text(this.x, 1.8, this.z, 'Hooray!', 'heal'); }
   heal(n) { if (this.down) return 0; n *= OUTFITS[this.outfit].heal || 1; const got = Math.min(Math.round(n), Math.round(this.maxHealth - this.s.health)); if (got > 0) { this.s.health += got; this.game.fx.text(this.x, 1.8, this.z, '+' + got, 'heal'); } return got; }
   gainXp(n) { this.s.xp += Math.round(n * (OUTFITS[this.outfit].xp || 1)); while (this.s.xp >= xpFor(this.s.level)) { this.s.level++; this.game.levelUp(this); } }
 
@@ -154,8 +159,9 @@ export class Player {
     if (this.dash > 0) { p.body.rotation.x = 0.6; p.armL.rotation.x = p.armR.rotation.x = 1.2; }
     if (this.cheer > 0) { p.armL.rotation.x = p.armR.rotation.x = -2.8; p.body.position.y = Math.abs(Math.sin(this.cheer * 12)) * 0.25; }
     if (this.down) { p.body.position.y = -0.2; p.body.rotation.x = -0.35; p.legL.rotation.x = p.legR.rotation.x = -1.4; p.armL.rotation.x = p.armR.rotation.x = 0.3; p.head.rotation.z = Math.sin(this.downTime * 2) * 0.15; }
+    if (this.outfit === 'ghost' || (this.down && this.game.haunted)) { p.body.position.y = 0.24 + Math.sin(this.walk * 0.5) * 0.07; p.legL.rotation.x = p.legR.rotation.x = 0.35; if (this.down) { p.body.rotation.x = this.moving ? 0.35 : 0; p.armL.rotation.x = p.armR.rotation.x = -1.4 + Math.sin(this.downTime * 3) * 0.2; } }      // floating
     if (this.whirl > 0) this.model.rotation.y = this.whirl * 26; if (this.ride) { this.ride.position.set(this.x, 0, this.z); this.ride.rotation.y = this.angle; p.body.position.y = 0.45; p.legL.rotation.x = p.legR.rotation.x = -1.4; }
-    if (p.star) p.star.rotation.y += dt * 2; if (this.arms?.weapon === 'boomerang') p.sword.visible = !this.game.items.rangs.some(b => b.weapon && b.player === this);
+    if (p.star) p.star.rotation.y += dt * 2; wiggle(p, this.game.clock); if (this.arms?.weapon === 'boomerang') p.sword.visible = !this.game.items.rangs.some(b => b.weapon && b.player === this);
     this.blade.visible = this.tree > 0 && (this.tree > 1 || Math.floor(this.tree * 8) % 2 === 0); this.stars.visible = this.dizzy > 0; this.stars.rotation.y += dt * 6;
     this.model.visible = this.down || this.safe <= 0 || this.safe > PLAYER.safeTime || Math.floor(this.safe * 14) % 2 === 0;
     this.bubble.visible = this.shield > 0 && (this.shield > 1 || Math.floor(this.shield * 8) % 2 === 0); this.halo.visible = this.outfit === 'guardian' && this.guard && !this.down;

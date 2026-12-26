@@ -7,7 +7,7 @@
 const PARTS = {
   live: ['coder', 'LiveCode'], shop: ['workshop', 'Workshop'], skit: ['skits', 'Skit'], ending: ['ending', 'Ending'],
   house: ['house', 'House'], duel: ['duel', 'Duel'], sleigh: ['sleigh', 'Sleigh'], tower: ['tower', 'Tower'], mask: ['mask', 'Mask'], baddie: ['baddies', 'Baddies'], castle: ['castle', 'Castle'], catapult: ['catapult', 'Siege'], sack: ['sack', 'Sack'],
-  hack: ['hack', 'Hack'], dark: ['darkfilm', 'DarkFilm'], final: ['finalfilm', 'FinalFilm'], glitch: ['glitch', 'Glitch'],
+  hack: ['hack', 'Hack'], dark: ['darkfilm', 'DarkFilm'], final: ['finalfilm', 'FinalFilm'], glitch: ['glitch', 'Glitch'], ghost: ['ghost', 'Ghost'],
 };
 const got = {}, box = () => document.getElementById('loading');
 export const ALL = Object.keys(PARTS), part = id => got[id], ready = ids => ids.every(id => got[id]);

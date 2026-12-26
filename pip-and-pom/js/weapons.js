@@ -8,6 +8,7 @@ import { weaponColor } from './makers.js';
 import { MADE_OF, WEAPONS } from './parts.js';
 import { dist } from '../../game/js/actor.js';
 import { popUp } from './dark.js';
+import { strikeWith } from './elements.js';
 import { sfx } from './audio.js';
 
 // The numbers an elf starts with, from its design.
@@ -19,7 +20,7 @@ export const keepStats = (d, old) => { const n = heroStats(d), was = heroStats(o
 export function useWeapon(player) {
   const { game, s } = player, d = player.arms, w = WEAPONS[d.weapon], m = MADE_OF[d.made], color = weaponColor(d);
   if (w.throws && game.items.rangs.some(b => b.player === player && b.weapon)) return;                 // wait until it comes back
-  const damage = s.sword * player.might * w.damage * (m.damage || 1) * (d.power === 'none' ? 1.15 : 1), wide = (w.radius || 1) * (m.radius || 1), reach = m.reach || 1, hit = e => magic(player, e, damage);
+  const damage = s.sword * player.might * w.damage * (m.damage || 1) * (d.power === 'none' ? 1.15 : 1), wide = (w.radius || 1) * (m.radius || 1), reach = m.reach || 1, hit = e => { magic(player, e, damage); strikeWith(player, e, damage); };
   player.swingWait = PLAYER.swordWait * w.wait * (m.wait || 1); player.swing = 0.2; player.flip = !player.flip; sfx('swing');
   if (w.shoots) { const n = w.fan || 1; for (let i = 0; i < n; i++) game.items.shoot({ from: player, angle: player.angle + (i - (n - 1) / 2) * 0.32, speed: 9, model: w.shoots, damage, friendly: true, size: 0.75 * (m.radius || 1), life: 0.75 * reach, hit }); sfx('throw'); return; }
   if (w.throws) { game.items.boomerang(player, { reach: w.throws * reach, speed: 10, damage, weapon: true, size: m.radius || 1, hit }); sfx('throw'); return; }

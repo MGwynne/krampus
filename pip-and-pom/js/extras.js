@@ -27,9 +27,9 @@ export const GAMES = {
 export const STEPS = 3;
 
 // What is open, and your records. It is kept apart from the saved game, so "New game" does not take it away.
-export const progress = { steps: 0, krampus: false, best: {}, done: {}, found: {}, seen: {} };
+export const progress = { steps: 0, krampus: false, ghost: false, best: {}, done: {}, found: {}, seen: {} };
 export function loadProgress(saves) {
-  try { const p = JSON.parse(localStorage.getItem(KEY)); if (p) Object.assign(progress, { steps: Math.min(STEPS, Number(p.steps) || 0), krampus: !!p.krampus, best: p.best || {}, done: p.done || {}, found: p.found || {}, seen: p.seen || {} }); } catch { /* private mode */ }
+  try { const p = JSON.parse(localStorage.getItem(KEY)); if (p) Object.assign(progress, { steps: Math.min(STEPS, Number(p.steps) || 0), krampus: !!p.krampus, ghost: !!p.ghost, best: p.best || {}, done: p.done || {}, found: p.found || {}, seen: p.seen || {} }); } catch { /* private mode */ }
   if (saves.some(s => s?.won)) progress.steps = Math.max(1, progress.steps); if (saves.some(s => s?.darkWon)) progress.krampus = true;         // they won before any of this was here
 }
 export const keepProgress = game => { if (game.sandbox) return; try { localStorage.setItem(KEY, JSON.stringify(progress)); } catch { /* private mode */ } };

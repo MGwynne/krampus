@@ -3,7 +3,7 @@
 // "Save to a file" puts everything from both games into one file, which any device can open. Here is also how much of the
 // game you have found (in %), and the cheat page, which sets the saved game to whatever you like.
 // ---------------------------------------------------------------------------
-import { MODES, MODE_ORDER, OUTFITS, OUTFIT_ORDER, AGAIN_ORDER, DARK_ORDER, GLITCH_ORDER, GAME_ORDER, SPELLS, FRIEND, xpFor } from './config.js';
+import { MODES, MODE_ORDER, OUTFITS, OUTFIT_ORDER, AGAIN_ORDER, DARK_ORDER, GLITCH_ORDER, GHOST_ORDER, GAME_ORDER, SPELLS, FRIEND, xpFor } from './config.js';
 import { FLOORS, MAIN, GLITCH } from './floors.js';
 import { newStats } from './player.js';
 import { GAMES, STEPS, progress, keepProgress } from './extras.js';
@@ -66,14 +66,14 @@ export function showProgress(game, L) {
 // ---------------------------------------------------------------- cheats ---
 export const ICONS = ['🌀', '🌿', '🌙', '🤖', '🧦', '🎅', '🕹️', '👾'];       // the secret floors
 const YES = [[false, 'No'], [true, 'Yes']], LEVELS = [1, 3, 5, 8, 10, 15, 20, 25, 30, 40];
-const main = OUTFIT_ORDER, sets = [[], main, [...main, ...AGAIN_ORDER], [...main, ...AGAIN_ORDER, ...DARK_ORDER, ...GLITCH_ORDER, ...GAME_ORDER]], magics = [0, 1, 3, 5, Object.keys(SPELLS).length], closest = (L, n) => L.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
+const main = OUTFIT_ORDER, sets = [[], main, [...main, ...AGAIN_ORDER], [...main, ...AGAIN_ORDER, ...DARK_ORDER, ...GLITCH_ORDER, ...GHOST_ORDER, ...GAME_ORDER]], magics = [0, 1, 3, 5, Object.keys(SPELLS).length], closest = (L, n) => L.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
 function read(game, s) {
-  const q = s?.stats[0] || newStats(); return { wins: Math.min(5, s?.round ?? (s?.won ? 1 : 0)), floor: s?.floor || 0, level: LEVELS.includes(q.level) ? q.level : 'same', mode: game.modeName, costumes: sets.findLastIndex(L => L.every(o => q.outfits.includes(o))), magic: closest(magics, q.spells.length), weapons: WEAPON.every(w => q.weapons.includes(w)), cat: !!q.pet, snowman: q.friend || 0, krampus: !!s?.darkWon, glitch: !!s?.glitchWon, steps: progress.steps, more: progress.krampus };
+  const q = s?.stats[0] || newStats(); return { wins: Math.min(5, s?.round ?? (s?.won ? 1 : 0)), floor: s?.floor || 0, level: LEVELS.includes(q.level) ? q.level : 'same', mode: game.modeName, costumes: sets.findLastIndex(L => L.every(o => q.outfits.includes(o))), magic: closest(magics, q.spells.length), weapons: WEAPON.every(w => q.weapons.includes(w)), cat: !!q.pet, snowman: q.friend || 0, krampus: !!s?.darkWon, glitch: !!s?.glitchWon, ghost: progress.ghost, steps: progress.steps, more: progress.krampus };
 }
 const rows = (game, was) => [
   ['wins', '🏆 Times you have won the story', [0, 1, 2, 3, 4, 5].map(n => [n, String(n)])], ['floor', '🚪 Continue on floor', FLOORS.map((f, i) => [i, i < MAIN ? String(i + 1) : ICONS[i - MAIN]])], ['level', '⭐ Level', [...(LEVELS.includes(was) ? [] : [['same', `${was} (now)`]]), ...LEVELS.map(n => [n, String(n)])]], ['mode', '🌶️ How hard', MODE_ORDER.map(m => [m, MODES[m].name])],
   ['costumes', '👕 Costumes', [[0, 'None'], [1, 'First game'], [2, 'And replays'], [3, 'All of them']]], ['magic', '🔮 Spells', magics.map(n => [n, n === magics.at(-1) ? 'All' : String(n)])], ['weapons', '🪄 Every weapon', YES], ['cat', '🐱 The cat', YES], ['snowman', '⛄ Snowman friend', Array.from({ length: FRIEND.most + 1 }, (_, i) => [i, i ? '⛄'.repeat(i) : 'No'])],
-  ['krampus', '😈 Krampus beaten', YES], ['glitch', '👾 Glitch world beaten', YES], ['steps', '🎁 More games open', [[0, 'None'], ...Array.from({ length: STEPS }, (_, i) => [i + 1, Object.values(GAMES).filter(o => o.step <= i + 1).map(o => o.icon).join('')])]], ['more', '🎁 And these', [[false, 'No'], [true, Object.values(GAMES).filter(o => o.krampus).map(o => o.icon).join('')]]],
+  ['krampus', '😈 Krampus beaten', YES], ['glitch', '👾 Glitch world beaten', YES], ['ghost', '👻 Ghost mode open', YES], ['steps', '🎁 More games open', [[0, 'None'], ...Array.from({ length: STEPS }, (_, i) => [i + 1, Object.values(GAMES).filter(o => o.step <= i + 1).map(o => o.icon).join('')])]], ['more', '🎁 And these', [[false, 'No'], [true, Object.values(GAMES).filter(o => o.krampus).map(o => o.icon).join('')]]],
 ];
 export function showCheats(game, s) {
   const c = read(game, s), was = s?.stats[0].level || 1, form = $('cheat-form'), draw = () => { form.replaceChildren(...rows(game, was).map(([key, label, opts]) => { const d = make('div', '', 'row'), L = make('div', '', 'opts'); d.dataset.key = key; for (const [v, text] of opts) L.append(button(text, () => { c[key] = v; if (key === 'krampus' && v) c.more = true; if (key === 'wins') c.steps = Math.min(STEPS, Math.max(c.steps, v)); draw(); }, 'opt' + (c[key] === v ? ' chosen' : ''))); d.append(make('b', label), L); return d; })); };
@@ -87,5 +87,5 @@ export function setState(game, s, c) {
     if (!n.outfits.includes(n.outfit)) n.outfit = 'plain'; if (!n.weapons.includes(n.weapon)) n.weapon = 'sword'; if (!learn.includes(n.spell)) n.spell = learn[0] || null; n.health = n.maxHealth; return n;
   }), deep = c.floor - GLITCH + 1, dark = deep > 0 ? 0 : c.floor - MAIN + 1, best = c.wins ? MAIN - 1 : Math.max(Math.min(c.floor, MAIN - 1), dark > 0 || deep > 0 ? s?.best || 0 : 0);
   put(SAVES[game.count], JSON.stringify({ floor: c.floor, best, won: c.wins > 0, round: c.wins, glitchBest: c.glitch ? FLOORS.length - GLITCH : Math.max(0, deep), glitchWon: c.glitch, glitchFound: c.glitch || deep > 0, darkBest: c.krampus ? GLITCH - MAIN : Math.max(0, dark), darkWon: c.krampus, found: c.krampus || dark > 0, easiest: MODE_ORDER.indexOf(c.mode), stage: '', stats }));
-  if (c.mode === 'extreme' && !game.canPlay('extreme')) { game.beaten.push('hard'); put(BEATEN, game.beaten.join()); } game.setMode(c.mode); progress.steps = c.steps; progress.krampus = c.more; keepProgress(game);
+  if (c.mode === 'extreme' && !game.canPlay('extreme')) { game.beaten.push('hard'); put(BEATEN, game.beaten.join()); } game.setMode(c.mode); progress.steps = c.steps; progress.krampus = c.more; progress.ghost = !!c.ghost; if (!c.ghost) { game.ghosts = false; put('pip-and-pom-ghost', ''); } keepProgress(game);
 }

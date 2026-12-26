@@ -97,6 +97,7 @@ const SOUNDS = {
   coin: () => notes([988, 1319], 0.08, 0.3, 0.12, 'square'),
   charge: () => { tone(120, 900, 1, 0.07, 'sawtooth'); },
   laser: () => { tone(1400, 120, 0.25, 0.14, 'sawtooth'); },
+  zap: () => { tone(1400, 220, 0.14, 0.1, 'sawtooth'); tone(900, 1700, 0.08, 0.06, 'square'); },
   off: () => notes([784, 622, 415, 466], 0.24, 0.4, 0.14, 'triangle'),
   menu: () => tone(660, 720, 0.06, 0.07, 'triangle'),
   magic: () => { tone(300, 1200, 0.3, 0.12, 'sine'); tone(310, 900, 0.3, 0.08, 'sawtooth'); },
@@ -137,6 +138,8 @@ const CREEP = 'D4:1.5 F4:0.5 E4 A3 C4:1.5 Bb3:0.5 A3:2 D4 E4 F4 G#4 A4:3 -:1 Bb4
 const SONGS = {
   // Jingle Bells, but somebody has dropped it
   glitch:  { tune: parse(JINGLE.replace(/B4/g, 'Bb4').replace(/E5/g, 'Eb5').replace(/A4/g, 'G#4')), bass: parse('G2:0.5 G3:0.5 G2:0.5 G3:0.5 G2:0.5 G3:0.5 F2:0.5 F3:0.5 Eb2:0.5 Eb3:0.5 Eb2:0.5 Eb3:0.5 D2:0.5 D3:0.5 D2:0.5 F#3:0.5'), beat: 0.24, wave: 'square' },
+  // The Carol of the Bells, by candlelight
+  ghost:   { tune: parse(('Bb4 A4:0.5 Bb4:0.5 G4 '.repeat(4) + 'Bb5 A5:0.5 Bb5:0.5 G5 Bb5 A5:0.5 Bb5:0.5 G5 D5 D5:0.5 C5:0.5 Bb4 D5 C5:0.5 A4:0.5 G4 G4:0.5 A4:0.5 Bb4:0.5 C5:0.5 D5 G4:0.5 A4:0.5 Bb4:0.5 C5:0.5 D5 Bb4 A4:0.5 Bb4:0.5 G4 -:3 ')), bass: parse('G3:3 F3:3 Eb3:3 D3:3 G2:3 Bb2:3 Eb3:3 D3:3 C3:3 D3:3 G2:3 G2:3'), beat: 0.36, wave: 'triangle' },
   dark:    { tune: parse(CREEP), bass: parse('D2:2 D3 A2 Bb2:2 A2:2 D2:2 F2 G#2 A2:4 G2:2 D2:2 A2:2 A2:2 D2:2 A2:2 D2:4'), beat: 0.42, wave: 'triangle' },
   title:   { tune: parse(JINGLE), bass: parse('G2 D3 G2 D3 G2 D3 G2 D3 C3 G3 G2 D3 A2 E3 D3 D3 G2 D3 G2 D3 G2 D3 G2 D3 C3 G3 G2 D3 D3 A2 G2 G2'.replace(/(\S+)/g, '$1:2')), beat: 0.27, wave: 'triangle' },
   dungeon: { tune: parse(HALLS), bass: parse('F2 C3 F3 C3 F2 C3 F3 C3 C3 F3 C3 E3 F2 C3 F2:2'), beat: 0.34, wave: 'triangle' },

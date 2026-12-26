@@ -48,6 +48,7 @@ export class Enemy {
     else { if (d > far) this.go(angleTo(this, who), cfg.speed, dt); else if (d < 2.6) this.go(angleTo(who, this), cfg.speed, dt); else if (cfg.circles) this.go(angleTo(this, who) + 1.5, cfg.speed * 0.8, dt); else this.angle = turnTo(this.angle, angleTo(this, who), dt * 6); if (d < 7.5 && this.wait <= 0) this.windup(who); }
   }
   go(angle, speed, dt) {
+    if (this.slow > this.game.clock) speed *= 0.5;                                            // next to somebody in a Blizzard Suit
     if (this.cfg.lag) {                                                                       // a bad connection: it stands still, and then it is suddenly closer. It is a ghost, so it goes through everything but the outside walls
       this.angle = angle; if ((this.late = (this.late || 0) + dt) < this.cfg.lag) return; this.late = 0; const puff = () => this.game.fx.burst(this.x, 0.8, this.z, { n: 8, colors: this.colors, speed: 2 }); puff(); const who = this.target, far = Math.min(speed * this.cfg.lag, who ? Math.max(0.3, dist(this, who) - 1) : 9) / 6; for (let i = 0; i < 6; i++) this.game.world.move(this, Math.sin(angle) * far, Math.cos(angle) * far, true); puff(); return;
     }

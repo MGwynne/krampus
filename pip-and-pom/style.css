@@ -141,3 +141,6 @@ body.stopped::after { content: ''; position: absolute; inset: 0; z-index: 1; poi
 #sure-text { font-size: 22px; font-weight: 700; } #btn-no { font-size: 24px; padding: 12px 30px; } #btn-yes { font-size: 15px; margin-top: 14px; }
 /* the world in big square pixels */
 .retro #view { image-rendering: pixelated; }
+/* ghost mode */
+#btn-ghost.on { background: #2a2f7a; color: #e6eeff; border-color: #9db8ff; box-shadow: 0 0 18px #9db8ff; }
+.haunted #title .panel { background: linear-gradient(#eef2ff, #cdd8ff); border-color: #6a7be0; }

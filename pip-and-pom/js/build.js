@@ -13,6 +13,24 @@ export const swayTime = { value: 0 }, SWAY = SOLID.clone(); SWAY.onBeforeCompile
 const CLEAR = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, transparent: true, opacity: 0.5, depthWrite: false });
 const WHITE = new T.MeshBasicMaterial({ color: 0xffffff }), ICE = new T.MeshStandardMaterial({ color: 0x8fdcff, roughness: 0.15, emissive: 0x2a6f9c, emissiveIntensity: 0.5 });
 WHITE.userData.shared = true;
+// Ghosts: see ghost.js. The "elf" one is for the Ghost Suit, and for an elf who has been knocked down in ghost mode.
+// They are made of smoke: it curls slowly through them, their edges glow, and towards the floor they come apart into wisps.
+const smokeTime = { get value() { return performance.now() / 1000 % 3600; } };
+const veil = (opacity, glow) => {
+  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, color: 0xbcd2ff, emissive: 0x3f6fd0, emissiveIntensity: glow, transparent: true, opacity });
+  m.onBeforeCompile = s => {
+    s.uniforms.smoke = smokeTime;
+    s.vertexShader = 'uniform float smoke;\nvarying vec3 vAt;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vAt = (modelMatrix * vec4(position, 1.0)).xyz; float loose = 0.02 + 0.09 * smoothstep(1.1, 0.0, vAt.y);
+      transformed.x += sin(smoke * 2.1 + vAt.y * 6.0 + vAt.z * 2.0) * loose; transformed.z += cos(smoke * 1.7 + vAt.y * 5.0 + vAt.x * 2.0) * loose;`);
+    s.fragmentShader = 'uniform float smoke;\nvarying vec3 vAt;\n' + s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+      vec3 q = vAt * vec3(4.2, 3.0, 4.2) - vec3(0.0, smoke * 1.1, 0.0); q += 0.9 * sin(q.yzx * 1.3 + smoke * 0.5);
+      float curl = 0.5 + 0.5 * sin(q.x + sin(q.y * 1.7) + sin(q.z)) * cos(q.y * 0.8 + q.z), rim = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 1.8);
+      float low = smoothstep(0.05, 0.85, vAt.y); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.78, 0.9, 1.0), clamp(rim * 0.75 + (curl - 0.55) * 0.35, 0.0, 0.85));
+      gl_FragColor.a = clamp(gl_FragColor.a * mix(0.45 + 0.75 * curl, 1.0, 0.35 * low) * mix(curl * 0.9, 1.0, low) + rim * 0.45 * mix(0.4, 1.0, low), 0.0, 1.0);`);
+  }; return m;
+};
+export const VEIL = { faded: veil(0.2, 0.5), solid: veil(0.82, 0.42), elf: veil(0.62, 0.35) };
 
 function join(list, material) {
   const parts = list.map(([mesh, m]) => ({ g: (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()).applyMatrix4(m), c: mesh.material.color }));
@@ -59,7 +77,8 @@ export class Paint {
   constructor(root) { this.list = []; this.t = 0; this.ice = false; root.traverse(m => { if (m.isMesh) this.list.push([m, m.material]); }); }
   flash() { this.t = 0.09; this.show(); }
   freeze(on) { this.ice = on; this.show(); }
-  show() { for (const [m, own] of this.list) m.material = this.t > 0 ? WHITE : this.ice ? ICE : own; }
+  veil(name) { this.sheet = VEIL[name]; this.show(); }                      // eyes that glow go on glowing
+  show() { for (const [m, own] of this.list) m.material = this.t > 0 ? WHITE : this.ice ? ICE : this.sheet && own.vertexColors && own !== GLOW ? this.sheet : own; }
   update(dt) { if (this.t > 0 && (this.t -= dt) <= 0) this.show(); }
 }
 

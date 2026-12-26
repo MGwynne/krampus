@@ -43,6 +43,12 @@ that everybody wants socks, and at the very end you fall into a broken video gam
 in the room to the left of the start: clear it, then look for a floor tile near the bottom right that flickers and buzzes, and press USE twice.
 It is made for elves of about level 17 and up. Its characters are in `glitch.js`, and its films in `skits.js`.
 
+**Ghost mode:** beat Master Santa once more after Krampus is beaten, and everybody comes back as a ghost. A button on the title page turns
+ghost mode on and off, and it uses the same saved game. A faded ghost cannot be hit with a sword, but magic, special items, bells, cocoa and
+the cat each do something else to it (`ghost.js`). The first four boss ghosts guard
+the element suits (`elements.js`): fire that spreads, a blizzard that slows, a tornado that throws baddies in the air, and lightning that jumps. The ghost of
+Master Santa has the Ghost Suit. To look around: `?floor=1&ghost`.
+
 ### More games
 
 Winning the story opens extra games (`extras.js` has the list), on the title page under 🎁 More games. Each win opens the next step, however often you had won before:

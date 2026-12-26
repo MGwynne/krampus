@@ -98,12 +98,19 @@ export const OUTFITS = {
   jet: { name: 'Rocket Boots', text: 'Whoosh! Nobody is as fast as you', icon: '🚀', speed: 1.25 },
   arcade: { name: 'High Score', text: 'You hit harder, and get more stars', icon: '🕹️', sword: 1.3, xp: 1.3 },
   glitch: { name: 'Glitch Suit', text: 'Hits hard! Every 5th swing, a copy of you jumps out and fights too', icon: '👾', sword: 1.45, every: 5, time: 4, hit: 0.7 },
+  // Only in ghost mode: the ghosts of the first four bosses have the four elements (elements.js), and the last one has a sheet
+  flame: { name: 'Flame Suit', text: 'You are on fire! So is everybody you hit, and it spreads', icon: '🔥', sword: 1.1 },
+  blizzard: { name: 'Blizzard Suit', text: 'Baddies near you are slow. Every third hit freezes', icon: '🌨️', sword: 1.15 },
+  tornado: { name: 'Tornado Suit', text: 'Your hits throw baddies up in the air, and shots are blown back', icon: '🌪️', speed: 1.15 },
+  storm: { name: 'Lightning Suit', text: 'Every hit jumps on to two more baddies. Zap!', icon: '⚡', sword: 1.15, speed: 1.08 },
+  ghost: { name: 'Ghost Suit', text: 'Boo! Normal baddies cannot touch you: everything goes right through. But ghosts can!', icon: '👻' },
   santa: { name: 'Santa Suit', text: 'You get more stars', icon: '🎅', xp: 1.25 },          // from the real Santa: see sack.js
 };
 export const OUTFIT_ORDER = ['explorer', 'master', 'reindeer', 'snowman', 'ginger', 'guardian'];
 export const AGAIN_ORDER = ['toy', 'pirate', 'clock', 'frost', 'dragon', 'unicorn'];           // in the same chests as the ones above, after you have won
 export const DARK_ORDER = ['lantern', 'mushroom', 'bramble', 'moth', 'owl', 'krampus'];
 export const GLITCH_ORDER = ['robot', 'sock', 'jet', 'arcade', 'glitch'];
+export const GHOST_ORDER = ['flame', 'blizzard', 'tornado', 'storm', 'ghost']; // from the ghosts of the bosses, in ghost mode
 export const GAME_ORDER = ['santa'];                                                           // won in the extra games
 
 // brain: swing = walk up and hit, lob = throw something that lands on a marked spot,
