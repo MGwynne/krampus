@@ -36,6 +36,7 @@ const bothBooks = (mine, theirs) => { const out = { ...mine }; for (const [id, o
 export function unpack(text) {
   const f = json(text), all = f?.kind === 'christmas-progress' && f.data && typeof f.data === 'object' ? Object.entries(f.data).filter(([k, v]) => OURS.test(k) && k !== COPIES && typeof v === 'string') : []; if (!all.length) return false;
   if (all.some(([k, v]) => Object.values(SAVES).includes(k) && !json(v)?.stats)) return false; keepCopy('file');
+  const shop = 'pip-and-pom-workshop', left = get(shop), open = json(left); if (open?.levels && !open.gid && f.data[shop] && f.data[shop] !== left) { const id = 'g' + Date.now().toString(36) + 'o', name = `${open.name || 'My game'} (before)`.slice(0, 24); put('pip-and-pom-game-' + id, JSON.stringify({ ...open, gid: id, name })); put(LIST, JSON.stringify([...json(get(LIST), []), { id, name, levels: open.levels.length }])); }          // what you were making gets its own place in My games
   const mine = json(get(LIST), []), theirs = json(f.data[LIST], []), was = all.map(([k]) => [k, get(k)]);
   for (const [k, v] of all) { const text = k === LIST ? JSON.stringify([...theirs, ...mine.filter(g => !theirs.some(t => t.id === g.id))]) : k === PHOTOS ? JSON.stringify(bothBooks(json(get(PHOTOS), {}), json(v, {}))) : v; if (!put(k, text)) { was.forEach(([a, c]) => put(a, c)); return false; } }      // all of it or nothing, and no Workshop game or photo disappears
   return true;

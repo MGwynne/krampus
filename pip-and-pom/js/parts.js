@@ -128,6 +128,25 @@ export const MONSTER = [
   { title: 'What it does' }, { key: 'move', label: 'How it moves', type: 'pick', of: MOVES }, { key: 'attacks', label: 'Attacks (up to 3)', type: 'many', of: ATTACKS, least: 1, most: 3 }, { key: 'talents', label: 'Talents (up to 3)', type: 'many', of: TALENTS, least: 0, most: 3 },
   { key: 'drops', label: 'What it leaves behind', type: 'pick', of: { some: { icon: '🎲', name: 'Sometimes a heart' }, none: { icon: '➖', name: 'Nothing' }, heart: { icon: '💖', name: 'A heart' }, star: { icon: '⭐', name: 'A star' }, item: { icon: '✨', name: 'A special item' }, lots: { icon: '🎉', name: 'Lots!' } } },
 ];
+// ----------------------------------------------------------------- robots ---
+// For Robot Wars. Everybody has the same number of points to share out, so a fight is always fair. wait = how many seconds until it works again.
+export const GADGETS = {
+  shield: { icon: '🛡️', name: 'Shield', text: 'Nothing hurts for 2 seconds', wait: 10 },
+  boost: { icon: '🚀', name: 'Rocket boost', text: 'Very fast for 3 seconds', wait: 9 },
+  dash: { icon: '💨', name: 'Dash', text: 'Jumps out of the way', wait: 4 },
+  repair: { icon: '🔧', name: 'Repair', text: 'Mends some health', wait: 14 },
+  teleport: { icon: '✨', name: 'Teleport', text: 'Pops up behind the other one', wait: 8 },
+  magnet: { icon: '🧲', name: 'Magnet', text: 'Pulls the other one close', wait: 8 },
+  freeze: { icon: '❄️', name: 'Freeze', text: 'Stops the other one, if it is near', wait: 12 },
+};
+export const POINTS = 15, ROBOT = [
+  { title: 'Looks' }, { key: 'name', label: 'Name', type: 'name' }, ...LOOK, { key: 'size', label: '📏 Size', type: 'slide', from: 80, to: 130, by: 10, unit: '%' },
+  { title: 'Points' }, { key: 'health', label: '❤️ Health', type: 'slide', from: 1, to: 10, share: POINTS }, { key: 'strength', label: '💪 Strength', type: 'slide', from: 1, to: 10, share: POINTS }, { key: 'speed', label: '👟 Speed', type: 'slide', from: 1, to: 10, share: POINTS },
+  { title: 'What it can do' }, { key: 'attacks', label: 'Attacks (up to 3)', type: 'many', of: ATTACKS, least: 1, most: 3 }, { key: 'gadgets', label: 'Gadgets (up to 2). Your code says when!', type: 'many', of: GADGETS, least: 1, most: 2 }, { key: 'move', label: 'How it moves', type: 'pick', of: Object.fromEntries(Object.entries(MOVES).filter(([k]) => ['chase', 'zigzag', 'hop'].includes(k))) },
+];
+// The points, as a monster has them.
+export const asMonster = d => ({ ...d, health: 60 + d.health * 24, strength: Math.round(4 + d.strength * 1.6), talents: [], drops: 'none' });
+export const pointsLeft = d => ROBOT.filter(f => f.share).reduce((n, f) => n - d[f.key], POINTS);
 export const BOSS = [
   { title: 'Looks' }, { key: 'name', label: 'Name', type: 'name' }, ...LOOK, { key: 'size', label: '📏 Size', type: 'slide', from: 100, to: 200, by: 10, unit: '%' },
   { title: 'Numbers' }, { key: 'health', label: '❤️ Health', type: 'slide', from: 50, to: 2000, by: 50 }, { key: 'strength', label: '💪 Strength', type: 'slide', from: 1, to: 60 }, { key: 'speed', label: '👟 Speed', type: 'slide', from: 1, to: 10 },
@@ -150,7 +169,7 @@ const TREASURE = list({ none: '➖ Nothing', hearts: '💖 Hearts', stars: '⭐ 
 const SPACE = [{ key: 'look', label: 'This room looks like', type: 'pick', of: { same: { icon: '🟰', name: 'The rest' }, ...THEME_LIST } }, { key: 'layout', label: 'Shape', type: 'pick', of: LAYOUTS }, { key: 'things', label: 'Things in the room (up to 5)', type: 'many', of: THINGS, least: 0, most: 5 }, { key: 'amount', label: '🌳 How many more', type: 'slide', from: 0, to: 24 }];
 export const ROOM = [...SPACE, { key: 'chest', label: 'Treasure chest, there from the start', type: 'pick', of: { ...TREASURE, trick: { icon: '😈', name: 'A trick! It bites', dark: true } } }, { key: 'prize', label: 'Prize when the room is clear', type: 'pick', of: TREASURE }], BOSS_ROOM = SPACE;
 export const ROOM_1 = { look: 'same', layout: 'open', things: [], amount: 2, chest: 'none', prize: 'hearts' };
-export const LIMITS = { heroes: 12, pets: 20, monsters: 99, bosses: 99, levels: 99, rooms: 20, inRoom: 20 };
+export const LIMITS = { heroes: 12, pets: 20, monsters: 99, bosses: 99, robots: 30, levels: 99, rooms: 20, inRoom: 20 };
 
 // ------------------------------------------------------------------ pets ---
 // says = what you read when you stroke it, and noise = what you hear.
@@ -183,15 +202,16 @@ export function clean(form, d, base) {
     if (f.type === 'slide') out[f.key] = Number.isFinite(v) ? round(f, v) : or;
     if (f.type === 'many') { const L = Array.isArray(v) ? [...new Set(v)].filter(q => Object.hasOwn(f.of, q)).slice(0, f.most) : or; out[f.key] = L.length >= f.least ? L : or; }
   }
+  const S = form.filter(f => f.share); if (S.length) while (S.reduce((n, f) => n + out[f.key], 0) > S[0].share) out[S.reduce((a, b) => (out[b.key] > out[a.key] ? b : a)).key]--;             // too many points
   return out;
 }
 // Surprise me! Anything goes for looks, but the numbers stay somewhere in the lower part, so you can win.
 export function surprise(form, d, kind) {
   const out = { ...d }; for (const f of form) { if (!f.key) continue;
     if (f.type === 'name') out[f.key] = someName(kind); if (f.type === 'pick') out[f.key] = pick(Object.keys(f.of).filter(() => true)); if (f.type === 'color') out[f.key] = pick(f.of);
-    if (f.type === 'slide') { const [a, b] = { hero: { health: [80, 220], strength: [8, 22], speed: [80, 150], tough: [0, 4], mana: [80, 160] }, pet: { size: [70, 150], strength: [1, 6], quick: [1, 4], speed: [4, 8] }, monster: { size: [60, 160], health: [15, 90], strength: [3, 14], speed: [2, 7] }, boss: { size: [110, 180], health: [150, 600], strength: [6, 18], speed: [3, 7] }, level: { getUps: [1, 4], amount: [0, 12] } }[kind][f.key]; out[f.key] = round(f, a + Math.random() * (b - a)); }
+    if (f.type === 'slide') { const [a, b] = { hero: { health: [80, 220], strength: [8, 22], speed: [80, 150], tough: [0, 4], mana: [80, 160] }, pet: { size: [70, 150], strength: [1, 6], quick: [1, 4], speed: [4, 8] }, monster: { size: [60, 160], health: [15, 90], strength: [3, 14], speed: [2, 7] }, robot: { size: [80, 130], health: [1, 10], strength: [1, 10], speed: [1, 10] }, boss: { size: [110, 180], health: [150, 600], strength: [6, 18], speed: [3, 7] }, level: { getUps: [1, 4], amount: [0, 12] } }[kind][f.key]; out[f.key] = round(f, a + Math.random() * (b - a)); }
     if (f.type === 'many') { const n = f.least + Math.floor(Math.random() * (Math.min(f.most, kind === 'boss' ? 5 : 2) - f.least + 1)), L = Object.keys(f.of).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(q => q[1]); out[f.key] = L.slice(0, Math.max(n, kind === 'boss' ? 3 : n)); }
-  } return out;
+  } return kind === 'robot' ? { ...out, ...clean(form, out, d) } : out;
 }
 
 // ---------------------------------------------------------- to begin with ---
@@ -199,6 +219,7 @@ export const HERO_1 = { name: 'Pip', hat: 'hood', face: 'smile', coat: 'tunic', 
 const BASE_LOOK = { body: 'round', head: 'none', eyes: 'two', mouth: 'smile', top: 'none', arms: 'hands', legs: 'feet', back: 'none', skin: 'plain', color: 0x7ed957, color2: 0x1f9a4c };
 export const MONSTER_1 = { ...BASE_LOOK, name: 'Monster', size: 100, health: 30, strength: 6, speed: 4, move: 'chase', attacks: ['bite'], talents: [], drops: 'some' };
 export const BOSS_1 = { ...BASE_LOOK, name: 'Boss', size: 140, health: 300, strength: 10, speed: 4, attacks: ['smash', 'stomp', 'charge'], angry: 'fast' };
+export const ROBOT_1 = { ...BASE_LOOK, name: 'Robot', body: 'box', head: 'cube', eyes: 'slits', mouth: 'teeth', legs: 'wheels', color: 0x8a8a99, color2: 0xffc93c, size: 100, health: 5, strength: 5, speed: 5, move: 'chase', attacks: ['bite'], gadgets: ['shield'] };
 export const LEVEL_1 = { name: 'My level', theme: 'snow', size: 'normal', danger: 'none', getUps: 2, cards: 'yes' };
 export const STARTER = {
   heroes: [HERO_1, { ...HERO_1, name: 'Pom', color: 0x2f6bff, color2: 0x8a4fd1, hat: 'witch', back: 'angel', weapon: 'wand', made: 'star', power: 'zap' }],
@@ -211,6 +232,13 @@ export const STARTER = {
     { ...MONSTER_1, id: 'm5', name: 'Moonface', body: 'shade', head: 'moon', eyes: 'one', mouth: 'stitched', top: 'candles', arms: 'bone', legs: 'float', back: 'tendrils', color: 0x3a2454, color2: 0x5cffd8, health: 28, strength: 6, speed: 4, move: 'blink', attacks: ['dizzy', 'spores'] },
   ],
   bosses: [{ ...BOSS_1, id: 'b1', name: 'King Chomp', head: 'long', eyes: 'slits', mouth: 'teeth', top: 'horns', arms: 'claws', back: 'spikes', skin: 'spots', color: 0x8a4fd1, color2: 0xffc93c, size: 150, attacks: ['smash', 'charge', 'presents', 'leap'], angry: 'hat' }, { ...BOSS_1, id: 'b2', name: 'Old Thornmouth', body: 'knot', head: 'plant', eyes: 'stalks', mouth: 'none', top: 'none', arms: 'thorns', legs: 'roots', back: 'shrooms', skin: 'veins', color: 0x3f4a34, color2: 0xb3202f, size: 160, health: 400, attacks: ['smash', 'roots', 'spores', 'dig', 'helpers'], angry: 'dark' }],
+  // start = the ready-made program they begin with, in brain.js
+  robots: [
+    { ...ROBOT_1, id: 'r1', name: 'Captain Crunch', arms: 'claws', top: 'horns', color: 0xe2273b, health: 6, strength: 6, speed: 3, attacks: ['bite', 'spin'], gadgets: ['shield', 'boost'], start: '🥊 Brawler' },
+    { ...ROBOT_1, id: 'r2', name: 'Snow Plough', body: 'snow', head: 'screen', top: 'antenna', color: 0x9fe0ff, color2: 0x2f6bff, health: 5, strength: 5, speed: 5, attacks: ['snowball', 'arrows'], gadgets: ['dash', 'freeze'], start: '🏹 Sniper' },
+    { ...ROBOT_1, id: 'r3', name: 'Zippy', body: 'round', head: 'none', eyes: 'one', arms: 'none', color: 0xffc93c, color2: 0x1f9a4c, size: 80, health: 3, strength: 4, speed: 8, attacks: ['pounce', 'bite'], gadgets: ['dash', 'teleport'], start: '⚡ Hit and run' },
+    { ...ROBOT_1, id: 'r4', name: 'Boom Box', body: 'tall', top: 'candles', arms: 'hands', legs: 'feet', color: 0x8a4fd1, color2: 0xff8a1f, health: 5, strength: 5, speed: 5, attacks: ['present', 'coal'], gadgets: ['magnet', 'repair'], start: '🦊 Clever' },
+  ], corners: { red: 'x0', blue: 'x1' },
   levels: [
     { ...LEVEL_1, id: 'l1', name: 'Wobbly Kingdom', boss: 'b1', bossRoom: { ...ROOM_1, things: ['crystal', 'cane'], amount: 4 }, rooms: [{ ...ROOM_1, things: ['snowfir', 'penguin'], amount: 6, monsters: { m1: 3 } }, { ...ROOM_1, layout: 'posts', things: ['crystal'], chest: 'bomb', monsters: { m2: 2, m3: 1 } }, { ...ROOM_1, layout: 'river', things: ['gifts', 'snowfir'], amount: 8, chest: 'bigheart', monsters: { m1: 2, m2: 1, m3: 2 } }] },
     { ...LEVEL_1, id: 'l2', name: 'The Rotten Wood', theme: 'tangle', boss: 'b2', bossRoom: { ...ROOM_1, look: 'deep', things: ['pod', 'dead'], amount: 5 }, rooms: [{ ...ROOM_1, things: ['dead', 'shroom'], amount: 8, monsters: { m4: 3 } }, { ...ROOM_1, look: 'deep', layout: 'ring', things: ['bramble', 'pod'], chest: 'trick', prize: 'item', monsters: { m4: 2, m5: 2 } }, { ...ROOM_1, look: 'whisper', layout: 'walls', things: ['knot', 'shroom'], amount: 5, chest: 'strong', monsters: { m4: 2, m5: 3 } }] },

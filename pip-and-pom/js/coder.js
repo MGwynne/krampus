@@ -27,7 +27,7 @@ function slot(o, key, of, ctx) {
   }
   if (isAsk(of) && typeof v === 'object') return v.c === 'cmp' ? group(inner('a', NUM), next(COMPARE, 'o'), inner('b', NUM)) : v.c === 'not' ? group('not', inner('a')) : v.c === 'mode' ? group('mode is', next(MODES, 'm')) : v.c === 'can' ? group('I have the mana for', slot(v, 's', SPELL, ctx)) : v.c === 'has' ? group('my item is', slot(v, 'i', HAS, ctx)) : v.c === 'is' ? group('my target is', next(SAVED, 's')) : group(inner('a'), v.c, inner('b'));
   if (of === HAS || of === SPELL) return pill(of[v].text);
-  const C = choices(of === 'vars' || !o.b ? { b: of === 'vars' ? 'set' : 'if' } : o, of === 'vars' ? 'v' : o.b ? key : 'c', who); return pill(C[v] ?? C.any ?? '?');
+  const C = choices(of === 'vars' ? { b: 'set' } : isAsk(of) ? { b: 'if' } : o, of === 'vars' ? 'v' : isAsk(of) ? 'c' : key, who); return pill(C[v] ?? C.any ?? '?');
 }
 const NUM = { num: true, def: 1, quick: [0, 1, 2, 5, 10, 50], by: 1 };
 // Everything that you can put there.
@@ -110,7 +110,7 @@ export function codePage(shop, design, kind) {
   const page = make('div', 'field'); page.append(make('h4', '', 'Your code. Tap ＋ to choose where the next block goes'), draw(code.does, who, 0, tap)); out.push(from, page);
 
   // The blocks you made yourself. Every elf, pet, monster and boss in this game can use them.
-  const tidyAll = () => { D.blocks = cleanMine(D.blocks, D.vars); for (const [L, k] of [[D.heroes, 'hero'], [D.monsters, 'monster'], [D.bosses, 'boss'], [D.pets, 'pet']]) for (const d of L) if (d.code) d.code = cleanCode(d.code, k, d, D.blocks, D.vars); shop.cursor = null; sfx('menu'); again(); };
+  const tidyAll = () => { D.blocks = cleanMine(D.blocks, D.vars); for (const [L, k] of [[D.heroes, 'hero'], [D.monsters, 'monster'], [D.bosses, 'boss'], [D.pets, 'pet'], [D.robots, 'robot']]) for (const d of L) if (d.code) d.code = cleanCode(d.code, k, d, D.blocks, D.vars); shop.cursor = null; sfx('menu'); again(); };
   const newVar = () => { if (vars.length >= MOST_VARS) return full(); let n = 1; while (vars.some(v => v.id === 'v' + n)) n++; vars.push({ id: 'v' + n, name: `number ${n}` }); again(); };
   if (adv) {
     const V = make('div', 'field'), row = make('div', 'opts'); V.append(make('h4', '', '📦 My variables'), make('p', 'tip', 'A variable remembers a number. Everybody has their own, unless you tap 👤 to share it. It starts at 0.'), row);

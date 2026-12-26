@@ -11,17 +11,19 @@ import { pick, turnTo } from '../../game/js/actor.js';
 import { House } from './house.js';
 import { plainRoom, written, progress, keepProgress } from './extras.js';
 import { BOSSES, MINIONS, OUTFITS, SPELLS, USUAL } from './config.js';
-import { GAME_BOSSES, GAME_MONSTERS, WEAPONS } from './parts.js';
+import { GAME_BOSSES, GAME_MONSTERS, WEAPONS, asMonster } from './parts.js';
 import { Enemy, KINDS } from './enemies.js';
 import { Boss } from './bosses.js';
+import { MyBoss } from './monsters.js';
 import { heroModel, person, thing } from './models.js';
 import { weaponModel } from './makers.js';
 import { SCENERY } from './themes.js';
 import { melt } from './build.js';
 import { part } from './later.js';
+import { ROPES, drawRing } from './ring.js';
 import { sfx, music } from './audio.js';
 
-const SIZE = [17, 13], RED = 0xb81f3a, GOLD = 0xffc93c, PARTY = [0xff4b5c, 0xffc93c, 0x4be07a, 0x4da6ff, 0xffffff], ROPES = { x: 5.6, z: 3.7 };
+const SIZE = [17, 13], RED = 0xb81f3a, GOLD = 0xffc93c, PARTY = [0xff4b5c, 0xffc93c, 0x4be07a, 0x4da6ff, 0xffffff];
 const KINDS_OF = { baddie: { icon: '🧌', name: 'Baddies', text: 'From the five floors', from: GAME_MONSTERS, is: o => !o.dark && !o.glitch }, wood: { icon: '🌿', name: 'Tanglewood', text: 'The dark ones', from: GAME_MONSTERS, is: o => o.dark }, glitch: { icon: '👾', name: 'Glitch world', text: 'Robots, bugs and pop-ups', from: GAME_MONSTERS, is: o => o.glitch }, boss: { icon: '👑', name: 'Bosses', text: 'All of them!', from: GAME_BOSSES, is: () => true } };
 const EVERYBODY = [...GAME_MONSTERS, ...GAME_BOSSES];
 
@@ -64,25 +66,25 @@ export class SantaHome extends House {
   // ------------------------------------------------------- the boxing ring ---
   get beaten() { return progress.found.ring ??= []; }
   boxing(R) {
-    const { game: g } = this, o = new T.Group(); add(o, 'raw', [ROPES.x * 2 + 1, 0.03, ROPES.z * 2 + 1], 0x3d7fd0, [0, 0.015, 0]); add(o, 'raw', [ROPES.x * 2 + 0.2, 0.03, ROPES.z * 2 + 0.2], 0xf3f0e6, [0, 0.025, 0]); add(o, 'cyl', [1.5, 1.5, 0.03, 36], RED, [0, 0.03, 0]); add(o, 'cyl', [1.3, 1.3, 0.03, 36], 0xf3f0e6, [0, 0.035, 0]);
-    for (const x of [-1, 1]) for (const z of [-1, 1]) { add(o, 'cyl', [0.13, 0.13, 1.3, 12], GOLD, [x * (ROPES.x + 0.35), 0.65, z * (ROPES.z + 0.35)]); add(o, 'sph', [0.2, 12], x === z ? RED : 0x2f6bff, [x * (ROPES.x + 0.35), 1.38, z * (ROPES.z + 0.35)]); }
-    [0.4, 0.75, 1.1].forEach((y, i) => { const c = [0xffffff, RED, 0x2f6bff][i]; for (const z of [-1, 1]) { if (z > 0 && i) continue; add(o, 'raw', [ROPES.x * 2 + 0.7, 0.06, 0.06], c, [0, y, z * (ROPES.z + 0.35)]); } for (const x of [-1, 1]) add(o, 'raw', [0.06, 0.06, ROPES.z * 2 + 0.7], c, [x * (ROPES.x + 0.35), y, 0]); }); melt(o); o.position.set(R.x, 0, R.z); g.scene.add(o); g.extras.push(o);
+    const { game: g } = this; drawRing(g, R);
     [['elfSword', -7.4, -3.6], ['snowThrow', -7.4, -1.2], ['santaSwing', -7.4, 1.2], ['robotElf', -7.4, 3.6], ['treeStar', 7.4, -3.6], ['megaElf', 7.4, -1.2, 0.4], ['elfBow', 7.4, 1.2], ['giftHop', 7.4, 3.6], ['snowIce', -5, -5.4], ['santaThrow', 5, -5.4]].forEach(([t, x, z, size]) => { this.npc(t, R.x + x, R.z + z, { size: size || 0.8, face: Math.atan2(-x, -z), r: 0.35 }).crowd = true; });
     const bell = new T.Group(); add(bell, 'cyl', [0.3, 0.36, 0.7, 14], 0x8a5a34, [0, 0.35, 0]); add(bell, 'dome', [0.34, 1.5], GOLD, [0, 0.72, 0]); add(bell, 'sph', [0.08, 10], RED, [0, 1.1, 0]); this.put(bell, R.x + 2.8, R.z0 + 0.8, 0.4); this.bell = g.addThing({ x: R.x + 2.8, z: R.z0 + 1.1, range: 2, label: () => (this.fight ? '' : '🥊 Who will you fight?'), use: p => this.ask(p) });
   }
   menu(p, title, sub, cards, then) { const { game: g } = this, wipe = () => g.input.of(p.i).pressed.clear(); g.hud.choose(p.i, { title, sub, cards, onPick: c => { wipe(); if (!this.fight) then(c); }, onClose: wipe }); }
   ask(p) {
     const won = L => L.filter(o => this.beaten.includes(o.id)).length;
-    this.menu(p, 'Who will you fight?', `Beaten: ${won(EVERYBODY)} of ${EVERYBODY.length}`, [...Object.values(KINDS_OF).map(k => { const list = k.from.filter(k.is); return { ...k, list, text: `${k.text}. ${won(list)} of ${list.length}` }; }), { icon: '🎲', name: 'Surprise me', text: 'Anybody at all!' }], k => {
+    const mine = this.workshop(); this.menu(p, 'Who will you fight?', `Beaten: ${won(EVERYBODY)} of ${EVERYBODY.length}`, [...Object.values(KINDS_OF).map(k => { const list = k.from.filter(k.is); return { ...k, list, text: `${k.text}. ${won(list)} of ${list.length}` }; }), { icon: '🛠️', name: 'Your own', text: 'From the Workshop', list: mine }, { icon: '🎲', name: 'Surprise me', text: 'Anybody at all!' }], k => {
       if (!k.list) { const o = pick(EVERYBODY); this.begin(o, pick(['one', 'strong', 'ghost'])); return; }
-      this.menu(p, k.name, 'Pick somebody', k.list.map(o => ({ o, icon: this.beaten.includes(o.id) ? '🏆' : k.icon, name: o.name, text: `❤️ ${o.health}  ⚔️ ${o.strength}` })), ({ o }) => this.menu(p, o.name, 'What kind of fight?', this.ways(o), w => this.begin(o, w.id)));
+      this.menu(p, k.name, 'Pick somebody', k.list.map(o => ({ o, icon: this.beaten.includes(o.id) ? '🏆' : o.icon || k.icon, name: o.name, text: `❤️ ${o.health}  ⚔️ ${o.strength}` })), ({ o }) => this.menu(p, o.name, 'What kind of fight?', this.ways(o), w => this.begin(o, w.id)));
     });
   }
-  ways(o) { return [{ id: 'one', icon: '🥊', name: 'A fair fight', text: 'Just like always' }, BOSSES[o.id] ? { id: 'strong', icon: '💪', name: 'Extra strong', text: 'Twice as tough, and faster' } : { id: 'three', icon: '👯', name: 'Three of them', text: 'All at once!' }, ...(BOSSES[o.id] ? [] : [{ id: 'strong', icon: '🦣', name: 'Giant', text: 'Oh dear' }]), { id: 'ghost', icon: '👻', name: 'As a ghost', text: 'Now you see it...' }]; }
+  // The bosses and robots you made yourself. They bring their own names, looks and code.
+  workshop() { const { game: g } = this; if (!part('shop') || !part('robots')) return []; g.workshop ??= new (part('shop'))(g); const D = g.workshop.designs; return [...D.bosses.map(d => ({ d, icon: '👹' })), ...D.robots.map(d => ({ d, icon: '🤖', robot: true }))].map(o => ({ ...o, id: 'mine:' + o.d.id, own: true, name: o.d.name, health: o.robot ? asMonster(o.d).health : o.d.health, strength: o.robot ? asMonster(o.d).strength : o.d.strength })); }
+  ways(o) { if (o.own) return [{ id: 'one', icon: '🥊', name: 'A fair fight', text: 'Just as you made it' }, { id: 'strong', icon: '💪', name: 'Extra strong', text: 'Twice the health' }]; return [{ id: 'one', icon: '🥊', name: 'A fair fight', text: 'Just like always' }, BOSSES[o.id] ? { id: 'strong', icon: '💪', name: 'Extra strong', text: 'Twice as tough, and faster' } : { id: 'three', icon: '👯', name: 'Three of them', text: 'All at once!' }, ...(BOSSES[o.id] ? [] : [{ id: 'strong', icon: '🦣', name: 'Giant', text: 'Oh dear' }]), { id: 'ghost', icon: '👻', name: 'As a ghost', text: 'Now you see it...' }]; }
   begin(o, how) {
     const { game: g, ring: R } = this, boss = !!BOSSES[o.id]; this.fight = { o, how }; for (const i of [0, 1]) g.hud.close(i); g.world.setDoor(this.gate, false); R.cleared = false; R.awake = true; g.getUps = 0; g.items.clear(); g.haunted = how === 'ghost'; g.friends.forEach(f => f.leave()); g.friends = [];
     g.players.forEach((q, i) => { if (q.down) q.getUp(1); q.x = R.x - 4; q.z = R.z + (g.solo ? 0 : i ? 1.3 : -1.3); q.vx = q.vz = 0; q.angle = Math.PI / 2; q.room = R; q.s.health = q.maxHealth; q.safe = 3.5; g.looks[i].set(q.x, 0, q.z); }); g.pets.forEach(q => q.beside(false));
-    const put = (x, z) => { let e; if (boss) { e = g.boss = this.add(new Boss(g, o.id, x, z, R)); if (how === 'strong') { e.hp = e.maxHp = Math.round(e.maxHp * 1.8); e.pace *= 1.2; e.speed = e.pace; } } else { const c = MINIONS[o.id], big = how === 'strong' ? { size: (c.size || 1) * 1.9, hp: c.hp * 4, damage: c.damage * 1.6 } : {}; e = this.add(new (KINDS[o.id] || Enemy)(g, o.id, x, z, R, { ...c, ...big, xp: 0 })); } if (how === 'ghost') part('ghost').haunt(g, e); e.angle = -Math.PI / 2; return e; };
+    const put = (x, z) => { let e; if (o.own) { e = o.robot ? part('robots').guest(g, o.d, x, z, R, q => ({ x: Math.max(R.x - ROPES.x + 0.4, Math.min(R.x + ROPES.x - 0.4, q.x)), z: Math.max(R.z - ROPES.z + 0.4, Math.min(R.z + ROPES.z - 0.4, q.z)) })) : (g.floor.helpers = g.workshop.designs.monsters, new MyBoss(g, o.d, x, z, R)); this.add(e); if (!o.robot) g.boss = e; if (how === 'strong') e.hp = e.maxHp *= 2; e.angle = -Math.PI / 2; return e; } if (boss) { e = g.boss = this.add(new Boss(g, o.id, x, z, R)); if (how === 'strong') { e.hp = e.maxHp = Math.round(e.maxHp * 1.8); e.pace *= 1.2; e.speed = e.pace; } } else { const c = MINIONS[o.id], big = how === 'strong' ? { size: (c.size || 1) * 1.9, hp: c.hp * 4, damage: c.damage * 1.6 } : {}; e = this.add(new (KINDS[o.id] || Enemy)(g, o.id, x, z, R, { ...c, ...big, xp: 0 })); } if (how === 'ghost') part('ghost').haunt(g, e); e.angle = -Math.PI / 2; return e; };
     if (how === 'three') for (const z of [-2, 0, 2]) put(R.x + 3.6, R.z + z); else put(R.x + 3.4, R.z);
     music(''); g.hud.banner(o.name, `${g.players.map(p => p.name).join(' and ')} against ${how === 'three' ? 'three!' : how === 'ghost' ? 'its ghost!' : how === 'strong' ? 'a very big one!' : 'the champion!'}`, 1.4); const f = this.fight, on = fn => () => { if (g.extra === this && this.fight === f) fn(); }; ['3', '2', '1'].forEach((n, i) => g.after(1.5 + i * 0.6, on(() => { sfx('drum1'); g.hud.banner(n, '', 0.5); }))); g.after(3.3, on(() => { sfx('bells'); g.hud.banner('Ding ding!', 'Fight!', 1); g.wake(R); music('boss'); f.on = true; }));
   }
@@ -93,7 +95,7 @@ export class SantaHome extends House {
     const { game: g, ring: R, fight: f } = this; this.fight = null; g.haunted = false; g.setRetro(false); if (g.boss) { g.boss.cancel?.(); g.scene.remove(g.boss.root); if (g.boss.aura) g.scene.remove(g.boss.aura); } g.boss = null; for (const e of [...g.enemies]) { e.cancel(); g.scene.remove(e.root); } g.enemies = []; g.items.clear(); g.dangers = []; g.stopped = 0; R.cleared = true; g.world.setDoor(this.gate, true); music(g.music);
     g.players.forEach(p => { if (p.down) p.getUp(1); p.paint.veil(p.outfit === 'ghost' ? 'elf' : null); p.s.health = p.maxHealth; p.cheer = won ? 1.6 : 0; }); this.folk.forEach(q => { if (q.crowd) q.joy = won ? 4 : 0.8; });
     if (!won) { g.hud.banner('Knocked out!', `${f.o.name} wins this time. Have a mince pie, and try again!`, 3); sfx('down'); return; }
-    const first = !this.beaten.includes(f.o.id); if (first) { this.beaten.push(f.o.id); keepProgress(g); } sfx('level'); const n = this.beaten.length; g.hud.banner(`${g.players.map(p => p.name).join(' and ')} ${g.solo ? 'wins' : 'win'}!`, n >= EVERYBODY.length ? '🏆 CHAMPION OF EVERYTHING!' : first ? `${f.o.name} is beaten! ${n} of ${EVERYBODY.length}` : `${f.o.name} is beaten!`, 3); for (let i = 0; i < 5; i++) g.after(i * 0.3, () => { sfx('firework'); g.fx.burst(R.x - 4 + i * 2, 3, R.z, { n: 40, colors: PARTY, speed: 5, up: 3, grav: 4, life: 1.3 }); });
+    const first = !f.o.own && !this.beaten.includes(f.o.id); if (first) { this.beaten.push(f.o.id); keepProgress(g); } sfx('level'); const n = this.beaten.length; g.hud.banner(`${g.players.map(p => p.name).join(' and ')} ${g.solo ? 'wins' : 'win'}!`, n >= EVERYBODY.length ? '🏆 CHAMPION OF EVERYTHING!' : first ? `${f.o.name} is beaten! ${n} of ${EVERYBODY.length}` : `${f.o.name} is beaten!`, 3); for (let i = 0; i < 5; i++) g.after(i * 0.3, () => { sfx('firework'); g.fx.burst(R.x - 4 + i * 2, 3, R.z, { n: 40, colors: PARTY, speed: 5, up: 3, grav: 4, life: 1.3 }); });
   }
   tick(dt) {
     const { game: g, ring: R, fight: f } = this;

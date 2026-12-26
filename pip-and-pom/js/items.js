@@ -36,11 +36,11 @@ export class Items {
   }
   shoot({ from, angle, speed, model, damage, friendly = false, snow = false, bounces = 0, size = 1, r = 0.28, y = 0.75, life = 4, dizzy = false, hit = null, seek = null, onGone = null, by = null }) {
     const obj = thing(model); obj.scale.setScalar(size); obj.rotation.y = angle; const d = (from.radius || 0.3) + 0.25;
-    this.shots.push({ obj, x: from.x + Math.sin(angle) * d, z: from.z + Math.cos(angle) * d, y, vx: Math.sin(angle) * speed, vz: Math.cos(angle) * speed, r: r * size, damage, friendly, snow, bounces, model, life, dizzy, hit, seek, onGone, by }); this.game.scene.add(obj); if (!friendly) sfx('throw');
+    this.shots.push({ obj, x: from.x + Math.sin(angle) * d, z: from.z + Math.cos(angle) * d, y, vx: Math.sin(angle) * speed, vz: Math.cos(angle) * speed, r: r * size, damage, friendly, snow, bounces, model, life, dizzy, hit, seek, onGone, by, owner: from }); this.game.scene.add(obj); if (!friendly) sfx('throw');
   }
   lob({ from, to, model, r, damage, friendly = false, snow = false, ice = 0, time = 1.1, fuse = 0, size = 1, y = 1, dizzy = false }) {
     const { game } = this, obj = typeof model === 'function' ? model() : thing(model), spot = { x: to.x, z: to.z, r }; obj.scale.setScalar(size); game.scene.add(obj); game.fx.warn(spot, time + fuse, friendly ? 0x5bff9c : 0xff2b2b);
-    if (!friendly) game.dangers.push({ s: spot, end: game.clock + time }); sfx('throw'); this.lobs.push({ obj, x0: from.x, z0: from.z, y, spot, t: 0, time, fuse, damage, friendly, snow, ice, model, dizzy });
+    if (!friendly) game.dangers.push({ s: spot, end: game.clock + time, by: from }); sfx('throw'); this.lobs.push({ obj, x0: from.x, z0: from.z, y, spot, t: 0, time, fuse, damage, friendly, snow, ice, model, dizzy, owner: from });
   }
   update(dt) {
     const { game } = this, { world, fx } = game; this.stepBoomerangs(dt);
@@ -51,7 +51,7 @@ export class Items {
       const hitX = world.blocked(nx, s.z, s.r * 0.6, !s.by), hitZ = world.blocked(s.x, nz, s.r * 0.6, !s.by);
       if (hitX || hitZ) { if (s.bounces > 0) { s.bounces--; if (hitX) s.vx *= -1; if (hitZ) s.vz *= -1; sfx('land'); } else gone = true; } else { s.x = nx; s.z = nz; }
       if (s.friendly) { const e = game.enemies.find(q => q.state !== 'dying' && gap(q, s.x, s.z) < q.radius + s.r); if (e) { e.hurt(s.damage, 'item', s.x - s.vx, s.z - s.vz, 7); s.hit?.(e); gone = true; } }
-      else for (const p of game.players) if (p !== s.by && !p.down && Math.hypot(p.x - s.x, p.z - s.z) < p.radius + s.r) { p.hurt(s.damage, s.x - s.vx, s.z - s.vz, { snow: s.snow, dizzy: s.dizzy }); gone = true; }
+      else for (const p of game.targets(s.owner)) if (p !== s.by && !p.down && Math.hypot(p.x - s.x, p.z - s.z) < p.radius + s.r) { (p.struck || p.hurt).call(p, s.damage, s.x - s.vx, s.z - s.vz, { snow: s.snow, dizzy: s.dizzy }); gone = true; }
       s.obj.position.set(s.x, s.y + (s.model === 'bauble' ? Math.abs(Math.sin(s.life * 6)) * 0.35 - 0.2 : 0), s.z); if (s.model === 'arrow') s.obj.rotation.y = Math.atan2(s.vx, s.vz); else { s.obj.rotation.x += dt * 5; s.obj.rotation.z += dt * 4; }
       if (gone) { s.onGone?.(s); game.scene.remove(s.obj); fx.burst(s.x, s.y, s.z, { n: 10, colors: s.model.includes('ball') ? [0xffffff, 0xcfeaff] : s.model === 'moonbeam' ? [0xfff0a8, 0xb48cff] : [0xffc93c, 0xe2273b], speed: 2.5 }); if (s.friendly || s.model.includes('ball')) sfx('splat'); }
       return !gone;
@@ -61,7 +61,7 @@ export class Items {
       l.t += dt; const k = Math.min(1, l.t / l.time); l.obj.position.set(l.x0 + (l.spot.x - l.x0) * k, l.y * (1 - k) + 0.15 + Math.sin(k * Math.PI) * 2.6, l.z0 + (l.spot.z - l.z0) * k); if (k < 1) l.obj.rotation.y += dt * 6; else l.obj.scale.multiplyScalar(1 + dt * 0.8);
       if (l.t < l.time + l.fuse) return true;
       game.scene.remove(l.obj); const cold = l.snow; fx.explosion(l.spot.x, l.spot.z, l.spot.r, cold ? [0xffffff, 0x9fe0ff, 0xffffff] : [0xffd76a, 0xff7aa0, 0xffffff]); sfx(cold ? 'splat' : 'boom'); fx.bump(0.1, l.spot);
-      if (l.friendly) { for (const e of [...game.enemies]) if (gap(e, l.spot.x, l.spot.z) < l.spot.r + e.radius) e.hurt(l.damage, 'item', l.spot.x, l.spot.z, 8); } else game.strike(l.spot, l.damage, { x: l.spot.x, z: l.spot.z, cfg: { snow: l.snow, dizzy: l.dizzy } });
+      if (l.friendly) { for (const e of [...game.enemies]) if (gap(e, l.spot.x, l.spot.z) < l.spot.r + e.radius) e.hurt(l.damage, 'item', l.spot.x, l.spot.z, 8); } else game.strike(l.spot, l.damage, { x: l.spot.x, z: l.spot.z, owner: l.owner, cfg: { snow: l.snow, dizzy: l.dizzy } });
       if (l.ice) this.icePatch(l.spot.x, l.spot.z, l.spot.r, l.ice);
       return false;
     });

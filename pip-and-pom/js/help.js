@@ -21,6 +21,8 @@ export const HELP = {
   round: ['Takes a step to the side, round its target. That makes it hard to hit.', [B('repeat', { n: 5, in: [B('round')] })]],
   look: ['Turns to face its target, without walking.'],
   blink: ['Puff! It is gone, and comes back next to its target.', [B('when', { e: 'timer', in: [B('blink')] })]],
+  duck: ['Steps out of a red shape, and out of the path of anything that flies at it. Put it first, so it happens before everything else.', [B('if', { c: 'shot', in: [B('duck')] })]],
+  gadget: ['Uses a gadget, if it is ready. Every gadget needs some time before it works again, so choose the moment well!', [B('if', { c: 'half', in: [B('gadget', { g: 'any' })] })]],
   dodge: ['Takes a step towards the nearest safe place, if it is standing in a red shape.', [B('if', { c: 'red', in: [B('dodge')] })]],
   explore: ['Follows the golden arrow: to the next room, to a chest, or to the boss.'],
   fetch: ['Goes to pick up hearts and stars in this room. Hearts only if it is hurt. A pet fetches them for its elf.'],

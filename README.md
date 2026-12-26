@@ -65,6 +65,12 @@ In Hacker Elves every computer has a small program with mistakes in it, and you 
 Each has its own file, and little films before and after it (`skits.js`). The films, and the three big ones of the story, change every time you see them, and your cat is in them. The title page comes up first; then `later.js` downloads the Workshop, films, games and voices in the background (or at once, if you open one).
 To look at one without touching a saved game: `?game=castle&players=1&cat` (`house`, `duel`, `sleigh`, `tower`, `mask`, `hack`, `baddie`, `catapult`, `castle`, `sack`). `&take=2` shows the films as they are the third time, also with `?ending`.
 
+### Robot Wars
+
+In the Workshop, 🤖 Robot Wars is a tab of its own (`robots.js`). A robot looks like any monster you make there, but everybody gets the same 15 points to share between health, strength and speed. It has up to three attacks and two gadgets (shield, rocket boost, dash, repair, teleport, magnet, freeze), and your blocks say when to use them. Robots have a few blocks of their own: "use my gadget", "get out of the way", "something is flying at me" and "my target is about to attack". There are five ready-made programs to start from.
+
+Then choose who stands in the red corner and who in the blue one. Two robots fight by themselves, and after 75 seconds the healthier one wins. Or stand in the red corner yourself. 🧩 shows their code while they fight. Robots and their wins are saved with the Workshop game, in this browser and in a file. Your own bosses and robots also come to the boxing ring in Santa's castle.
+
 ### The camera and the monster book
 
 The chest of the first boss you beat has a camera in it. Look through your elf's eyes, face a baddie, and press Z (Pip), J (Pom) or 📷. Up to three stars for a good picture. The monster book (`photos.js`, on the title page and the pause page) keeps the best one of everybody, with a silly fact; whoever is missing is a shadow, with a hint. In ghost mode there is a page of ghosts to collect as well, and the flash makes a faded ghost solid.

@@ -24,7 +24,7 @@ export function wobble(d, p, t, dt, moving) {
 }
 
 export class Monster extends Enemy {
-  constructor(game, design, x, z, room) { super(game, 'mine', x, z, room, settings(design)); this.design = design; this.base = this.cfg; this.flee = 0; this.blinkWait = 2; this.medicWait = 3; this.seen = 0; this.choose(); if (design.code?.on) this.brain = new Brain(this, 'monster', design); }
+  constructor(game, design, x, z, room) { super(game, 'mine', x, z, room, settings(design)); this.design = design; this.base = this.cfg; this.flee = 0; this.blinkWait = 2; this.medicWait = 3; this.seen = 0; this.choose(); if (design.code?.on) this.brain = new Brain(this, design.gadgets ? 'robot' : 'monster', design); }
   makeModel() { return monsterDesign(this.cfg.design); }
   // Before every attack it picks one of its attacks. Then it knows how close it wants to be.
   choose(which = pick(this.design.attacks)) { const c = ATTACKS[which].cfg; this.cfg = { ...this.base, ...c, damage: Math.max(1, Math.round(this.base.damage * c.strong)), rest: c.rest * (this.raging ? 0.6 : 1), circles: this.design.move === 'circle' }; }
@@ -60,7 +60,7 @@ export class Monster extends Enemy {
   }
   act(who) { super.act(who); this.seen = 0.8; if (this.cfg.brain === 'root' && who) this.grab(who); if (this.brain) return; if (this.design.move === 'circle') this.wait = 0.8 + Math.random() * 1.6; if (this.design.move === 'shy') this.flee = 1.5; }
   // Roots come up where you are standing now. Move!
-  grab(who) { const { game } = this, s = { x: who.x, z: who.z, r: this.cfg.blast }, damage = this.cfg.damage; game.fx.warn(s, 0.95, 0x9a4dff); game.dangers.push({ s, end: game.clock + 0.95 }); game.after(0.95, () => { if (game.state !== 'playing') return; game.strike(s, damage, s); popUp(game, s, s.r); sfx('root'); }); }
+  grab(who) { const { game } = this, s = { x: who.x, z: who.z, r: this.cfg.blast }, damage = this.cfg.damage; game.fx.warn(s, 0.95, 0x9a4dff); game.dangers.push({ s, end: game.clock + 0.95, by: this }); game.after(0.95, () => { if (game.state !== 'playing') return; game.strike(s, damage, { ...s, owner: this }); popUp(game, s, s.r); sfx('root'); }); }
   hurt(damage, how, fromX, fromZ, push = 5) {
     const before = this.hp; super.hurt(damage, how, fromX, fromZ, push / Math.max(0.7, this.size)); this.seen = 1.2; if (this.hp >= before) return;
     if (how === 'sword' && has(this.design, 'thorns')) { const p = this.game.players.find(q => !q.down && Math.hypot(q.x - fromX, q.z - fromZ) < 0.1); if (p && dist(p, this) < this.radius + 1.3) p.hurt(Math.max(1, this.base.damage / 3), this.x, this.z); }

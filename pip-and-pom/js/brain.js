@@ -10,7 +10,7 @@
 // A program is a list of stacks. The first is "forever", the others start with "when".
 // A block looks like this: { b: 'if', c: 'close', in: [ ...more blocks ] }
 // ---------------------------------------------------------------------------
-import { ATTACKS, BOSS_ATTACKS } from './parts.js';
+import { ATTACKS, BOSS_ATTACKS, GADGETS } from './parts.js';
 import { BOSS_MOVES } from './bosses.js';
 import { angleTo, dist, inside, turnTo } from '../../game/js/actor.js';
 import { hasJingle } from '../../game/js/stronger.js';
@@ -19,15 +19,16 @@ import { sfx } from './audio.js';
 import { ITEMS, SPELLS } from './config.js';
 import { canCast, cast } from './spells.js';
 
-const HERO = ['hero'], OTHERS = ['monster', 'boss'], PAL = ['hero', 'pet'], NOPET = ['hero', 'monster', 'boss'];      // a pet is on your side, and has no health and no pockets
+// A robot (see robots.js) can do everything that a monster can, and a bit more.
+const HERO = ['hero'], BOT = ['robot'], DODGE = ['hero', 'robot'], OTHERS = ['monster', 'boss'], PAL = ['hero', 'pet'], NOPET = ['hero', 'monster', 'boss'];      // a pet is on your side, and has no health and no pockets
 // c = the questions, t = who to go for, e = what starts a "when". who = who can use it (everybody, if it does not say).
 export const ASK = {
-  foe: { hero: 'a monster is here', other: 'an elf is here' }, low: { text: 'my health is under 30%', who: NOPET }, half: { text: 'my health is under 50%', who: NOPET }, close: { text: 'my target is close' }, far: { text: 'my target is far away' },
+  foe: { hero: 'a monster is here', other: 'an elf is here', robot: 'somebody to fight is here' }, low: { text: 'my health is under 30%', who: NOPET }, half: { text: 'my health is under 50%', who: NOPET }, close: { text: 'my target is close' }, far: { text: 'my target is far away' },
   three: { text: 'my target is within 3 steps' }, five: { text: 'my target is within 5 steps' }, reach: { text: 'my attack can reach my target' }, throws: { text: 'my next attack is a throw', who: ['monster'] }, angry: { text: 'I am angry', who: ['boss'] },
   foehalf: { text: "my target's health is under 50%" }, foelow: { text: "my target's health is under 30%" },
   still: { text: 'my target is frozen or asleep', who: PAL }, stopped: { text: 'time is stopped', who: PAL },
   hearts: { text: 'a heart is on the floor here', who: PAL }, loot: { text: 'an item is on the floor here', who: HERO }, chest: { text: 'a chest is here', who: HERO },
-  red: { text: 'I am standing in red', who: HERO }, item: { text: 'my special item is ready', who: HERO }, boss: { text: 'the boss is here', who: PAL }, friend: { text: 'my friend is down', who: PAL }, luck: { text: '🎲 1 time in 2' },
+  red: { text: 'I am standing in red', who: DODGE }, shot: { text: 'something is flying at me', who: BOT }, windup: { text: 'my target is about to attack', who: BOT }, gadget: { text: 'a gadget of mine is ready', who: BOT }, item: { text: 'my special item is ready', who: HERO }, boss: { text: 'the boss is here', who: PAL }, friend: { text: 'my friend is down', who: PAL }, luck: { text: '🎲 1 time in 2' },
 };
 const AIM = { near: { text: 'nearest' }, away: { text: 'furthest away' }, weak: { text: 'least health' }, strong: { text: 'most health' }, hurt: { text: 'who hurt me last', who: NOPET }, rnd: { text: '🎲 anybody' }, boss: { text: 'the boss', who: PAL } };
 const START = { hurt: { text: 'I get hurt', who: NOPET }, half: { text: 'my health drops under half', who: NOPET }, timer: { text: '4 seconds go by' }, slow: { text: '10 seconds go by' }, pat: { text: 'somebody strokes me', who: ['pet'] }, boss: { text: 'the boss appears', who: PAL }, foe: { text: 'an elf comes in', who: OTHERS }, start: { text: 'I start' }, win: { text: 'somebody is beaten', who: PAL } };
@@ -63,12 +64,14 @@ export const BLOCKS = {
   run: { icon: '🏃', text: ['run away from my target'], kind: 'move' },
   round: { icon: '🌀', text: ['walk round my target'], kind: 'move' },
   look: { icon: '👀', text: ['look at my target'], kind: 'move' },
-  blink: { icon: '✨', text: ['blink next to my target'], kind: 'move', who: ['monster'] },
+  blink: { icon: '✨', text: ['blink next to my target'], kind: 'move', who: ['monster'], real: true },
   dodge: { icon: '🤸', text: ['get out of the red'], kind: 'move', who: HERO },
+  duck: { icon: '🤸', text: ['get out of the way'], kind: 'move', who: BOT },
   explore: { icon: '🧭', text: ['go where the arrow points'], kind: 'move', who: HERO },
   fetch: { icon: '💖', text: ['fetch hearts and stars'], kind: 'move', who: PAL },
   attack: { icon: '⚔️', text: ['attack'], kind: 'fight', who: PAL },
   hit: { icon: '⚔️', text: ['attack with', 'a'], of: { a: 'attacks' }, kind: 'fight', who: OTHERS },
+  gadget: { icon: '🎛️', text: ['use my gadget', 'g'], of: { g: 'gadgets' }, kind: 'fight', who: BOT },
   item: { icon: '✨', text: ['use my special item'], kind: 'fight', who: HERO },
   cast: { icon: '🔮', text: ['magic', 's'], of: { s: SPELL }, kind: 'fight', who: HERO },
   pickup: { icon: '🫳', text: ['pick up', 'i'], of: { i: { any: { text: 'any item' }, ...THINGS } }, kind: 'fight', who: HERO },
@@ -115,13 +118,14 @@ export const BLOCKS = {
 };
 const MOST = 160, DEEP = 9;
 // Your own blocks can be used by everybody, so everything may go inside. What somebody cannot do is left out when it runs.
-const allowed = (o, kind) => !o.who || kind === 'my' || o.who.includes(kind);
+const allowed = (o, kind) => !o.who || kind === 'my' || o.who.includes(kind) || (kind === 'robot' && o.who.includes('monster') && !o.real);
 export const palette = (kind, adv = true) => Object.keys(BLOCKS).filter(b => (adv || !BLOCKS[b].adv) && !['forever', 'my'].includes(b) && allowed(BLOCKS[b], kind));
 // What can be chosen in a block. "who" is { kind, design, mine }: a monster can only use the attacks that it has.
 export function choices(block, key, { kind, design, mine = [], vars = [] }) {
   const of = BLOCKS[block.b].of[key]; if (of.num || of === 'text') return {}; if (of === 'vars') return Object.fromEntries(vars.map(v => [v.id, v.name])); if (of === 'mine') return Object.fromEntries(mine.map(m => [m.id, m.name]));
+  if (of === 'gadgets') return { any: 'any that is ready', ...(kind === 'my' ? Object.fromEntries(Object.entries(GADGETS).map(([k, o]) => [k, `${o.icon} ${o.name}`])) : Object.fromEntries((design.gadgets || []).map(k => [k, `${GADGETS[k].icon} ${GADGETS[k].name}`]))) };
   if (of === 'attacks') return { any: 'any attack', ...(kind === 'my' ? {} : Object.fromEntries(design.attacks.map(a => { const o = (kind === 'boss' ? BOSS_ATTACKS : ATTACKS)[a]; return [a, `${o.icon} ${o.name}`]; }))), ...(kind === 'boss' && ['hat', 'dark'].includes(design.angry) ? { angry: '😡 my angry attack' } : {}) };
-  return Object.fromEntries(Object.entries(of).filter(([, o]) => allowed(o, kind)).map(([k, o]) => [k, o.text || (kind === 'my' ? 'an enemy is here' : PAL.includes(kind) ? o.hero : o.other)]));
+  return Object.fromEntries(Object.entries(of).filter(([, o]) => allowed(o, kind)).map(([k, o]) => [k, o.text || (kind === 'my' ? 'an enemy is here' : PAL.includes(kind) ? o.hero : o[kind] || o.other)]));
 }
 export const newBlock = (b, who) => { const o = BLOCKS[b], out = { b }; for (const k in o.of || {}) if (o.of[k].num) out[k] = o.of[k].def; else if (o.of[k] === 'text') out[k] = 'my idea'; else [out[k]] = Object.keys(choices({ b }, k, who)); if (o.holds) out.in = []; if (o.or) out.or = []; return out; };
 // A number can be 3, or { n: 'var' | 'see' | 'math' | 'rnd' | 'arg' }. A question can be 'close', or { c: 'cmp' | 'and' | 'or' | 'not' | 'mode' | 'is' }.
@@ -157,6 +161,7 @@ export const canAdd = (does, deep, more = []) => { let n = 0; const size = L => 
 // What is inside the big blocks.
 const B = (b, more = {}) => ({ b, ...more }), If = (c, L, or) => (or ? B('ifelse', { c, in: L, or }) : B('if', { c, in: L })), times = (n, ...L) => B('repeat', { n, in: L }), near = B('target', { t: 'near' }), walk = B('walk'), run = B('run'), hit = (a = 'any') => B('hit', { a }), WALK = times(5, walk);
 const box = (t, L) => B('group', { t, in: L, shut: true });
+const gadget = (g = 'any') => B('gadget', { g }), DUCK = If({ c: 'or', a: 'red', b: 'shot' }, [B('duck')]);
 const KEEP = [If('three', [run], [If('five', [B('look')], [walk])])];
 const spell = (s, when) => If({ c: 'can', s }, [If(when, [B('cast', { s })])]);
 export const PARTS = {
@@ -171,6 +176,7 @@ export const PARTS = {
   pet: { fight: [If('reach', [B('attack')], [walk])], hitrun: [If('reach', [B('attack'), times(3, run)], [walk])], keep: KEEP },
   boss: { fight: [WALK, hit()], hitrun: [WALK, hit(), times(5, run)], keep: KEEP },
 };
+PARTS.robot = PARTS.monster;
 // What does it do by itself? The same thing, written in blocks.
 export function nowCode(kind, d) {
   if (kind === 'pet') return copy([B('forever', { in: [If('foe', [near, B('fight')], [B('follow')])] })]);
@@ -189,6 +195,11 @@ export const READY = {
   },
   monster: { '💂 Guard': [B('forever', { in: [B('forward', { n: 3 }), B('right', { n: 90 }), If('five', [B('say', { w: 'grr' }), B('setmode', { m: 'red' })])] }), B('mode', { m: 'red', in: [near, B('fight'), If('far', [B('setmode', { m: 'green' })])] })],
     '🐭 Scaredy': [B('forever', { in: [near, If('close', [run], [hit(), walk])] }), B('when', { e: 'hurt', in: [B('say', { w: 'help' }), times(3, run)] })] },
+  robot: { '🥊 Brawler': [B('forever', { in: [DUCK, If('half', [gadget()]), B('fight')] })],
+    '🏹 Sniper': [B('forever', { in: [DUCK, If('three', [gadget(), times(3, run)]), B('keep'), If('reach', [hit()])] })],
+    '⚡ Hit and run': [B('forever', { in: [DUCK, B('hitrun')] }), B('when', { e: 'hurt', in: [gadget(), times(3, run)] })],
+    '🦊 Clever': [B('forever', { in: [box('Stay safe', [DUCK, If('windup', [gadget('shield')]), If('half', [gadget('repair')])]), box('Attack', [If('far', [gadget('magnet'), gadget('boost')]), If('foelow', [B('fight')], [B('hitrun')])])] }), B('when', { e: 'half', in: [B('say', { w: 'grr' }), gadget()] })],
+    '🐣 First steps': [B('forever', { in: [B('fight')] })] },
   pet: { '💖 Treasure hunter': [B('forever', { in: [If('foe', [near, B('fight')], [B('fetch'), B('follow')])] }), B('when', { e: 'pat', in: [B('say', { w: 'yum' }), B('sparkle', { f: 'hearts' })] })],
     '🛡️ Bodyguard': [B('forever', { in: [B('follow'), near, If('three', [times(3, B('fight'))])] })],
     '💃 Dancer': [B('forever', { in: [B('follow'), times(4, B('forward', { n: 1 }), B('right', { n: 90 })), B('sparkle', { f: 'stars' })] })] },
@@ -209,7 +220,7 @@ export function wayTo(world, me, to) {
 
 const TICK = 0.03, WAYS = { up: Math.PI, right: Math.PI / 2, down: 0, left: -Math.PI / 2 };
 export class Brain {
-  constructor(host, kind, design) { this.host = host; this.kind = kind; this.design = design; this.code = design.code; this.game = host.game; this.target = null; this.now = null; this.lit = 0; this.pause = 0; this.want = null; this.was = {}; this.busy = false; this.deep = 0; this.style = design.move; this.mine = host.game.mine?.designs.blocks || []; this.names = host.game.mine?.designs.vars || []; this.own = {}; this.mode = 'green'; this.heard = new Set(); this.saved = {}; this.places = {}; this.head = null; this.pen = null; this.pace = 1; this.power = 'normal'; this.arg = 0; this.wins = 0; this.home = null; this.before = Infinity; }
+  constructor(host, kind, design) { this.host = host; this.kind = kind; this.design = design; this.code = design.code; this.game = host.game; this.target = null; this.now = null; this.lit = 0; this.pause = 0; this.want = null; this.was = {}; this.busy = false; this.deep = 0; this.style = design.move; const D = host.game.mine?.designs || host.game.workshop?.designs; this.mine = D?.blocks || []; this.names = D?.vars || []; this.own = {}; this.mode = 'green'; this.heard = new Set(); this.saved = {}; this.places = {}; this.head = null; this.pen = null; this.pace = 1; this.power = 'normal'; this.arg = 0; this.wins = 0; this.home = null; this.before = Infinity; }
   // For elves and monsters. A boss has its own clock, and calls main() itself.
   step(dt) {
     this.want = null; this.every?.(dt); this.draw(); this.pause -= dt; let guard = 0; this.script ??= this.main();
@@ -243,7 +254,7 @@ export class Brain {
   // ------------------------------------------------------- what it can see ---
   get health() { return this.kind === 'hero' ? this.host.s.health : this.host.hp; }
   get share() { return this.health / (this.kind === 'hero' ? this.host.maxHealth : this.host.maxHp); }
-  get foes() { const { host, game } = this; if (this.kind === 'pet') return host.foes; return this.kind === 'hero' ? game.enemies.filter(e => e.room === host.room && e.state !== 'dying' && e.state !== 'sleep') : game.players.filter(p => !p.down && game.world.roomAt(p.x, p.z) === host.room); }
+  get foes() { const { host, game } = this; if (this.kind === 'pet' || this.kind === 'robot') return host.foes; return this.kind === 'hero' ? game.enemies.filter(e => e.room === host.room && e.state !== 'dying' && e.state !== 'sleep') : game.players.filter(p => !p.down && game.world.roomAt(p.x, p.z) === host.room); }
   get boss() { const b = this.foes.find(e => e.isBoss); return b || null; }
   aim(t = 'near') {
     if (t === 'hurt') return this.target = this.foes.includes(this.hitBy) ? this.hitBy : this.aim(); if (t === 'rnd') { const { foes } = this; return this.target = foes[Math.floor(Math.random() * foes.length)] || null; }
@@ -254,7 +265,12 @@ export class Brain {
   get far() { const { host, kind } = this, c = host.cfg; if (kind === 'hero') return host.radius + 1.2; if (kind === 'pet') return host.near; if (kind === 'boss') return host.radius + 2.2; return c.brain === 'pounce' ? c.leap * 0.85 : c.brain === 'swing' ? 0.95 + host.radius : c.brain === 'spin' ? c.blast * 0.75 : 7.5; }
   get throws() { return !['swing', 'spin', 'pounce'].includes(this.host.cfg.brain); }
   gap(t) { return dist(t, this.host) - t.radius - this.host.radius; }
-  inRed(x = this.host.x, z = this.host.z) { return this.game.dangers.some(d => [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]].some(([a, b]) => inside(d.s, x + a, z + b))); }
+  inRed(x = this.host.x, z = this.host.z) { return this.game.dangers.some(d => !(this.kind === 'robot' && d.by === this.host) && [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]].some(([a, b]) => inside(d.s, x + a, z + b))); }
+  // Is something flying at me? Then this is the way to step out of its path.
+  get aside() {
+    const { host } = this; for (const s of this.game.items.shots) { if (host.rival ? s.friendly || s.owner === host : !s.friendly) continue; const v = Math.hypot(s.vx, s.vz), a = s.vx / v, b = s.vz / v, x = host.x - s.x, z = host.z - s.z, along = x * a + z * b, off = x * b - z * a; if (along > 0 && along < v * 0.7 && Math.abs(off) < host.radius + s.r + 0.2) { const k = off < 0 ? -1 : 1, one = Math.atan2(b * k, -a * k); return this.open(one, 0.3, 0.6) > 0.4 ? one : one + Math.PI; } } return null;
+  }
+  wayOut() { return this.inRed() ? this.safeWay() : this.aside; }
   get vars() { return this.game.shared ??= {}; }
   box(k) { return this.names.find(v => v.id === k)?.shared ? this.vars : this.own; }
   num(v) {
@@ -274,12 +290,12 @@ export class Brain {
   nearest(L) { return L.reduce((a, b) => (a && dist(a, this.host) <= dist(b, this.host) ? a : b), null); }
   ask(c) {
     if (!allowed(ASK[c], this.kind)) return false; const { host } = this, t = ['close', 'far', 'three', 'five', 'reach', 'foehalf', 'foelow', 'still'].includes(c) ? this.aimed : null;
-    return { foe: () => this.foes.length > 0, low: () => this.share < 0.3, half: () => this.share < 0.5, close: () => !!t && this.gap(t) < (this.kind === 'boss' ? 2.2 : 0.95), far: () => !!t && this.gap(t) > 3.2, three: () => !!t && dist(t, host) < 2.6, five: () => !!t && dist(t, host) < 5.2, reach: () => !!t && (this.kind === 'pet' ? this.gap(t) < host.near : this.kind === 'hero' ? this.gap(t) < 0.95 : dist(t, host) <= this.far), foehalf: () => !!t && this.num({ n: 'see', k: 'foe' }) < 50, foelow: () => !!t && this.num({ n: 'see', k: 'foe' }) < 30, still: () => !!t && (t.cold > 0 || t.nap > 0 || this.game.stopped > 0), stopped: () => this.game.stopped > 0, hearts: () => this.lying('heart').length > 0, loot: () => this.lying('item').length > 0, chest: () => this.chests.length > 0, throws: () => this.throws, angry: () => host.phase === 2, red: () => this.inRed(), item: () => !!host.s.item && host.itemWait <= 0, boss: () => !!this.boss, friend: () => !!host.mate?.down, luck: () => Math.random() < 0.5 }[c]();
+    return { foe: () => this.foes.length > 0, low: () => this.share < 0.3, half: () => this.share < 0.5, close: () => !!t && this.gap(t) < (this.kind === 'boss' ? 2.2 : 0.95), far: () => !!t && this.gap(t) > 3.2, three: () => !!t && dist(t, host) < 2.6, five: () => !!t && dist(t, host) < 5.2, reach: () => !!t && (this.kind === 'pet' ? this.gap(t) < host.near : this.kind === 'hero' ? this.gap(t) < 0.95 : dist(t, host) <= this.far), foehalf: () => !!t && this.num({ n: 'see', k: 'foe' }) < 50, foelow: () => !!t && this.num({ n: 'see', k: 'foe' }) < 30, still: () => !!t && (t.cold > 0 || t.nap > 0 || this.game.stopped > 0), stopped: () => this.game.stopped > 0, hearts: () => this.lying('heart').length > 0, loot: () => this.lying('item').length > 0, chest: () => this.chests.length > 0, throws: () => this.throws, angry: () => host.phase === 2, red: () => this.inRed(), shot: () => this.aside !== null, windup: () => { const q = this.aimed; return !!q && (q.state === 'windup' || (q.swingWait > 0 && this.gap(q) < 1.5)); }, gadget: () => host.robot.gadgets.some(k => host.ready(k)), item: () => !!host.s.item && host.itemWait <= 0, boss: () => !!this.boss, friend: () => !!host.mate?.down, luck: () => Math.random() < 0.5 }[c]();
   }
 
   // ------------------------------------------------------- what it can do ---
   go(angle, dt, turtle = false) {
-    const { host, kind, pace } = this; if (!turtle) this.head = null; if (kind === 'hero') { this.want = [Math.sin(angle) * pace, Math.cos(angle) * pace]; return; } if (kind === 'monster') { host.go(angle, host.base.speed * (this.now?.b === 'run' ? 1.1 : 1) * pace, dt); return; } if (kind === 'pet') { host.go(angle, dt, pace); return; }
+    const { host, kind, pace } = this; if (!turtle) this.head = null; if (kind === 'hero') { this.want = [Math.sin(angle) * pace, Math.cos(angle) * pace]; return; } if (kind === 'monster' || kind === 'robot') { host.go(angle, host.base.speed * (this.now?.b === 'run' ? 1.1 : 1) * pace, dt); return; } if (kind === 'pet') { host.go(angle, dt, pace); return; }
     host.moving = true; host.angle = turnTo(host.angle, angle, dt * 6); const v = host.cfg.speed * host.speed * pace * dt; this.game.world.move(host, Math.sin(angle) * v, Math.cos(angle) * v); host.stayHome();
   }
   *steps(way, seconds = 0.24) { this.doing = dt => { const a = way(); if (a !== null && a !== undefined) this.go(a, dt); }; yield seconds; this.doing = null; }
@@ -300,10 +316,12 @@ export class Brain {
     if (q.b === 'target') { this.aim(q.t); return; }
     if (q.b === 'say') { game.fx.text(host.x, host.tall || 2.1, host.z, choices(q, 'w', { kind })[q.w], 'xp'); yield 0.15; return; }
     if (['walk', 'run', 'round'].includes(q.b)) {
-      const t = this.aimed; if (!t) { yield TICK; return; } if (q.b === 'walk') { const near = kind === 'boss' ? 1.2 : kind === 'monster' ? Math.min(0.55, this.far - t.radius - host.radius - 0.05) : kind === 'pet' ? 0.3 : 0.55, way = this.to(t); if (kind === 'boss' || this.gap(t) > near) yield* this.steps(() => (this.gap(t) > near ? way() : null)); else yield TICK; return; }
+      const t = this.aimed; if (!t) { yield TICK; return; } if (q.b === 'walk') { const near = kind === 'boss' ? 1.2 : kind === 'monster' || kind === 'robot' ? Math.min(0.55, this.far - t.radius - host.radius - 0.05) : kind === 'pet' ? 0.3 : 0.55, way = this.to(t); if (kind === 'boss' || this.gap(t) > near) yield* this.steps(() => (this.gap(t) > near ? way() : null)); else yield TICK; return; }
       yield* this.steps(q.b === 'run' ? () => this.away(t) : () => angleTo(host, t) + (dist(host, t) < 2.4 ? 2 : 1.4)); return;
     }
     if (q.b === 'hit') { yield* kind === 'boss' ? this.bossHit(q.a) : this.monsterHit(q.a); return; }
+    if (q.b === 'gadget') { host.gadget(q.g); yield 0.05; return; }
+    if (q.b === 'duck') { if (this.wayOut() !== null) yield* this.steps(() => this.wayOut(), 0.12); else yield TICK; return; }
     // Only for elves from here on.
     if (q.b === 'attack') { if (kind === 'pet' && !this.aimed) { yield TICK; return; } this.face(); for (let i = 0; i < 40 && host.swingWait > 0; i++) yield TICK; this.face(); host.attack(); yield 0.12; }
     if (q.b === 'item') { this.face(); if (host.s.item && host.itemWait <= 0 && !(host.s.item === 'heart' && host.s.health >= host.maxHealth)) game.items.use(host); yield 0.1; }
@@ -365,10 +383,12 @@ export class Brain {
   *reach(to) { if (!to) { yield TICK; return; } const at = { x: to.x, z: to.z }, way = this.to(at); for (let i = 0; i < 50 && dist(this.host, at) > 0.3; i++) { const { x, z } = this.host; yield* this.steps(() => (dist(this.host, at) > 0.2 ? way() : null), 0.12); if (i > 3 && Math.hypot(this.host.x - x, this.host.z - z) < 0.02) return; } }
   draw() { const { host: h, dot } = this; if (this.pen === null || (dot && Math.hypot(dot.x - h.x, dot.z - h.z) < 0.16)) return; this.dot = { x: h.x, z: h.z }; this.game.trail(h.x, h.z, this.pen); }
   *help(mate) { if (dist(mate, this.host) > 1.2) yield* this.steps(this.to(mate)); else { this.doing = dt => { if (mate.down) { this.host.helping = mate; mate.beingHelped = dt; } }; yield 0.2; this.doing = null; } }
+  // How far can it walk this way? In the ring, no further than the ropes.
+  open(a, r, max) { const { host } = this, d = free(this.game.world, host.x, host.z, a, r, max), R = host.match; if (!R) return d; for (let k = 0; k < d; k += 0.15) { const x = host.x + Math.sin(a) * k, z = host.z + Math.cos(a) * k, q = R.inside({ x, z }, host.radius); if (Math.hypot(q.x - x, q.z - z) > 0.02) return Math.max(0, k - 0.15); } return d; }
   face() { const t = this.aimed; if (t) this.host.angle = angleTo(this.host, t); return t; }
   // Straight away from it, unless there is a wall. Then along the wall.
-  away(t) { const a = angleTo(t, this.host), { world } = this.game, r = this.host.radius; return [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8].map(k => [Math.min(2, free(world, this.host.x, this.host.z, a + k, r, 2)) - Math.abs(k) * 0.35, a + k]).sort((x, y) => y[0] - x[0])[0][1]; }
-  safeWay() { const { host } = this, { world } = this.game; for (const d of [0.6, 1.1, 1.7, 2.4, 3.2]) for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, x = host.x + Math.sin(a) * d, z = host.z + Math.cos(a) * d; if (!this.inRed(x, z) && free(world, host.x, host.z, a, 0.3, d) >= d - 0.05) return a; } return null; }
+  away(t) { const a = angleTo(t, this.host), r = this.host.radius; return [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8].map(k => [Math.min(2, this.open(a + k, r, 2)) - Math.abs(k) * 0.35, a + k]).sort((x, y) => y[0] - x[0])[0][1]; }
+  safeWay() { const { host } = this; for (const d of [0.6, 1.1, 1.7, 2.4, 3.2]) for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, x = host.x + Math.sin(a) * d, z = host.z + Math.cos(a) * d; if (!this.inRed(x, z) && this.open(a, 0.3, d) >= d - 0.05) return a; } return null; }
   // The red warning and the rest afterwards are the same as always, so code can never make an attack unfair.
   *monsterHit(a) { const { host } = this, t = this.aimed; if (!t) { yield TICK; return; } for (let i = 0; i < 60 && host.wait > 0; i++) yield TICK; if (this.design.attacks.includes(a)) host.choose(a); if (this.power !== 'normal') this.strong(); host.straight = null; host.windup(t); yield 0.05; }
   strong() { const { host } = this, k = this.power === 'big' ? { windup: 1.5, damage: 1.6, rest: 1.4, blast: 1.25 } : { windup: 0.7, damage: 0.55, rest: 0.7, blast: 0.85 }; host.cfg = { ...host.cfg }; for (const p in k) if (host.cfg[p]) host.cfg[p] *= k[p]; host.cfg.damage = Math.max(1, Math.round(host.cfg.damage)); }
