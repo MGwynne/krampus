@@ -43,7 +43,7 @@ export function legs(p, { gap = 0.13, y = 0.32, trouser = GREEN, boot = BROWN, b
     if (curl) { add(leg, 'sph', [0.055 * big, 10], boot, [0, -y + 0.13 * big, 0.2 * big]); add(leg, 'sph', [0.04 * big, 8], GOLD, [0, -y + 0.2 * big, 0.23 * big]); }
   }
 }
-function arms(p, { x = 0.27, y = 0.68, sleeve = GREEN, cuff = WHITE, hand = SKIN, big = 1, long = 0.18 }) {
+export function arms(p, { x = 0.27, y = 0.68, sleeve = GREEN, cuff = WHITE, hand = SKIN, big = 1, long = 0.18 }) {
   for (const s of SIDES) {
     const arm = pivot(p.body, s * x, y, 0); p[s < 0 ? 'armR' : 'armL'] = arm;     // facing you, a right hand is on the left
     add(arm, 'cap', [0.08 * big, long * big], sleeve, [s * 0.02, -0.12 * big, 0]); add(arm, 'tor', [0.075 * big, 0.035 * big], cuff, [s * 0.02, -(0.14 + long * 0.55) * big, 0], { rot: [Math.PI / 2, 0, 0] }); add(arm, 'sph', [0.085 * big, 12], hand, [s * 0.02, -(0.2 + long * 0.6) * big, 0]);

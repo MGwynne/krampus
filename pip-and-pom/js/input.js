@@ -28,7 +28,9 @@ export class Input {
     this.hands = [new Hands(), new Hands()]; this.onAny = () => {}; this.onPress = () => {}; this.onKey = () => {}; this.padHeld = [new Set(), new Set()]; this.catching = null; this.keys = structuredClone(FIRST);
     try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s?.length === 2) { const used = s.flatMap(k => Object.values(k).flat()); s.forEach((k, i) => { k.friend ??= FIRST[i].friend.filter(c => !used.includes(c)); }); }      // keys saved before there was a snowman
       if (s?.length === 2 && s.every(k => ACTIONS.every(a => Array.isArray(k[a]) && k[a].every(c => typeof c === 'string')))) this.keys = s; } catch { /* private mode */ }
+    const typing = e => e.target.matches?.('input[type=text]');                          // writing a name in the Workshop
     addEventListener('keydown', e => {
+      if (typing(e)) return;
       this.onAny(); if (this.catching) { e.preventDefault(); const c = this.catching; this.catching = null; c(e.code === 'Escape' ? null : e.code); return; }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const hit = this.find(e.code); if (hit) { e.preventDefault(); if (!e.repeat) this.press(...hit); } else if (!e.repeat && this.onKey(e.code)) e.preventDefault();
@@ -68,7 +70,7 @@ export class Input {
   }
   // iPhones and iPads zoom in when thumbs tap quickly. Say no, except on menu buttons, which need a normal tap.
   stopZoom() {
-    const no = e => { if (e.cancelable) e.preventDefault(); }, opts = { passive: false }, menu = e => e.target.closest?.('button:not(.round), a, .scrolls');
+    const no = e => { if (e.cancelable) e.preventDefault(); }, opts = { passive: false }, menu = e => e.target.closest?.('button:not(.round), a, input, .scrolls');
     for (const g of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(g, no, opts);
     for (const t of ['touchstart', 'touchend', 'touchmove']) document.addEventListener(t, e => { if (!menu(e)) no(e); }, opts);
     let last = 0, on = null; document.addEventListener('touchend', e => { if (e.target === on && e.timeStamp - last < 350) no(e); last = e.timeStamp; on = e.target; }, opts);

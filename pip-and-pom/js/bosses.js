@@ -12,9 +12,9 @@ import { sfx } from './audio.js';
 const COLORS = { megaElf: [0x2fae55, 0xffc93c], smallSanta: [0xe2273b, 0xffffff], snowman: [0xffffff, 0x9fe0ff], reindeer: [0xa8693a, 0xffdf8a], masterSanta: [0xe2273b, 0xffc93c], gnarlwick: [0x3b2a4a, 0xb3202f], mamaBramble: [0x5c4658, 0x8a2440], nightwhisper: [0x241a34, 0xcfc3a0], krampus: [0x3d2b38, 0xc81e2e] };
 
 export class Boss extends Enemy {
-  constructor(game, type, x, z, room) {
-    super(game, type, x, z, room, { ...BOSSES[type], hp: Math.round(BOSSES[type].hp * (game.solo ? SOLO.bossHealth : 1)), family: 'santa', rest: 1 });
-    this.isBoss = true; this.colors = COLORS[type]; this.tall = 3; this.phase = 1; this.pace = game.mode.boss; this.speed = this.pace; this.act2 = ''; this.name = this.cfg.name; this.wind = 0; this.dig = 0; if (type === 'nightwhisper') this.p.hat.visible = false;      // the hat comes later
+  constructor(game, type, x, z, room, own) {                // own = the numbers of a boss from the Workshop
+    super(game, type, x, z, room, own ? { family: 'mine', rest: 1, windup: 1, ...own } : { ...BOSSES[type], hp: Math.round(BOSSES[type].hp * (game.solo ? SOLO.bossHealth : 1)), family: 'santa', rest: 1 });
+    this.isBoss = true; this.colors = this.cfg.colors || COLORS[type]; this.tall = 3; this.phase = 1; this.pace = game.mode.boss; this.speed = this.pace; this.act2 = ''; this.name = this.cfg.name; this.wind = 0; this.dig = 0; if (type === 'nightwhisper') this.p.hat.visible = false;      // the hat comes later
   }
   start() { this.set('fight'); this.script = this.play(); this.pause = 1.4; }
   think(dt) {
@@ -23,7 +23,7 @@ export class Boss extends Enemy {
     this.every?.(dt); this.pause -= dt; let guard = 0;
     while (this.pause <= 0 && guard++ < 50) { const n = this.script.next(); if (n.done) { this.script = this.play(); this.pause = 0.3; } else this.pause = n.value; }
   }
-  *play() { for (const m of MOVES[this.type][this.phase - 1]) { yield* this.chase(1.3 / this.speed, 2.4); if (!this.target) { yield 0.3; continue; } yield* m(this); this.act2 = 'rest'; yield 0.9 / this.speed; this.act2 = ''; } }
+  *play() { for (const m of (this.cfg.moves || MOVES[this.type])[this.phase - 1]) { yield* this.chase(1.3 / this.speed, 2.4); if (!this.target) { yield 0.3; continue; } yield* m(this); this.act2 = 'rest'; yield 0.9 / this.speed; this.act2 = ''; } }
   // Walk towards the nearest elf for a while (or until close).
   *chase(seconds, near) {
     this.every = dt => { const who = this.target; if (who) { this.angle = turnTo(this.angle, angleTo(this, who), dt * 6); if (dist(this, who) > near) { this.moving = true; this.game.world.move(this, Math.sin(this.angle) * this.cfg.speed * this.speed * dt, Math.cos(this.angle) * this.cfg.speed * this.speed * dt); } } };
@@ -56,7 +56,7 @@ export class Boss extends Enemy {
 
   nextPhase() {
     this.cancel(); this.phase++; this.hp = Math.min(this.hp, Math.round(this.maxHp / 2)); this.invincible = true; this.set('change'); this.act2 = 'magic'; sfx('magic'); sfx('intro'); this.game.hud.banner(...this.cfg.change); if (this.type === 'nightwhisper') { this.p.hat.visible = true; sfx('bells'); } this.game.fx.bump(0.3, this); this.game.items.clear();
-    if (this.type === 'masterSanta') { this.aura = thing('bigstar'); this.game.scene.add(this.aura); } this.game.after(2.2, () => { if (this.state !== 'change') return; this.invincible = false; this.speed = 1.2 * this.pace; this.set('fight'); this.script = this.play(); this.pause = 0.5; this.act2 = ''; });
+    if (this.type === 'masterSanta') { this.aura = thing('bigstar'); this.game.scene.add(this.aura); } this.game.after(2.2, () => { if (this.state !== 'change') return; this.invincible = false; this.speed = (this.cfg.fury || 1.2) * this.pace; this.set('fight'); this.script = this.play(); this.pause = 0.5; this.act2 = ''; });
   }
   // Every boss says goodbye in its own way. Then the chest appears.
   defeat() {
@@ -152,6 +152,12 @@ const MOVES = {
     [blasts, swing(1.9, 1.6), starRing, sleighRide, b => b.lobs('giant', 4, 1.6, { gap: 0.35 }), summon, blasts],
   ],
 };
+// The moves you can choose for a boss in the Workshop.
+export const BOSS_MOVES = {
+  smash: b => swing(b.radius + 0.9, 1.5)(b), stomp: b => stomp(b.radius + 1.6)(b), charge: charge(11, 2.2, 10, 1.1), leap: pounce, spin: chains, presents: present(4, { gap: 0.3 }), snowballs: b => b.lobs('bigball', 3, 1.5, { gap: 0.35 }),
+  stars: b => starRing(b), dizzy: moons(9), magic: b => blasts(b), roots: roots(6), dig: burrow(2), blink, helpers: b => call(b.cfg.helpers, 3)(b),
+  spores: b => b.lobs('spore', 4, 1.45, { gap: 0.3 }), coals: b => b.lobs('coal', 5, 1.25, { gap: 0.22 }),
+};
 function* sleighRide(b) { yield* b.face(0.2); b.ride = thing('sleigh'); b.game.scene.add(b.ride); sfx('bells'); yield* b.charge(13, 2.4, 9.5, 1.3, b.cfg.damage + 2); if (b.ride) b.game.scene.remove(b.ride); b.game.fx.burst(b.x, 0.6, b.z, { n: 24, colors: [0xffc93c, 0xe2273b] }); b.ride = null; }
 function* summon(b) {                                    // a few trees come to help (never more than three at once)
   const n = Math.min(b.phase + 1, 3) - (b.game.enemies.length - 1); if (n <= 0) return; b.act2 = 'magic'; sfx('magic'); yield 0.9; const r = b.room;
@@ -166,6 +172,8 @@ function* starRing(b) { b.act2 = 'magic'; yield* b.face(0.7); for (let i = 0; i 
 const fling = (b, name, vx, up) => { const o = thing(name); o.scale.setScalar(1.3); b.game.fx.play(o, 2, k => { o.position.set(b.x + vx * k, 2.4 + up * k - 9 * k * k * 0.9, b.z + k); o.position.y = Math.max(0.3, o.position.y); o.rotation.z = k * 9; }); };
 const once = (b, key, fn) => { b.did ??= {}; if (!b.did[key]) { b.did[key] = 1; fn(); } };
 const GOODBYE = {
+  // bosses from the Workshop: wobble, spin, and shoot up like a rocket
+  mine(b, k) { const { root } = b; if (k < 0.45) { root.rotation.z = Math.sin(k * 60) * 0.22; b.game.fx.burst(b.x, 1.2, b.z, { n: 1, colors: b.colors, speed: 4, up: 4 }); } else { once(b, 'up', () => sfx('dash')); const q = (k - 0.45) / 0.55; root.rotation.z = 0; root.rotation.y += 0.45; root.position.y = q * q * 5; root.scale.setScalar(Math.max(0.01, b.size * (1 - q * q))); } },
   // wobbles, drops the hammer, and goes down like a balloon
   megaElf(b, k) { const { root, p } = b; root.rotation.z = Math.sin(k * 40) * 0.25 * (1 - k); if (k > 0.25) once(b, 'drop', () => { p.weapon.visible = false; sfx('thump'); fling(b, 'mint', 2, 1); }); if (k > 0.35) { const q = (k - 0.35) / 0.65; root.position.set(b.x + Math.sin(q * 22) * 1.6 * (1 - q), q * 2.2, b.z + Math.cos(q * 17) * 1.2 * (1 - q)); root.scale.set(1 - q * 0.97, 1 - q * 0.97, 1 - q * 0.97); root.rotation.z = q * 14; b.game.fx.burst(root.position.x, root.position.y + 0.5, root.position.z, { n: 1, colors: [0xffc93c, 0x4be07a], speed: 2 }); } },
   // spins round and round, loses the hat, and lands head first in a pile of presents

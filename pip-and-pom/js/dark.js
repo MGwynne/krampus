@@ -45,7 +45,7 @@ export function addLanterns(game) { return game.players.map(p => { const l = new
 
 // Every few seconds something is about to come up (or down) next to each elf who is in a fight.
 export class Hazards {
-  constructor(game) { this.game = game; this.kind = game.floor.dark ? 'tendril' : game.mode.storm ? 'icicle' : ''; this.every = game.floor.dark ? TENDRILS.every / game.mode.boss : game.mode.storm; this.wait = this.every; }
+  constructor(game) { this.game = game; if (game.floor.mine) { this.kind = game.floor.danger === 'none' ? '' : game.floor.danger; this.every = this.wait = 4.5; return; } this.kind = game.floor.dark ? 'tendril' : game.mode.storm ? 'icicle' : ''; this.every = game.floor.dark ? TENDRILS.every / game.mode.boss : game.mode.storm; this.wait = this.every; }
   update(dt) {
     const { game } = this; if (!this.kind) return; const list = game.players.filter(p => !p.down && p.room.awake && !p.room.cleared && !p.room.boss); if (!list.length) return;
     if ((this.wait -= dt) > 0) return; this.wait = this.every * (0.8 + Math.random() * 0.5); for (const p of list) this.strike(p);

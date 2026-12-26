@@ -2,6 +2,7 @@
 // hud.js: everything written on top of the picture. Each player has a whole set of their own.
 // ---------------------------------------------------------------------------
 import { HEROES, ITEMS, OUTFITS, UPGRADES, xpFor } from './config.js';
+import { WEAPONS } from './parts.js';
 import { sfx } from './audio.js';
 
 const el = (cls, html = '', parent) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; parent?.appendChild(d); return d; };
@@ -17,6 +18,8 @@ export class HUD {
     });
     this.bannerBox = document.getElementById('banner'); this.bannerTime = 0; this.menus = [null, null];
   }
+  // In a level from the Workshop, the elves have their own names and weapons.
+  names() { const L = this.game.players; this.halves.forEach((q, i) => { const p = L[i]; if (!p) return; q.root.querySelector('.badge small').textContent = p.name.slice(0, 7); q.mate.lastChild.textContent = (p.mate?.name || '').slice(0, 6); q.touch.querySelector('.attack').textContent = WEAPONS[p.s.design?.weapon]?.icon || '🍭'; }); }
   toast(i, text, time = 3.2) { const q = this.halves[i]; q.toast.textContent = text; q.toastTime = time; q.toast.classList.add('on'); }
   toastAll(text, time) { this.toast(0, text, time); this.toast(1, text, time); }
   banner(title, text = '', time = 3) { this.bannerBox.innerHTML = '<h2></h2><p></p>'; this.bannerBox.firstChild.textContent = title; this.bannerBox.lastChild.textContent = text; this.bannerBox.classList.add('on'); this.bannerTime = time; }

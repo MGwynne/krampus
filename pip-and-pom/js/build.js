@@ -46,6 +46,8 @@ export function melt(root, keep = []) {
 // Build a character once, then hand out copies that share its shapes.
 const models = new Map();
 export function copyOf(key, make) {
+  // Workshop designs change all the time, so only the newest are kept. (One still in use simply gets sent to the screen again.)
+  if (key.startsWith('my-') && models.has(key)) { const m = models.get(key); models.delete(key); models.set(key, m); } else if (key.startsWith('my-')) { const old = [...models.keys()].filter(k => k.startsWith('my-')); if (old.length >= 60) { models.get(old[0]).root.traverse(o => o.geometry?.dispose()); models.delete(old[0]); } }
   if (!models.has(key)) { const { root, p } = make(); melt(root, Object.values(p).flat()); models.set(key, { root, p }); }
   const { root, p } = models.get(key), from = [], to = [], copy = root.clone(true);
   root.traverse(o => from.push(o)); copy.traverse(o => to.push(o));

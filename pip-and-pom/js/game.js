@@ -4,7 +4,7 @@
 // There is ONE world with ONE list of enemies, chests and doors. Two cameras look at it,
 // one for each elf (or one camera, when playing alone). game.state is always one of:
 //   title, playing, cards (level-up), paused, fallen (everybody is down),
-//   ending (a film, see ending.js, darkfilm.js and finalfilm.js), victory
+//   ending (a film, see ending.js, darkfilm.js and finalfilm.js), victory, workshop (see workshop.js)
 //
 // Floors 1 to 5 are the story. Floors 6 to 8 are the Tanglewood, behind the dark door (dark.js).
 //
@@ -26,11 +26,16 @@ import { Ending } from './ending.js';
 import { DarkFilm } from './darkfilm.js';
 import { FinalFilm } from './finalfilm.js';
 import { addDoor, addLanterns, Hazards } from './dark.js';
+import { LOOT } from './parts.js';
+import { Workshop } from './workshop.js';
+import { Monster, MyBoss, isDesign } from './monsters.js';
+import { makeFloor, spots, noPuzzle } from './custom.js';
+import { heroStats } from './weapons.js';
 import { Input, ACTIONS, LABELS } from './input.js';
 import { inside, pick } from '../../game/js/actor.js';
 import { sfx, music, tickMusic, unlock, toggleMute, muted, loadVoices } from './audio.js';
 
-const $ = id => document.getElementById(id), SAVES = { 1: 'pip-and-pom-save-1', 2: 'pip-and-pom-save-2' }, COUNT = 'pip-and-pom-players', MODE = 'pip-and-pom-mode', BEATEN = 'pip-and-pom-beaten', LAST = FLOORS.length - 1, SCREENS = ['title', 'controls', 'pause', 'fallen', 'victory'];
+const $ = id => document.getElementById(id), SAVES = { 1: 'pip-and-pom-save-1', 2: 'pip-and-pom-save-2' }, COUNT = 'pip-and-pom-players', MODE = 'pip-and-pom-mode', BEATEN = 'pip-and-pom-beaten', LAST = FLOORS.length - 1, SCREENS = ['title', 'controls', 'pause', 'fallen', 'victory', 'workshop'];
 // One player and two players each have their own saved game.
 const load = count => { try { const s = JSON.parse(localStorage.getItem(SAVES[count])); return s && FLOORS[s.floor] && s.stats?.length === count && s.stats.every(q => q.health >= 0 && OUTFITS[q.outfit]) ? s : null; } catch { return null; } };
 const recall = (key, or) => { try { return localStorage.getItem(key) ?? or; } catch { return or; } }, keep = (key, v) => { try { localStorage.setItem(key, v); } catch { /* private mode */ } };
@@ -44,15 +49,16 @@ export class Game {
     this.players = []; this.enemies = []; this.things = []; this.pickups = []; this.timers = []; this.extras = []; this.dangers = []; this.friends = []; this.lanterns = []; this.goalOf = [null, null]; this.clock = 0; this.stage = ''; this.beaten = recall(BEATEN, '').split(',').filter(m => MODES[m]); this.modeName = recall(MODE, 'normal'); if (!this.canPlay(this.modeName)) this.modeName = 'normal'; this.state = 'title'; this.size = { w: 1, h: 1 }; this.quality = Math.min(devicePixelRatio || 1, 2);
     this.count = 2; try { if (localStorage.getItem(COUNT) === '1') this.count = 1; } catch { /* private mode */ }
     this.input = new Input(); this.hud = new HUD(this); this.items = new Items(this); this.fx = new Effects(this.scene, this.hud.halves.map(q => q.floats), () => this.players);
-    this.bindMenus(); addEventListener('resize', () => this.resize()); this.input.solo = this.solo; document.body.classList.toggle('solo', this.solo); this.resize(); this.title();
+    this.workshop = new Workshop(this); this.bindMenus(); addEventListener('resize', () => this.resize()); this.input.solo = this.solo; document.body.classList.toggle('solo', this.solo); this.resize(); this.title();
   }
-  get mode() { return MODES[this.modeName]; }
+  // A level from the Workshop is as hard as you make it, so the modes do nothing there.
+  get mode() { return this.mine ? { ...MODES.normal, getUps: this.mine.level.getUps } : MODES[this.modeName]; }
   canPlay(m) { return !!MODES[m] && (m !== 'extreme' || this.beaten.includes('hard') || this.beaten.includes('extreme')); }       // extreme opens after finishing on hard
   setMode(m) { if (!this.canPlay(m)) { sfx('no'); $('mode-text').textContent = 'Finish the game on Hard to open Extreme!'; return; } this.modeName = m; keep(MODE, m); this.showModes(); }
   showModes() { $('modes').replaceChildren(...MODE_ORDER.map(m => { const b = document.createElement('button'), ok = this.canPlay(m); b.dataset.mode = m; b.innerHTML = `<b>${ok ? MODES[m].icon : '🔒'}</b>${MODES[m].name}`; b.classList.toggle('chosen', m === this.modeName); b.classList.toggle('locked', !ok); b.onclick = () => { unlock(); sfx('menu'); this.setMode(m); }; return b; })); $('mode-text').textContent = this.mode.text; }
   get solo() { return this.count === 1; }
   fresh() { return Array.from({ length: this.count }, newStats); }
-  setCount(n) { this.count = n; this.input.solo = n === 1; try { localStorage.setItem(COUNT, n); } catch { /* private mode */ } document.body.classList.toggle('solo', n === 1); this.title(); }
+  setCount(n, then = () => this.title()) { this.count = n; this.input.solo = n === 1; try { localStorage.setItem(COUNT, n); } catch { /* private mode */ } document.body.classList.toggle('solo', n === 1); then(); }
   after(seconds, fn) { this.timers.push({ t: seconds, fn }); }
 
   // -------------------------------------------------------------- the rules ---
@@ -82,9 +88,9 @@ export class Game {
   addThing(t) { this.things.push(t); return t; }
 
   // ------------------------------------------------------- floors and rooms ---
-  build(i) {
-    this.clear(); this.floorIndex = i; this.floor = FLOORS[i]; this.world = new World(this.floor, i * 10 + 1); const t = this.world.theme; this.scene.add(this.world.group); this.scene.background = new T.Color(t.bg); this.scene.fog = new T.Fog(t.bg, 34, 62); this.sky.intensity = 1.9 * (t.light || 1); this.sun.intensity = 2.3 * (t.light || 1); this.sky.color.set(t.sky); this.sky.groundColor.set(t.earth); this.sun.color.set(t.sun);
-    this.renderer.toneMappingExposure = 1.12; const at = this.world.mark('@'); this.players = this.stats.map((s, k) => { const p = new Player(this, k, s); p.x = at.x; p.z = at.z + (this.solo ? 0 : k ? 0.75 : -0.75); p.room = at.room; this.scene.add(p.root); p.animate(0); return p; }); this.players.forEach((p, k) => this.looks[k].set(p.x, 0, p.z)); if (t.dark) this.lanterns = addLanterns(this);
+  build(i, floor = FLOORS[i]) {
+    this.clear(); this.floorIndex = i; this.floor = floor; this.world = new World(floor, Math.abs(i) * 10 + 1); const t = this.world.theme; this.scene.add(this.world.group); this.scene.background = new T.Color(t.bg); this.scene.fog = new T.Fog(t.bg, 34, 62); this.sky.intensity = 1.9 * (t.light || 1); this.sun.intensity = 2.3 * (t.light || 1); this.sky.color.set(t.sky); this.sky.groundColor.set(t.earth); this.sun.color.set(t.sun);
+    this.renderer.toneMappingExposure = 1.12; const at = this.world.mark('@'); this.players = this.stats.map((s, k) => { const p = new Player(this, k, s); p.x = at.x; p.z = at.z + (this.solo ? 0 : k ? 0.75 : -0.75); p.room = at.room; this.scene.add(p.root); p.animate(0); return p; }); this.players.forEach((p, k) => this.looks[k].set(p.x, 0, p.z)); if (t.dark) this.lanterns = addLanterns(this); this.hud.names();
   }
   clear() {
     this.ending?.dispose(); this.ending = null; document.body.classList.remove('film');
@@ -101,7 +107,18 @@ export class Game {
     if (i === MAIN - 1 || i === LAST) loadVoices(); this.puzzle = makePuzzle(this); if (this.stage) { this.puzzle.solved = true; for (const d of this.world.doors) this.world.setDoor(d, true); for (const r of Object.values(this.world.rooms)) r.cleared = true; this.startKrampus(); return; } for (const r of Object.values(this.world.rooms)) if (!this.enemies.some(e => e.room === r)) this.clearRoom(r, true);
     music(this.music); this.hud.banner(i < MAIN ? `Floor ${i + 1}` : this.floor.name, i < MAIN ? this.floor.name : `Dark floor ${i - MAIN + 1} of ${FLOORS.length - MAIN}`); this.after(2.8, () => this.hud.toastAll(this.floor.intro, 4.5)); if (this.world.mark('Y') && !this.found) this.after(8.5, () => { sfx('whisper'); this.hud.toastAll('Brrr... did you hear whispering?', 4.5); }); $('fade').classList.remove('go'); void $('fade').offsetWidth; $('fade').classList.add('go');
   }
-  save(floor = this.floorIndex) { this.best = Math.max(this.best || 0, Math.min(MAIN - 1, floor < MAIN ? floor : 0)); this.darkBest = Math.max(this.darkBest || 0, floor - MAIN + 1); try { localStorage.setItem(SAVES[this.count], JSON.stringify({ floor, best: this.best, won: !!this.won, darkBest: this.darkBest, darkWon: !!this.darkWon, found: !!this.found, easiest: this.easiest, stage: this.stage, stats: this.stats })); } catch { /* private mode */ } }
+  // A level from the Workshop. It never touches the saved game.
+  playMine(mine) {
+    this.mine = mine; this.stage = ''; this.stats = mine.designs.heroes.slice(0, this.count).map(heroStats); this.pending = [0, 0]; this.getUps = mine.level.getUps; this.build(-1, makeFloor(mine.level, mine.designs)); this.state = 'playing'; this.screen(null); document.body.classList.add('in-game'); this.input.letGo();
+    this.hazards = new Hazards(this); this.puzzle = noPuzzle; this.music = this.floor.dark ? 'dark' : 'dungeon'; const { rooms } = this.world, X = this.world.mark('X'); this.boss = new MyBoss(this, this.floor.boss, X.x, X.z, X.room); this.enemies.push(this.boss); this.scene.add(this.boss.root);
+    for (const [id, def] of Object.entries(this.floor.rooms)) { const room = rooms[id]; spots(this.world, room, def.monsters.length, def).forEach((s, k) => this.addEnemy(def.monsters[k], s.x, s.z, room)); room.prize = def.prize; const h = room.marks.find(m => m.ch === 'h'); if (def.chest === 'trick') this.addChest(h, [], false, false, () => { this.after(0.3, () => { const e = this.addEnemy('giftHop', h.x, h.z + 0.6, room); e.set('walk'); sfx('bark'); this.hud.toastAll('It was a trick! Look out!'); }); }); else if (LOOT[def.chest]) this.addChest(h, LOOT[def.chest]); }
+    for (const r of Object.values(rooms)) if (!this.enemies.some(e => e.room === r)) { this.clearRoom(r, true); this.givePrize(r); }
+    this.began = this.clock; music(this.music); this.hud.banner(this.floor.name, `with ${this.players.map(p => p.name).join(' and ')}`); this.after(2.8, () => this.hud.toastAll(this.floor.intro, 4.5)); this.whiteOut();
+  }
+  givePrize(r) { const what = LOOT[r.prize], k = r.marks.find(m => m.ch === 'k'); if (what && k) this.after(0.5, () => this.addChest(k, what, true)); }
+  again() { if (this.mine) this.playMine(this.mine); else this.startFloor(this.floorIndex, this.stage); }
+  openWorkshop() { this.mine = null; this.clear(); this.world = null; this.players = []; this.state = 'workshop'; document.body.classList.remove('in-game'); music('title'); this.workshop.open(); }
+  save(floor = this.floorIndex) { if (this.mine) return; this.best = Math.max(this.best || 0, Math.min(MAIN - 1, floor < MAIN ? floor : 0)); this.darkBest = Math.max(this.darkBest || 0, floor - MAIN + 1); try { localStorage.setItem(SAVES[this.count], JSON.stringify({ floor, best: this.best, won: !!this.won, darkBest: this.darkBest, darkWon: !!this.darkWon, found: !!this.found, easiest: this.easiest, stage: this.stage, stats: this.stats })); } catch { /* private mode */ } }
   wake(room) {
     room.awake = true; for (const e of this.enemies) if (e.room === room && e.state === 'sleep') { if (e.isBoss) e.start(); else e.set('walk'); }
     if (room.boss) { music('boss'); sfx('intro'); this.hud.banner(this.boss.name, this.boss.type === 'krampus' ? 'Now it is really him!' : this.floor.bossLine); }
@@ -109,19 +126,20 @@ export class Game {
   clearRoom(room, quiet = false) {
     room.cleared = true; let moved = false; for (const d of Object.values(room.doors)) if (!d.lock || this.puzzle.solved) moved = this.world.setDoor(d, true) || moved;
     if (quiet) return; if (moved) sfx('door'); this.hud.toastAll('Hooray! Room clear!'); this.players.forEach(p => p.heal(ROOM_CLEAR_HEAL * this.mode.clearHeal));
-    const k = room.marks.find(m => m.ch === 'k'); if (k && Math.random() < ROOM_CHEST_CHANCE) this.after(0.5, () => this.addChest(k, [pick(['heart', 'star', 'item'])], true));
+    if (this.mine) { this.givePrize(room); return; } const k = room.marks.find(m => m.ch === 'k'); if (k && Math.random() < ROOM_CHEST_CHANCE) this.after(0.5, () => this.addChest(k, [pick(['heart', 'star', 'item'])], true));
   }
   puzzleSolved() {
     const d = this.puzzle.door; if (d.a.cleared) { this.world.setDoor(d, true); sfx('door'); } this.hud.banner('You did it!', this.floor.puzzle.done); this.players.forEach(p => { p.cheer = 1; });
     const m = this.world.mark('C'); if (m) this.addChest(m, this.floor.puzzlePrize === 'items' ? ['item', 'star'] : [`outfit:${this.floor.puzzlePrize}`], true, true);
   }
-  addEnemy(type, x, z, room) { const e = new Enemy(this, type, x, z, room); this.enemies.push(e); this.scene.add(e.root); return e; }
+  addEnemy(type, x, z, room) { const e = isDesign(type) ? new Monster(this, type, x, z, room) : new Enemy(this, type, x, z, room); this.enemies.push(e); this.scene.add(e.root); return e; }
   enemyDefeated(e) {
-    this.enemies = this.enemies.filter(q => q !== e); if (e.isBoss) return; this.players.forEach(p => p.gainXp(e.cfg.xp)); this.fx.text(e.x, 1.1, e.z, `+${e.cfg.xp} ⭐`, 'xp');
-    if (Math.random() < HEART_DROP.chance) this.drop('heart', e.x, e.z); this.after(0.05, () => { if (!e.room.cleared && !e.room.boss && !this.enemies.some(q => q.room === e.room)) this.clearRoom(e.room); });
+    this.enemies = this.enemies.filter(q => q !== e); if (e.isBoss) return; if (!this.mine || this.mine.level.cards === 'yes') this.players.forEach(p => p.gainXp(e.cfg.xp)); if (e.cfg.xp) this.fx.text(e.x, 1.1, e.z, `+${e.cfg.xp} ⭐`, 'xp');
+    const leaves = e.design?.drops; if (!leaves || leaves === 'some') { if (Math.random() < HEART_DROP.chance) this.drop('heart', e.x, e.z); } else if (e.cfg.xp) (leaves === 'lots' ? ['heart', 'star', 'item'] : leaves === 'none' ? [] : [leaves]).forEach((k, i) => this.drop(k, e.x + i * 0.8 - 0.4, e.z, { id: k === 'item' ? pick(Object.keys(ITEMS)) : undefined })); this.after(0.05, () => { if (!e.room.cleared && !e.room.boss && !this.enemies.some(q => q.room === e.room)) this.clearRoom(e.room); });
   }
   bossDefeated(b) {
     this.enemies = this.enemies.filter(e => e !== b); for (const e of [...this.enemies]) if (e.room === b.room) { e.cfg = { ...e.cfg, xp: 0, splits: null }; e.defeat(); } this.items.clear(); this.dangers = []; music(''); this.players.forEach(p => { if (p.down) p.getUp(0.5); p.safe = Math.max(p.safe, 2.5); p.shield = 0; });
+    if (this.mine) { this.after(3.2, () => { b.room.cleared = true; this.winMine(b); }); return; }
     this.after(2.8, () => {
       const r = b.room, last = b.type === 'krampus' || b.type === 'nightwhisper' || this.floorIndex === MAIN - 1; r.cleared = true; this.players.forEach(p => p.gainXp(b.cfg.xp)); this.hud.banner(`${b.name} is beaten!`, `+${b.cfg.xp} stars${this.solo ? '' : ' each'}`); if (last) { this.players.forEach(p => p.gainXp(STAR_XP)); const film = () => { if (this.pending.some(n => n)) this.after(0.3, film); else if (b.type === 'krampus') this.finishDark(); else this.film(); }; this.after(2.4, film); return; }      // first choose any level-up cards, then the film
       music('victory'); this.addChest({ x: r.x, z: r.z + 1.5, room: r }, [...(this.floor.dark ? ['star', 'item'] : [`outfit:${this.floor.bossPrize}`]), ...(this.floor.boss === 'snowman' && this.stats.some(s => !s.friend) ? ['friend'] : []), 'heart'], true, true); const e = this.exit = { x: r.x, z: r.z0 + 1.2, room: r }, o = thing(this.floor.dark ? 'portal' : 'arch'); o.position.set(e.x, 0, e.z); o.scale.setScalar(1.25); this.scene.add(o); this.extras.push(o); this.fx.explosion(e.x, e.z, 1.6, [0xffc93c, 0x4be07a, 0xffffff]); this.addThing({ ...e, range: 1.9, label: () => 'Next floor', use: () => this.nextFloor() });
@@ -145,6 +163,7 @@ export class Game {
   roll(film) {
     this.hud.close(0); this.hud.close(1); this.hud.clear(); this.input.letGo(); this.screen(null); this.ending = film(); this.state = 'ending'; document.body.classList.add('film'); this.whiteOut();
   }
+  winMine(b) { if (this.state !== 'playing') return; this.state = 'victory'; music('victory'); const t = Math.round(this.clock - this.began), H = $('win-title'), n = document.createElement('span'); n.textContent = this.floor.name; H.replaceChildren('You beat ', n); $('win-story').textContent = `${b.name} is beaten! ${this.players.map(p => p.name).join(' and ')} won${this.solo ? '' : ' together'}!`; $('win-text').textContent = `⏱️ ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}   ·   ${this.players.map(p => `${p.name}: ❤️ ${Math.ceil(p.s.health)} left`).join('   ·   ')}`; $('win-secret').hidden = true; this.screen('victory'); }
   win() { if (this.state === 'victory') return; this.state = 'victory'; const dark = this.floorIndex === LAST; $('win-title').innerHTML = dark ? 'You beat <span>the dark!</span>' : 'You saved <span>Christmas!</span>';
     $('win-story').textContent = dark ? `Krampus is nothing but glitter, and the Tanglewood is only a wood.${this.won ? '' : ' But Master Santa is still waiting in his fortress!'}` : 'Master Santa is gone... and it is Christmas! Presents for everybody!';
     // Never found the dark door? Say that there is one, but not where.
@@ -159,15 +178,15 @@ export class Game {
     return this.addThing({ ...c, chest: true, range: 1.8, label: () => 'Open', use: () => { const t = this.things.find(q => q.x === m.x && q.z === m.z && q.chest); if (!t || t.gone) return; t.gone = true; sfx('chest'); this.fx.play(null, 0.35, k => { p.lid.rotation.x = -1.9 * k; }); this.fx.burst(m.x, 0.8, m.z, { n: 30, colors: [0xffc93c, 0xffffff, 0xff7aa0], up: 7 }); what.forEach((w, n) => this.give(w, m, n)); then?.(); } });
   }
   give(what, m, n) {
-    const [kind, name] = what.split(':'), id = kind === 'item' ? name || pick(Object.keys(ITEMS)) : null;
+    const [kind, name] = what.split(':'), id = kind === 'item' ? name || pick(Object.keys(ITEMS)) : name;
     this.players.forEach((p, i) => {
-      const x = m.x + (i ? 1 : -1) * (1.2 + n * 0.5), z = m.z + 0.7 + n * 0.6; if (kind !== 'outfit') { this.drop(kind === 'friend' && p.s.friend ? 'star' : kind, x, z, { id, owner: ['star', 'friend'].includes(kind) ? i : undefined }); return; }
+      const x = m.x + (i ? 1 : -1) * (1.2 + n * 0.5), z = m.z + 0.7 + n * 0.6; if (kind !== 'outfit') { this.drop(kind === 'friend' && p.s.friend ? 'star' : kind, x, z, { id, owner: ['star', 'friend', 'up'].includes(kind) ? i : undefined }); return; }
       // Missed one before? You get that one first, so nothing is lost for ever.
       const want = OUTFIT_ORDER.slice(0, OUTFIT_ORDER.indexOf(name) + 1).filter(o => !p.s.outfits.includes(o)), get = want.includes(name) ? name : want[0]; if (get) this.drop('outfit', x, z, { id: get, owner: i }); else this.drop('star', x, z, { owner: i });
     });
   }
   drop(kind, x, z, { id, owner } = {}) {
-    const obj = new T.Group(), at = this.world.freeSpot(x, z, 0.3); if (kind === 'heart') obj.add(thing('heart')); if (kind === 'star') obj.add(thing('star')); if (kind === 'item') { const o = thing({ snowball: 'snowball', heart: 'heart', shield: 'bigstar', bomb: 'mint', boomerang: 'boomerang', treesword: 'treesword' }[id]); if (id === 'treesword') { o.rotation.x = -1.2; o.position.y = -0.25; } o.scale.multiplyScalar({ heart: 1.4, treesword: 0.7, boomerang: 1.4 }[id] || 1.2); obj.add(o); } if (kind === 'friend') { const o = person('pal' + owner).root; o.scale.setScalar(0.6); o.position.y = -0.35; obj.add(o); } if (kind === 'outfit') { const o = thing('box' + (owner ? 2 : 1)); o.scale.setScalar(0.75); obj.add(o); }
+    const obj = new T.Group(), at = this.world.freeSpot(x, z, 0.3); if (kind === 'heart') obj.add(thing('heart')); if (kind === 'star') obj.add(thing('star')); if (kind === 'up') { const o = thing({ heart: 'heart', sword: 'treesword', tough: 'mint' }[id]); o.scale.multiplyScalar(id === 'sword' ? 0.6 : 1.7); if (id === 'sword') o.rotation.x = -1.2; obj.add(o); } if (kind === 'item') { const o = thing({ snowball: 'snowball', heart: 'heart', shield: 'bigstar', bomb: 'mint', boomerang: 'boomerang', treesword: 'treesword' }[id]); if (id === 'treesword') { o.rotation.x = -1.2; o.position.y = -0.25; } o.scale.multiplyScalar({ heart: 1.4, treesword: 0.7, boomerang: 1.4 }[id] || 1.2); obj.add(o); } if (kind === 'friend') { const o = person('pal' + owner).root; o.scale.setScalar(0.6); o.position.y = -0.35; obj.add(o); } if (kind === 'outfit') { const o = thing('box' + (owner ? 2 : 1)); o.scale.setScalar(0.75); obj.add(o); }
     const ring = owner !== undefined ? HEROES[owner].color : kind === 'item' ? 0xffe27a : 0xffffff, m = new T.Mesh(new T.RingGeometry(0.42, 0.55, 28), new T.MeshBasicMaterial({ color: ring, transparent: true, opacity: 0.9, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; const base = new T.Group(); base.add(obj, m); base.position.set(at.x, 0, at.z); this.scene.add(base);
     const q = { kind, id, owner, ...at, obj: base, model: obj, t: 0 }; this.pickups.push(q);
     if (kind === 'item') this.addThing(q.thing = { x: at.x, z: at.z, range: 1.1, label: p => q.t > 0.5 && p.s.item !== id ? `Take ${ITEMS[id].name}` : '', use: p => this.collect(p, q) }); return q;
@@ -179,6 +198,7 @@ export class Game {
     if (!this.pickups.includes(q)) return; this.pickups = this.pickups.filter(o => o !== q); this.scene.remove(q.obj); if (q.thing) q.thing.gone = true;
     if (q.kind === 'heart') { p.heal(HEART_DROP.heal); sfx('heal'); } if (q.kind === 'star') { this.fx.text(p.x, 2, p.z, `+${STAR_XP} ⭐`, 'xp'); p.gainXp(STAR_XP); sfx('item'); }
     if (q.kind === 'item') { const old = p.s.item; p.s.item = q.id; p.itemWait = 0; sfx('item'); this.hud.toast(p.i, `${ITEMS[q.id].icon} ${ITEMS[q.id].name}! Press ${this.input.name(p.i, 'item')}. ${ITEMS[q.id].text}`, 4.5); if (old && old !== q.id) this.drop('item', q.x, q.z, { id: old }); }
+    if (q.kind === 'up') { const u = UPGRADES[q.id]; u.use(p.s); p.cheer = 1; sfx('level'); this.hud.toast(p.i, `${u.icon} ${u.name}! ${u.text}`, 4); }
     if (q.kind === 'friend') this.learnFriend(p);
     if (q.kind === 'outfit') { p.wear(q.id); this.hud.toast(p.i, `${OUTFITS[q.id].icon} ${OUTFITS[q.id].name}! ${OUTFITS[q.id].text}`, 5); }
   }
@@ -195,6 +215,7 @@ export class Game {
     this.state = 'cards'; this.players.forEach((p, i) => { if (!this.pending[i]) { this.hud.toast(i, `${this.players[1 - i].name} is choosing...`); return; } this.pending[i]--; this.hud.choose(i, { title: 'Level up!', sub: `${p.name} is now level ${p.s.level - this.pending[i]}. Pick one!`, cards: this.cardsFor(p), onPick: c => { if (c.id === 'friend') this.learnFriend(p); else UPGRADES[c.id].use(p.s); p.cheer = 1; if (!this.hud.menus[1 - i]) { this.state = 'playing'; this.calmAt = this.clock + 0.3; this.input.letGo(); } else this.hud.toast(i, `Waiting for ${this.players[1 - i].name}...`, 60); } }); });
   }
   openWardrobe(p) {
+    if (this.mine) { this.hud.toast(p.i, 'Change your looks in the Workshop!'); return; }
     if (this.enemies.some(e => e.room === p.room && e.room.awake)) { sfx('no'); this.hud.toast(p.i, 'Not now! Clear the room first.'); return; }
     this.hud.choose(p.i, { title: 'Wardrobe', sub: `What will ${p.name} wear?`, cards: p.s.outfits.map(id => ({ id, ...OUTFITS[id] })), at: p.s.outfits.indexOf(p.s.outfit), onPick: c => { this.input.of(p.i).pressed.clear(); if (c.id !== p.s.outfit) p.wear(c.id); }, onClose: () => this.input.of(p.i).pressed.clear() });
   }
@@ -215,10 +236,11 @@ export class Game {
   }
 
   // ---------------------------------------------------------------- screens ---
-  screen(id) { for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id); this.open = id; if (id) this.focus(0); }
+  screen(id) { document.body.classList.toggle('mine', !!this.mine); $('btn-restart').textContent = this.mine ? 'Start this level again' : 'Start this floor again'; $('btn-title').textContent = $('btn-again').textContent = this.mine ? 'Back to the Workshop' : id === 'victory' ? 'Hooray!' : 'Title screen'; $('fallen-note').textContent = this.mine ? 'Try again, or change something in the Workshop.' : 'You keep your outfits, levels and upgrades.'; for (const s of SCREENS) $(s).classList.toggle('hidden', s !== id); this.open = id; if (id) this.focus(0); }
   buttons() { return this.open ? [...$(this.open).querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent) : []; }
   focus(k) { const B = this.buttons(); B.forEach((b, i) => b.classList.toggle('picked', i === k)); this.at = k; }
   title() {
+    this.mine = null;
     const s = load(this.count); this.stats = s ? s.stats : this.fresh(); this.best = s?.best || 0; this.won = !!s?.won; this.darkBest = s?.darkBest || 0; this.darkWon = !!s?.darkWon; this.found = !!s?.found; this.easiest = s?.easiest; this.stage = ''; this.state = 'title'; this.build(0); document.body.classList.remove('in-game'); music('title'); this.players.forEach((p, i) => { p.angle = 0; p.x = 8 + (this.solo ? 0 : i ? 1 : -1); p.z = 18; });
     $('btn-continue').hidden = !s; if (s) $('btn-continue').querySelector('small').textContent = s.won && !s.floor ? 'Play again with all your outfits' : s.floor < MAIN ? `Floor ${s.floor + 1}: ${FLOORS[s.floor].name}` : `${FLOORS[s.floor].name}${s.stage ? ': Krampus!' : ''}`; $('floors').hidden = !this.best && !this.darkBest; this.showModes(); $('floor-list').replaceChildren(...FLOORS.map((f, i) => [f, i]).filter(([, i]) => i < MAIN ? i <= (this.won ? MAIN - 1 : this.best) : i - MAIN < this.darkBest).map(([f, i]) => { const b = document.createElement('button'); b.textContent = i < MAIN ? i + 1 : ['🌀', '🌿', '🌙'][i - MAIN]; b.title = f.name; b.classList.toggle('dark', i >= MAIN); b.onclick = () => this.startFloor(i); return b; })); for (const n of [1, 2]) $('btn-' + n).classList.toggle('chosen', n === this.count); $('fallen-text').textContent = this.solo ? 'Time for a cuddle and a mince pie.' : 'Both elves need a cuddle and a mince pie.'; this.showKeys(); this.screen('title'); this.focus(this.buttons().findIndex(b => b.classList.contains('go')));
   }
@@ -231,11 +253,11 @@ export class Game {
     for (const n of [1, 2]) on('btn-' + n, () => this.setCount(n));
     on('btn-new', () => { this.stats = this.fresh(); this.best = this.darkBest = 0; this.won = this.darkWon = this.found = false; this.startFloor(0); }); on('btn-continue', () => { const s = load(this.count); this.stats = s.stats; this.startFloor(s.floor, s.stage); });
     for (const b of document.querySelectorAll('.btn-controls')) b.onclick = () => { this.back = this.open; $('key-note').textContent = 'Tap an action, then press the key you want.'; this.screen('controls'); }; on('btn-keys-reset', () => { this.input.reset(); this.showKeys(); }); on('btn-keys-done', () => this.screen(this.back || 'title'));
-    on('btn-resume', () => this.pause(false)); on('btn-restart', () => this.startFloor(this.floorIndex, this.stage)); on('btn-title', () => this.title()); on('btn-retry', () => this.startFloor(this.floorIndex, this.stage)); on('btn-again', () => this.title()); on('btn-skip', () => this.ending?.skip());
+    on('btn-resume', () => this.pause(false)); const leave = () => { if (this.mine) this.openWorkshop(); else this.title(); }; on('btn-restart', () => this.again()); on('btn-title', leave); on('btn-retry', () => this.again()); on('btn-again', leave); on('btn-replay', () => this.again()); on('btn-change', leave); on('btn-workshop', () => this.openWorkshop()); on('btn-skip', () => this.ending?.skip());
     on('btn-pause', () => this.pause(this.state === 'playing')); on('btn-mute', () => { $('btn-mute').textContent = toggleMute() ? '🔇' : '🔊'; }); $('btn-mute').textContent = muted ? '🔇' : '🔊';
     const touch = v => { document.body.classList.toggle('touch', v); $('btn-touch').classList.toggle('on', v); }; on('btn-touch', () => touch(!document.body.classList.contains('touch'))); if (matchMedia('(hover: none) and (pointer: coarse)').matches) touch(true);
-    this.input.onAny = unlock; this.input.onKey = c => { if (c === 'Escape' || c === 'KeyP') { if (this.state === 'ending') this.ending.skip(); else if (this.open === 'controls') this.screen(this.back || 'title'); else if (this.state === 'playing' || this.state === 'paused') this.pause(this.state === 'playing'); return true; } if (c === 'KeyM') { $('btn-mute').click(); return true; } if (this.open && c === 'Space') { this.buttons()[this.at]?.click(); return true; } return false; };
-    this.input.onPress = (i, a) => { if (this.open) { const B = this.buttons(), n = B.length; if (['up', 'left'].includes(a)) this.focus((this.at + n - 1) % n); if (['down', 'right'].includes(a)) this.focus((this.at + 1) % n); if (a === 'attack' && n) B[this.at].click(); this.input.of(i).pressed.clear(); } else if (this.hud.menus[i]) { this.hud.press(i, a); this.input.of(i).pressed.clear(); } };
+    this.input.onAny = unlock; this.input.onKey = c => { if (c === 'Escape' || c === 'KeyP') { if (this.state === 'ending') this.ending.skip(); else if (this.open === 'controls') this.screen(this.back || 'title'); else if (this.open === 'workshop') this.title(); else if (this.state === 'playing' || this.state === 'paused') this.pause(this.state === 'playing'); return true; } if (c === 'KeyM') { $('btn-mute').click(); return true; } if (this.open && c === 'Space') { this.buttons()[this.at]?.click(); return true; } return false; };
+    this.input.onPress = (i, a) => { document.body.classList.add('keys'); if (this.open) { const B = this.buttons(), n = B.length; if (['up', 'left'].includes(a)) this.focus((this.at + n - 1) % n); if (['down', 'right'].includes(a)) this.focus((this.at + 1) % n); if (a === 'attack' && n) B[this.at].click(); else if (this.open === 'workshop') this.buttons()[this.at]?.scrollIntoView({ block: 'nearest' }); this.input.of(i).pressed.clear(); } else if (this.hud.menus[i]) { this.hud.press(i, a); this.input.of(i).pressed.clear(); } };
     addEventListener('blur', () => { if (this.state === 'playing' && !this.manual) this.pause(true); });
   }
   pause(on) { if (on) { this.state = 'paused'; this.screen('pause'); } else { this.state = 'playing'; this.screen(null); this.input.letGo(); } }
@@ -245,7 +267,7 @@ export class Game {
   // Draw the same world twice: left half through Pip's camera, right half through Pom's.
   draw(dt) {
     const { w, h } = this.size, r = this.renderer, title = this.state === 'title', views = title ? 1 : this.count, vw = views === 1 ? w : Math.floor(w / 2); r.setScissorTest(true);
-    if (this.ending) { this.ending.draw(r, w, h); return; }
+    if (this.ending) { this.ending.draw(r, w, h); return; } if (this.state === 'workshop') { this.workshop.draw(r, w, h, dt); return; }
     for (let i = 0; i < views; i++) {
       const cam = this.cameras[i], look = this.looks[i], p = this.players[i], left = i * vw, width = i === views - 1 ? w - left : vw, aspect = width / h; if (cam.aspect !== aspect) { cam.aspect = aspect; cam.updateProjectionMatrix(); }
       const tx = title ? 8 : p.x, B = this.boss, lean = B && !title && B.room.awake && !B.room.cleared && p.room === B.room ? Math.max(-2.2, Math.min(0.6, (B.z - p.z) * 0.42)) : 0, tz = title ? 18.3 : p.z - 0.4 + lean;      // lean towards the boss, so it is not hidden behind its own health bar

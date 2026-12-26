@@ -74,6 +74,9 @@ export const THEMES = {
   fortress: { paint: 'check', floor: [0x5aa57d, 0x4c9670], line: 0x3d8060, wall: [0x2f7a58, 0x296c4e], cap: 0xffc93c, mat: 0xe2273b, ground: 0x3a5a8a, bg: 0x34508a, sky: 0xf0ecff, earth: 0x5a7aa0, sun: 0xffeecf, weather: 140, low: [giantBauble, presents], tall: [giantTree, lamp, firtree(false, true)], outside: [giantTree, giantBauble], deco: rug(0xb81f3a) },
 };
 
+// The things you can put in a room in the Workshop (see THINGS in parts.js).
+export const SCENERY = { fir: firtree(false, true), snowfir: firtree(true, false), gifts: presents, cane, blocks, shelf, machine, drum, bunk, target, ice, crystal, penguin, rock, stump, lamp, bauble: giantBauble, dead: deadTree, knot, shroom, bramble, pod, rot: rotStump };
+
 // The ground of the Tanglewood: no tiles and no straight lines. Rot, then stains, then roots, then dark edges.
 export function paintRot(x, w, h, theme, r, boss = false) {
   const css = v => '#' + v.toString(16).padStart(6, '0'); x.fillStyle = css(theme.floor[0]); x.fillRect(0, 0, w, h); x.lineCap = x.lineJoin = 'round';

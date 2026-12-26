@@ -3,6 +3,8 @@
 // ---------------------------------------------------------------------------
 import { PLAYER, REVIVE, SOLO, HEROES, OUTFITS, ITEMS, DIZZY, xpFor } from './config.js';
 import { heroModel, thing } from './models.js';
+import { heroDesign } from './makers.js';
+import { useWeapon } from './weapons.js';
 import { callFriend } from './friend.js';
 import { Paint } from './build.js';
 import { turnTo } from '../../game/js/actor.js';
@@ -27,9 +29,10 @@ export class Player {
   get outfit() { return this.s.outfit; }
   get maxHealth() { return this.s.maxHealth + (this.outfit === 'ginger' ? OUTFITS.ginger.health : 0); }
   get mate() { return this.game.players[1 - this.i]; }             // nobody, when playing alone
-  get name() { return HEROES[this.i].name; }
+  get name() { return this.s.design?.name || HEROES[this.i].name; }
+  get speed() { return PLAYER.speed * (this.s.design ? this.s.design.speed / 100 : 1); }
   dress() {
-    if (this.model) this.root.remove(this.model); const { root, p } = heroModel(this.i, HEROES[this.i].color, this.outfit); this.model = root; this.p = p; this.blade = thing('treesword'); this.blade.visible = false; p.sword.add(this.blade); this.paint = new Paint(root); this.root.add(root); root.rotation.x = LEAN;
+    if (this.model) this.root.remove(this.model); const { root, p } = this.s.design ? heroDesign(this.s.design, HEROES[this.i].color) : heroModel(this.i, HEROES[this.i].color, this.outfit); this.model = root; this.p = p; this.blade = thing('treesword'); this.blade.visible = false; p.sword.add(this.blade); this.paint = new Paint(root); this.root.add(root); root.rotation.x = LEAN;
     this.s.health = Math.min(this.s.health, this.maxHealth); this.guard = true; this.guardWait = 0;
   }
   wear(id) { if (!this.s.outfits.includes(id)) this.s.outfits.push(id); const more = id === 'ginger' && this.outfit !== 'ginger'; this.s.outfit = id; this.dress(); if (more) this.s.health += OUTFITS.ginger.health; this.game.fx.burst(this.x, 0.9, this.z, { n: 26, colors: [0xffc93c, 0xffffff, HEROES[this.i].color], speed: 3, up: 5 }); sfx('outfit'); this.cheer = 1; }
@@ -41,7 +44,7 @@ export class Player {
     if (this.down) { this.updateDown(dt, input); return; }
     const dir = input.dir, turn = this.dizzy > 0 ? -1 : 1, v = dir ? DIR[dir].map(n => n * turn) : [0, 0], icy = game.world.icy(this.x, this.z);
     // On ice you speed up and stop slowly. Everywhere else it is instant.
-    const grip = icy ? (this.outfit === 'explorer' ? 11 : 3.2) : 60, k = Math.min(1, grip * dt); this.vx += (v[0] * PLAYER.speed - this.vx) * k; this.vz += (v[1] * PLAYER.speed - this.vz) * k;
+    const grip = icy ? (this.outfit === 'explorer' ? 11 : 3.2) : 60, k = Math.min(1, grip * dt); this.vx += (v[0] * this.speed - this.vx) * k; this.vz += (v[1] * this.speed - this.vz) * k;
     if (dir && this.swing <= 0) this.angle = Math.atan2(v[0], v[1]);
     this.moving = !!dir;
     let dx = this.vx * dt, dz = this.vz * dt;
@@ -62,6 +65,7 @@ export class Player {
   }
   startDash() { this.dash = OUTFITS.reindeer.dashTime; this.dashWait = OUTFITS.reindeer.wait; this.safe = Math.max(this.safe, 0.4); this.bumped = new Set(); sfx('dash'); }
   attack() {
+    if (this.s.design && !(this.tree > 0)) { useWeapon(this); return; }
     this.swingWait = PLAYER.swordWait; this.swing = 0.2; this.flip = !this.flip; sfx('swing');
     const { game } = this, big = this.tree > 0 && ITEMS.treesword, reach = big ? big.reach : PLAYER.swordReach, wide = big ? big.radius : PLAYER.swordRadius, x = this.x + Math.sin(this.angle) * reach, z = this.z + Math.cos(this.angle) * reach; game.fx.slash(this.x, this.z, this.angle, this.flip);
     const damage = this.s.sword * (this.outfit === 'master' ? 1.2 : 1) * (big ? big.damage * this.s.power : 1); if (big) { game.fx.ring(x, z, wide, 0x4be07a, 0.25); game.fx.burst(x, 0.7, z, { n: 10, colors: [0x2a9d5a, 0x5fd08a, 0xffc93c, 0xe2273b], speed: 5, up: 3 }); }
@@ -101,7 +105,7 @@ export class Player {
     if (this.dash > 0) { p.body.rotation.x = 0.6; p.armL.rotation.x = p.armR.rotation.x = 1.2; }
     if (this.cheer > 0) { p.armL.rotation.x = p.armR.rotation.x = -2.8; p.body.position.y = Math.abs(Math.sin(this.cheer * 12)) * 0.25; }
     if (this.down) { p.body.position.y = -0.2; p.body.rotation.x = -0.35; p.legL.rotation.x = p.legR.rotation.x = -1.4; p.armL.rotation.x = p.armR.rotation.x = 0.3; p.head.rotation.z = Math.sin(this.downTime * 2) * 0.15; }
-    if (p.star) p.star.rotation.y += dt * 2;
+    if (p.star) p.star.rotation.y += dt * 2; if (this.s.design?.weapon === 'boomerang') p.sword.visible = !this.game.items.rangs.some(b => b.weapon && b.player === this);
     this.blade.visible = this.tree > 0 && (this.tree > 1 || Math.floor(this.tree * 8) % 2 === 0); this.stars.visible = this.dizzy > 0; this.stars.rotation.y += dt * 6;
     this.model.visible = this.down || this.safe <= 0 || this.safe > PLAYER.safeTime || Math.floor(this.safe * 14) % 2 === 0;
     this.bubble.visible = this.shield > 0 && (this.shield > 1 || Math.floor(this.shield * 8) % 2 === 0); this.halo.visible = this.outfit === 'guardian' && this.guard && !this.down;

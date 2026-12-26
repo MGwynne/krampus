@@ -31,6 +31,15 @@ To look around without touching the save: `?floor=3`, `&players=1`, `&outfit=gin
 `?ending=dark` for the film in the Tanglewood, and `?ending=krampus` for the last film of all.
 The voices of Master Santa and Krampus were made with `tools/make-voice.py` (espeak-ng), and are in `pip-and-pom/sound/`.
 
+### The Workshop
+
+🛠️ on the title screen. Make your own elves, monsters, bosses and levels by choosing parts, then play them with one or two
+players. It is separate from the story and never touches a saved game. Everything is saved on the device after every change.
+💾 saves a design to a file, and a level takes its monsters and its boss with it. 📂 opens a file, here or on another device.
+
+The choices are lists in `pip-and-pom/js/parts.js`: add a line there and it turns up in the Workshop. `makers.js` draws the
+parts, `weapons.js` and `monsters.js` say how they behave, `custom.js` draws the rooms, and `workshop.js` is the screens.
+
 # Krampus's Christmas Stronghold
 
 A five-floor Christmas dungeon game in Three.js, made to be rebuilt in MakeCode Arcade (or Scratch).

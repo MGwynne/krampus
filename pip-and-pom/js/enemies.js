@@ -17,9 +17,10 @@ export class Enemy {
   constructor(game, type, x, z, room, cfg = MINIONS[type]) {
     const m = game.mode; cfg = { ...cfg, hp: Math.round(cfg.hp * m.hp), damage: Math.max(1, Math.round(cfg.damage * m.damage)), speed: cfg.speed * m.speed, windup: cfg.windup * m.windup, rest: cfg.rest * m.rest };      // easy, normal, hard or extreme
     this.game = game; this.type = type; this.cfg = cfg; this.room = room; this.x = x; this.z = z; this.y = 0; this.hp = this.maxHp = cfg.hp; this.size = cfg.size || 1; this.radius = cfg.radius || RADIUS[cfg.family] * this.size;
-    const { root, p } = person(type); this.root = root; this.p = p; this.paint = new Paint(root); this.colors = COLORS[cfg.family]; this.angle = 0; this.walk = Math.random() * 6; this.cold = 0; this.pushX = this.pushZ = 0; this.blockWait = 0; this.blocking = 0; this.wait = 0.5 + Math.random();
+    const { root, p } = this.makeModel(); this.root = root; this.p = p; this.paint = new Paint(root); this.colors = cfg.colors || COLORS[cfg.family]; this.angle = 0; this.walk = Math.random() * 6; this.cold = 0; this.pushX = this.pushZ = 0; this.blockWait = 0; this.blocking = 0; this.wait = 0.5 + Math.random();
     this.state = 'sleep'; this.t = 0; this.pose(0);
   }
+  makeModel() { return person(this.type); }
   set(state) { this.state = state; this.t = 0; }
   // The nearest elf who is in this room and standing up.
   get target() { let best = null; for (const p of this.game.players) if (!p.down && this.game.world.roomAt(p.x, p.z) === this.room && (!best || dist(this, p) < dist(this, best))) best = p; return best; }
@@ -95,7 +96,7 @@ export class Enemy {
     p.body.rotation.x = wind ? -0.2 * wind : hit ? 0.35 : 0; p.body.rotation.z = this.moving ? s * 0.08 : 0; p.body.position.y = this.moving ? Math.abs(Math.cos(this.walk)) * 0.08 : 0;
     if (state === 'sleep') { p.body.rotation.x = 0.12 + s * 0.04; p.head.rotation.x = 0.25; if (p.armL) p.armL.rotation.x = p.armR.rotation.x = 0; } else p.head.rotation.x = 0;
     if (this.type === 'giftHop') { if (state === 'sleep') { p.head.rotation.x = 0; p.body.rotation.x = 0; p.body.position.y = -0.18; } else { p.head.rotation.x = -(wind ? 0.9 * wind : this.moving ? 0.25 + s * 0.2 : 0.2); p.body.position.y = this.moving ? Math.abs(s) * 0.22 : 0; } }      // asleep, it is only a present
-    if (p.legs && wind) { p.body.position.y = -0.12 * wind; p.jaw.rotation.x = 0.6 * wind; } if (p.tail) p.tail.rotation.z = Math.sin(this.walk * 1.5) * 0.3; if (['card', 'dream'].includes(this.cfg.family)) p.body.position.y = 0.12 + Math.sin(this.walk * 0.9) * 0.09;
+    if (p.legs && wind) { p.body.position.y = -0.12 * wind; if (p.jaw) p.jaw.rotation.x = 0.6 * wind; } if (p.tail) p.tail.rotation.z = Math.sin(this.walk * 1.5) * 0.3; if (['card', 'dream'].includes(this.cfg.family)) p.body.position.y = 0.12 + Math.sin(this.walk * 0.9) * 0.09;
     if (this.spin > 0) { this.spin -= dt * 2.2; p.body.rotation.y = this.spin * 12; } else p.body.rotation.y = 0;
     if (p.star) p.star.rotation.y += dt * (wind ? 14 : 1.5);
   }
