@@ -6,7 +6,7 @@
 // Name: the file, and what we want from it. They are fetched in this order.
 const PARTS = {
   live: ['coder', 'LiveCode'], shop: ['workshop', 'Workshop'], skit: ['skits', 'Skit'], ending: ['ending', 'Ending'],
-  house: ['house', 'House'], duel: ['duel', 'Duel'], brothers: ['brothers', 'Brothers'], sleigh: ['sleigh', 'Sleigh'], tower: ['tower', 'Tower'], mask: ['mask', 'Mask'], baddie: ['baddies', 'Baddies'], castle: ['castle', 'Castle'], catapult: ['catapult', 'Siege'], sack: ['sack', 'Sack'],
+  house: ['house', 'House'], duel: ['duel', 'Duel'], brothers: ['brothers', 'Brothers'], eve: ['eve', 'Eve'], sleigh: ['sleigh', 'Sleigh'], tower: ['tower', 'Tower'], mask: ['mask', 'Mask'], baddie: ['baddies', 'Baddies'], castle: ['castle', 'Castle'], catapult: ['catapult', 'Siege'], sack: ['sack', 'Sack'],
   hack: ['hack', 'Hack'], dark: ['darkfilm', 'DarkFilm'], final: ['finalfilm', 'FinalFilm'], glitch: ['glitch', 'Glitch'], spain: ['spain', 'Spain'], ghost: ['ghost', 'Ghost'], home: ['santahome', 'SantaHome'], photos: ['photos', 'Photos'], robots: ['robots', 'Robots'], control: ['control', 'Control'],
 };
 const got = {}, box = () => document.getElementById('loading');

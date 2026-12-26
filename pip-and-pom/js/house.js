@@ -12,7 +12,7 @@ import { percent } from './safe.js';
 import { gallery } from './drawn.js';
 import { sfx, music } from './audio.js';
 
-const SONGS = ['title', 'dungeon', 'boss', 'victory', 'dark', 'glitch', 'ghost', 'spain'], PRIZE = { duel: 'snowball', brothers: 'pillow', sleigh: 'bell', tower: 'arch', mask: 'mask', baddie: 'giant', sack: 'present', castle: 'bigball', hack: 'computer' };
+const SONGS = ['title', 'dungeon', 'boss', 'victory', 'dark', 'glitch', 'ghost', 'spain'], PRIZE = { duel: 'snowball', brothers: 'pillow', eve: 'nightcap', sleigh: 'bell', tower: 'arch', mask: 'mask', baddie: 'giant', sack: 'present', castle: 'bigball', hack: 'computer' };
 export class House extends Extra {
   wardrobe = true;
   start() {

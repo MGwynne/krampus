@@ -1,0 +1,18 @@
+// Pip & Pom: Christmas Eve, the quiet ride. Nothing can go wrong in it, and that is what is tested here.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { launch, BASE } from './browser.mjs';
+const b = await launch(); test.after(() => b.close());
+const setup = () => { window.g = window.pippom; window.step = s => { for (let i = 0; i < s * 60; i++) g.step(1 / 60); }; window.tap = (i, a) => { g.input.press(i, a); step(1 / 60); g.input.of(i).release(a); }; };
+const check = (name, path, fn) => test(name, async () => {
+  const c = await b.newContext({ viewport: { width: 1000, height: 700 } }), p = await c.newPage(), errors = []; p.setDefaultTimeout(12000); p.on('pageerror', e => errors.push(e.stack));
+  try { await p.goto(`${BASE}/pip-and-pom/?manual${path}`); await p.waitForFunction(() => window.pippom?.ending); await p.evaluate(setup); await fn(p); assert.deepEqual(errors, []); } finally { await c.close(); }
+});
+const LOOK = process.env.LOOK, shot = async (p, n) => { if (LOOK) { await p.evaluate(() => { for (let i = 0; i < 6; i++) g.draw(0.05); }); await p.screenshot({ path: LOOK + n + '.png' }); } };
+check('one player who never steers, and only taps now and then, gets everybody a present', '&game=eve&players=1&cat', async p => {
+  await p.evaluate(() => step(3)); await shot(p, 'eve-1'); const r = await p.evaluate(() => { const N = g.ending; let t = 0; while (N.done < 6 && t < 300) { tap(0, 'attack'); step(1.2); t += 1.2; } return [N.done >= 6, t]; }); assert.ok(r[0], String(r)); await shot(p, 'eve-2'); await p.evaluate(() => { tap(0, 'attack'); step(0.5); }); await shot(p, 'eve-3');
+  const e = await p.evaluate(() => { const N = g.ending; let t = 0, bear = false; while (N.done < 11 && t < 300) { tap(0, 'attack'); step(1); t++; bear ||= N.houses.some(h => h.last); } step(1.5); return [N.done, t, bear]; }); assert.ok(e[0] >= 11 && e[2], String(e)); await p.evaluate(() => { const N = g.ending, h = () => N.houses.find(q => q.last && !q.got); for (let i = 0; i < 400 && h() && h().g.position.z < -9; i++) step(0.1); }); await shot(p, 'eve-4'); await p.evaluate(() => { const N = g.ending; for (let i = 0; i < 60 && N.done < 12; i++) { tap(0, 'attack'); step(1); } step(4); for (let i = 0; i < 40 && !N.bed; i++) step(0.2); step(3); }); await shot(p, 'eve-5');
+  const w = await p.evaluate(() => { for (let i = 0; i < 40 && g.state !== 'victory'; i++) step(0.5); return [g.state, document.getElementById('win-title').textContent, document.getElementById('win-text').textContent]; }); assert.deepEqual(w, ['victory', 'Good night!', '🌙 Your first quiet night']); await shot(p, 'eve-6');
+});
+check('somebody who drops nothing at all just goes on flying, and every present dropped too early gets a parachute', '&game=eve&players=2', async p => {
+  const r = await p.evaluate(() => { const N = g.ending; step(1); g.input.press(0, 'left'); N.houses.forEach(h => { h.x += 0; }); tap(1, 'attack'); const early = N.falls.length === 1 && !N.falls[0].h; step(60); g.input.of(0).release('left'); return { early, done: N.done, state: g.state, more: N.houses.some(h => !h.got && h.g.position.z < -5), few: N.houses.length < 9 && N.street.length < 80, x: Math.abs(N.x) <= 4.61 }; }); assert.deepEqual(r, { early: true, done: 0, state: 'ending', more: true, few: true, x: true }); await shot(p, 'eve-two');
+  await p.evaluate(() => { document.getElementById('btn-pause').click(); }); assert.equal(await p.evaluate(() => g.state + g.open), 'pausedpause'); await p.evaluate(() => { g.pause(false); step(1); }); assert.equal(await p.evaluate(() => g.state), 'ending');
+});

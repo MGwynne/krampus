@@ -67,7 +67,7 @@ Winning the story opens extra games (`extras.js` has the list), on the title pag
 
 | When | Games |
 |---|---|
-| 1st win | 🏠 Your house, ❄️ Snowball fight, 🥊 Brothers' ring: one of you is an elf and the other is any boss you have beaten, with pillows (and the Giant Pet spell, on floor 4 of the next go) |
+| 1st win | 🏠 Your house, ❄️ Snowball fight, 🥊 Brothers' ring: one of you is an elf and the other is any boss you have beaten, with pillows, 🌙 Christmas Eve: a quiet ride before bed, with no baddies and no hurry (and the Giant Pet spell, on floor 4 of the next go) |
 | 2nd | 🛷 Sleigh chase, 🗼 Endless tower |
 | 3rd | 🎭 The Mask, 💻 Hacker Elves |
 | Krampus is beaten | 😈 Baddie Mode, 🏰 Krampus's Castle (tower defence), 🎅 The real Santa |
@@ -75,7 +75,7 @@ Winning the story opens extra games (`extras.js` has the list), on the title pag
 In Hacker Elves every computer has a small program with mistakes in it, and you have to mend all three to win (`hackcode.js`: steps, a loop, and if/else). Krampus's Castle starts with a catapult (`catapult.js`). Its snake does not stand still: it goes back and forth along the path and bites every elf it touches.
 
 Each has its own file, and little films before and after it (`skits.js`). The films, and the three big ones of the story, change every time you see them, and your cat is in them. The title page comes up first; then `later.js` downloads the Workshop, films, games and voices in the background (or at once, if you open one).
-To look at one without touching a saved game: `?game=castle&players=1&cat` (`house`, `duel`, `brothers`, `sleigh`, `tower`, `mask`, `hack`, `baddie`, `catapult`, `castle`, `sack`). `&take=2` shows the films as they are the third time, also with `?ending`.
+To look at one without touching a saved game: `?game=castle&players=1&cat` (`house`, `duel`, `brothers`, `eve`, `sleigh`, `tower`, `mask`, `hack`, `baddie`, `catapult`, `castle`, `sack`). `&take=2` shows the films as they are the third time, also with `?ending`.
 
 ### Robot Wars
 

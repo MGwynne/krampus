@@ -140,7 +140,10 @@ const JOY = 'D5:2 C#5:1.5 B4:0.5 A4:3 G4 F#4:2 E4:2 D4:3 A4 B4:3 B4 C#5:3 C#5 D5
 const CREEP = 'D4:1.5 F4:0.5 E4 A3 C4:1.5 Bb3:0.5 A3:2 D4 E4 F4 G#4 A4:3 -:1 Bb4:1.5 A4:0.5 F4 D4 E4:1.5 F4:0.5 C#4:2 D4 A3 F4 E4 D4:3 -:1';
 // Made up for the Spanish world: four steps down, the way a guitar player from the south likes it.
 const OLE = 'E5:0.5 F5:0.5 E5 D5:0.5 C5:0.5 A4:2 A4:0.5 B4:0.5 C5 B4:0.5 A4:0.5 G4:2 F4:0.5 G4:0.5 A4 C5:0.5 B4:0.5 A4 G4 G#4:0.5 A4:0.5 B4 G#4 E4:2 E5:0.5 E5:0.5 G5 F5:0.5 E5:0.5 F5 E5 D5:0.5 E5:0.5 F5 E5:0.5 D5:0.5 E5 D5 C5:0.5 D5:0.5 E5 D5:0.5 C5:0.5 D5 C5 B4:0.5 C5:0.5 D5 C5:0.5 B4:0.5 E4:2';
+// Silent Night, as slow as somebody falling asleep
+const SILENT = 'G4:1.5 A4:0.5 G4 E4:3 G4:1.5 A4:0.5 G4 E4:3 D5:2 D5 B4:3 C5:2 C5 G4:3 ' + 'A4:2 A4 C5:1.5 B4:0.5 A4 G4:1.5 A4:0.5 G4 E4:3 '.repeat(2) + 'D5:2 D5 F5:1.5 D5:0.5 B4 C5:3 E5:3 C5 G4 E4 G4:1.5 F4:0.5 D4 C4:3 -:3';
 const SONGS = {
+  night:   { tune: parse(SILENT), bass: parse(('C3 G3 E3 '.repeat(4) + 'G2 D3 B3 '.repeat(2) + 'C3 G3 E3 '.repeat(2) + ('F2 C3 A3 '.repeat(2) + 'C3 G3 E3 '.repeat(2)).repeat(2) + 'G2 D3 B3 '.repeat(2) + 'C3 G3 E3 '.repeat(3) + 'G2 D3 B3 ' + 'C3 G3 E3 '.repeat(2))), beat: 0.56, wave: 'triangle' },
   spain:   { tune: parse(OLE), bass: parse('A2 E3:0.5 E3:0.5 A2 E3 G2 D3:0.5 D3:0.5 G2 D3 F2 C3:0.5 C3:0.5 F2 C3 E2 B2:0.5 B2:0.5 E2 G#2'), beat: 0.33, wave: 'triangle' },
   // Jingle Bells, but somebody has dropped it
   glitch:  { tune: parse(JINGLE.replace(/B4/g, 'Bb4').replace(/E5/g, 'Eb5').replace(/A4/g, 'G#4')), bass: parse('G2:0.5 G3:0.5 G2:0.5 G3:0.5 G2:0.5 G3:0.5 F2:0.5 F3:0.5 Eb2:0.5 Eb3:0.5 Eb2:0.5 Eb3:0.5 D2:0.5 D3:0.5 D2:0.5 F#3:0.5'), beat: 0.24, wave: 'square' },
