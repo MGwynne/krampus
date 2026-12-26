@@ -3,22 +3,23 @@
 // Each function returns { root, p }: p holds the parts that move (arms, legs, head...).
 // ---------------------------------------------------------------------------
 import * as T from '../../game/lib/three.module.js';
-import { add as shape, pivot, candyCane, gift, heartShape, peppermint, key as goldKey } from '../../game/js/models.js';
+import { add as shape, pivot, candyCane, gift, heartShape, peppermint, key as goldKey, BUILD } from '../../game/js/models.js';
 import { copyOf } from './build.js';
+import { PEOPLE2, SMALL } from './creatures.js';
 
 // Little shapes need fewer sides: nobody can see the difference, and the tablet has less to draw.
-function add(g, kind, size, color, pos, o) {
+export function add(g, kind, size, color, pos, o) {
   const q = [...size], r = size[0]; if (kind === 'sph') q[1] = r < 0.06 ? 7 : r < 0.12 ? 10 : 16; if (kind === 'cyl') q[3] = r < 0.1 ? 8 : size[3] || 16; if (kind === 'cone') q[2] = Math.min(size[2] || 14, r < 0.1 ? 7 : 16);
   if (kind === 'box' && Math.min(q[0], q[1], q[2]) < 0.08) return shape(g, 'raw', q.slice(0, 3), color, pos, o);
   return shape(g, kind, q, color, pos, o);
 }
 const RED = 0xe2273b, GREEN = 0x23a558, WHITE = 0xffffff, SNOW = 0xf6fbff, GOLD = 0xffc93c, SKIN = 0xffd2ad, INK = 0x2a1a2e, BROWN = 0x8a5a34, BLACK = 0x2a2530, PINK = 0xff9c94;
 const SIDES = [-1, 1];
-const start = () => { const root = new T.Group(); return { root, p: { body: pivot(root) } }; };
-const sized = (m, s) => { m.p.body.scale.setScalar(s); return m; };
+export const start = () => { const root = new T.Group(); return { root, p: { body: pivot(root) } }; };
+export const sized = (m, s) => { m.p.body.scale.setScalar(s); return m; };
 
 // Big friendly eyes with a sparkle. cross = grumpy eyebrows.
-function face(head, z, { y = 0.02, gap = 0.12, r = 0.07, cross = 0, mouth = 'smile', cheeks = true, brow = 0x6b3a1e } = {}) {
+export function face(head, z, { y = 0.02, gap = 0.12, r = 0.07, cross = 0, mouth = 'smile', cheeks = true, brow = 0x6b3a1e } = {}) {
   for (const s of SIDES) {
     add(head, 'sph', [r, 14], INK, [s * gap, y, z], { scale: [0.85, 1.15, 0.5] });
     add(head, 'sph', [r * 0.36, 8], WHITE, [s * gap + r * 0.28, y + r * 0.45, z + r * 0.42], { glow: 1 });
@@ -30,12 +31,12 @@ function face(head, z, { y = 0.02, gap = 0.12, r = 0.07, cross = 0, mouth = 'smi
 }
 const beard = (head, z, s = 1, color = WHITE) => { for (const [x, y, r] of [[0, -0.2, 0.17], [-0.13, -0.13, 0.12], [0.13, -0.13, 0.12], [0, -0.33, 0.11], [-0.2, -0.03, 0.08], [0.2, -0.03, 0.08]]) add(head, 'sph', [r * s, 12], color, [x * s, y * s, z]); };
 const moustache = (head, y, z, s = 1) => { for (const k of SIDES) add(head, 'sph', [0.085 * s, 10], WHITE, [k * 0.075 * s, y, z], { scale: [1.35, 0.7, 0.7], rot: [0, 0, -k * 0.35] }); };
-function santaHat(p, y, s = 1, color = RED) {
+export function santaHat(p, y, s = 1, color = RED) {
   p.hat = pivot(p.head, 0, y, -0.02);
   add(p.hat, 'tor', [0.26 * s, 0.07 * s], WHITE, [0, 0, 0], { rot: [Math.PI / 2, 0, 0] });
   add(p.hat, 'cone', [0.27 * s, 0.36 * s, 16], color, [0, 0.17 * s, 0]); add(p.hat, 'cone', [0.13 * s, 0.3 * s, 12], color, [0.1 * s, 0.34 * s, 0], { rot: [0, 0, -1.1] }); add(p.hat, 'sph', [0.09 * s, 12], WHITE, [0.25 * s, 0.36 * s, 0]);
 }
-function legs(p, { gap = 0.13, y = 0.32, trouser = GREEN, boot = BROWN, big = 1, curl = 0 }) {
+export function legs(p, { gap = 0.13, y = 0.32, trouser = GREEN, boot = BROWN, big = 1, curl = 0 }) {
   for (const s of SIDES) {
     const leg = pivot(p.body, s * gap, y, 0); p[s < 0 ? 'legL' : 'legR'] = leg;
     add(leg, 'cyl', [0.08 * big, 0.09 * big, y * 0.6, 12], trouser, [0, -y * 0.3, 0]); add(leg, 'box', [0.2 * big, 0.15 * big, 0.3 * big, 0.06 * big], boot, [0, -y + 0.075 * big, 0.04 * big]);
@@ -142,11 +143,11 @@ function toyElf(kind, big = false) {
 }
 export function bauble(r = 0.2, color = RED) { const g = new T.Group(); add(g, 'sph', [r, 16], color); add(g, 'tor', [r * 0.98, r * 0.12], GOLD, [0, 0, 0], { rot: [Math.PI / 2, 0, 0] }); add(g, 'cyl', [r * 0.25, r * 0.25, r * 0.3, 10], GOLD, [0, r * 1.05, 0]); return g; }
 
-function snowman(kind, big = false) {
-  const m = start(), { p } = m, SCARF = { throw: RED, ice: 0x3d7be0, shield: GREEN, big: RED }[kind], blue = kind === 'ice' ? 0xd2ecff : SNOW;
+export function snowman(kind, big = false) {
+  const m = start(), { p } = m, SCARF = { throw: RED, ice: 0x3d7be0, shield: GREEN, big: RED, pal0: 0xff8a1f, pal1: 0x2f8bff }[kind], nice = kind.startsWith('pal'), blue = kind === 'ice' ? 0xd2ecff : SNOW;
   add(p.body, 'sph', [0.4, 20], blue, [0, 0.34, 0], { scale: [1, 0.88, 1] }); p.chest = pivot(p.body, 0, 0.8, 0); add(p.chest, 'sph', [0.29, 18], blue); for (const y of [-0.08, 0.05]) add(p.chest, 'sph', [0.04, 8], BLACK, [0, y, 0.28]);
   p.head = pivot(p.body, 0, 1.2, 0); add(p.head, 'sph', [0.27, 20], blue); add(p.head, 'tor', [0.2, 0.07], SCARF, [0, -0.2, 0], { rot: [Math.PI / 2, 0, 0] }); add(p.head, 'box', [0.12, 0.28, 0.06, 0.02], SCARF, [0.14, -0.34, 0.2], { rot: [-0.2, 0, 0.2] });
-  face(p.head, 0.235, { y: 0.06, gap: 0.1, r: 0.055, cross: -0.4, brow: BLACK, mouth: '' }); for (let i = -2; i <= 2; i++) add(p.head, 'sph', [0.02, 6], BLACK, [i * 0.045, -0.11 + Math.abs(i) * 0.016, 0.245]);
+  face(p.head, 0.235, { y: 0.06, gap: 0.1, r: 0.055, cross: nice ? 0 : -0.4, brow: BLACK, mouth: '' }); for (let i = -2; i <= 2; i++) add(p.head, 'sph', [0.02, 6], BLACK, [i * 0.045, -0.11 + Math.abs(i) * 0.016 * (nice ? 1.6 : 1), 0.245]);
   p.nose = pivot(p.head, 0, -0.01, 0.25); add(p.nose, 'cone', [0.05, 0.3, 10], 0xff8a1f, [0, 0, 0.12], { rot: [Math.PI / 2, 0, 0] });
   p.hat = pivot(p.head, 0, 0.2, -0.03);
   if (kind === 'ice') for (let i = 0; i < 7; i++) { const a = i / 7 * 6.28; add(p.hat, 'cone', [0.055, 0.26, 5], 0x8fdcff, [Math.sin(a) * 0.17, 0.08, Math.cos(a) * 0.17]); }
@@ -209,8 +210,9 @@ const PEOPLE = {
   snowThrow: () => snowman('throw'), snowIce: () => snowman('ice'), snowShield: () => snowman('shield'),
   treeBauble: () => tree('bauble'), treeStar: () => tree('star'), treeSpin: () => tree('spin'),
   megaElf: () => sized(toyElf('mega', true), 2.3), smallSanta, snowman: () => sized(snowman('big', true), 2.1), reindeer, masterSanta,
+  krampus: () => BUILD.krampus(),         // Krampus is borrowed from the other game
 };
-export const person = type => copyOf(type, PEOPLE[type]);
+export const person = type => copyOf(type, PEOPLE[type] || PEOPLE2[type]);
 
 // ----------------------------------------------------------- small things ---
 const lying = g => { const o = new T.Group(); g.rotation.x = Math.PI / 2; o.add(g); return o; };
@@ -224,7 +226,7 @@ const THINGS = {
   hat: () => { const g = new T.Group(); add(g, 'cone', [0.4, 0.6, 16], RED, [0, 0.3, 0]); add(g, 'tor', [0.4, 0.11], WHITE, [0, 0, 0], { rot: [Math.PI / 2, 0, 0] }); add(g, 'sph', [0.14, 12], WHITE, [0, 0.62, 0]); return g; },
   sleigh, arch: () => { const g = new T.Group(); for (const s of SIDES) { const c = candyCane(1.5, 0.13); c.rotation.x = -Math.PI / 2; c.rotation.z = -s * Math.PI / 2; c.position.set(s * 1.1, 0, 0); g.add(c); } const st = star(new T.Group(), 0.4, GOLD, 1); st.position.y = 2.1; g.add(st); return g; },
 };
-export const thing = name => copyOf('thing-' + name, () => ({ root: THINGS[name](), p: {} })).root;
+export const thing = name => copyOf('thing-' + name, () => ({ root: (THINGS[name] || SMALL[name])(), p: {} })).root;
 
 // A treasure chest: five planks make a hollow box, and the lid is a thin curved shell, hollow too.
 // "full" heaps it up with treats, for the film at the end.

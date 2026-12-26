@@ -10,11 +10,12 @@ import { LEAN } from './player.js';
 import { dist, angleTo, turnTo, inside } from '../../game/js/actor.js';
 import { sfx } from './audio.js';
 
-const COLORS = { santa: [0xe2273b, 0xffffff], elf: [0x8a4fd1, 0xffc93c], snowman: [0xffffff, 0xbfe4ff], tree: [0x1f9a4c, 0xffc93c] };
-const RADIUS = { santa: 0.42, elf: 0.38, snowman: 0.45, tree: 0.48 };
+const COLORS = { santa: [0xe2273b, 0xffffff], elf: [0x8a4fd1, 0xffc93c], snowman: [0xffffff, 0xbfe4ff], tree: [0x1f9a4c, 0xffc93c], gift: [0x8c4fd1, 0xffc93c], card: [0xfff6e0, 0xe2273b], thorn: [0x5c4658, 0xb3202f], puff: [0x3d1c30, 0xb3202f], dream: [0xc9bfa6, 0xb3202f] };
+const RADIUS = { santa: 0.42, elf: 0.38, snowman: 0.45, tree: 0.48, gift: 0.42, card: 0.4, thorn: 0.4, puff: 0.42, dream: 0.4 };
 
 export class Enemy {
   constructor(game, type, x, z, room, cfg = MINIONS[type]) {
+    const m = game.mode; cfg = { ...cfg, hp: Math.round(cfg.hp * m.hp), damage: Math.max(1, Math.round(cfg.damage * m.damage)), speed: cfg.speed * m.speed, windup: cfg.windup * m.windup, rest: cfg.rest * m.rest };      // easy, normal, hard or extreme
     this.game = game; this.type = type; this.cfg = cfg; this.room = room; this.x = x; this.z = z; this.y = 0; this.hp = this.maxHp = cfg.hp; this.size = cfg.size || 1; this.radius = cfg.radius || RADIUS[cfg.family] * this.size;
     const { root, p } = person(type); this.root = root; this.p = p; this.paint = new Paint(root); this.colors = COLORS[cfg.family]; this.angle = 0; this.walk = Math.random() * 6; this.cold = 0; this.pushX = this.pushZ = 0; this.blockWait = 0; this.blocking = 0; this.wait = 0.5 + Math.random();
     this.state = 'sleep'; this.t = 0; this.pose(0);
@@ -25,19 +26,23 @@ export class Enemy {
 
   update(dt) {
     this.paint.update(dt);
-    if (this.cold > 0) { this.cold -= dt; if (this.warning) this.cancel(); if (this.cold <= 0) this.paint.freeze(false); this.slide(dt); return; }
+    if (this.cold > 0) { this.cold -= dt; if (this.warning || this.state === 'leap') this.cancel(); if (this.cold <= 0) this.paint.freeze(false); this.slide(dt); return; }
     this.t += dt; this.wait -= dt; this.blockWait -= dt; this.blocking -= dt; this.moving = false;
     const who = this.target; if (this.state !== 'sleep') this.think(dt, who);
     this.slide(dt); this.stayHome(); this.pose(dt);
   }
   think(dt, who) {
     const { cfg } = this;
+    if (this.state === 'leap') {                                                          // in the air, from here to the marked spot
+      const k = Math.min(1, this.t / 0.38), l = this.leap; this.y = Math.sin(k * Math.PI) * 1.1; const x = l.x + (this.shape.x - l.x) * k, z = l.z + (this.shape.z - l.z) * k; if (!this.game.world.blocked(x, z, this.radius * 0.9)) { this.x = x; this.z = z; }
+      if (k === 1) { this.y = 0; this.game.strike(this.shape, cfg.damage, this); sfx('land'); this.game.fx.ring(this.x, this.z, cfg.blast, 0xffffff); this.game.fx.burst(this.x, 0.1, this.z, { n: 8, colors: this.colors, speed: 3, up: 2 }); this.set('rest'); } return;
+    }
     if (this.state === 'rest') { if (this.t > cfg.rest) this.set('walk'); return; }
-    if (this.state === 'windup') { if (cfg.brain !== 'spin' && who && this.t < this.time * 0.5 && cfg.brain === 'shoot') this.angle = turnTo(this.angle, angleTo(this, who), dt * 8); if (this.t >= this.time) { this.act(who); this.set('rest'); } return; }
+    if (this.state === 'windup') { if (cfg.brain !== 'spin' && cfg.brain !== 'pounce' && who && this.t < this.time * 0.5 && cfg.brain === 'shoot') this.angle = turnTo(this.angle, angleTo(this, who), dt * 8); if (this.t >= this.time) { this.act(who); this.set(cfg.brain === 'pounce' ? 'leap' : 'rest'); } return; }
     if (!who) { this.moving = false; return; }
-    const d = dist(this, who), far = cfg.brain === 'swing' ? 0.95 + this.radius : cfg.brain === 'spin' ? cfg.blast * 0.75 : 5.2;
-    if (cfg.brain === 'swing' || cfg.brain === 'spin') { if (d > far) this.go(angleTo(this, who), cfg.speed, dt); else if (this.wait <= 0) this.windup(who); }
-    else { if (d > far) this.go(angleTo(this, who), cfg.speed, dt); else if (d < 2.6) this.go(angleTo(who, this), cfg.speed, dt); else this.angle = turnTo(this.angle, angleTo(this, who), dt * 6); if (d < 7.5 && this.wait <= 0) this.windup(who); }
+    const d = dist(this, who), far = cfg.brain === 'pounce' ? cfg.leap * 0.85 : cfg.brain === 'swing' ? 0.95 + this.radius : cfg.brain === 'spin' ? cfg.blast * 0.75 : 5.2;
+    if (['swing', 'spin', 'pounce'].includes(cfg.brain)) { if (d > far) this.go(angleTo(this, who), cfg.speed, dt); else if (this.wait <= 0) this.windup(who); }
+    else { if (d > far) this.go(angleTo(this, who), cfg.speed, dt); else if (d < 2.6) this.go(angleTo(who, this), cfg.speed, dt); else if (cfg.circles) this.go(angleTo(this, who) + 1.5, cfg.speed * 0.8, dt); else this.angle = turnTo(this.angle, angleTo(this, who), dt * 6); if (d < 7.5 && this.wait <= 0) this.windup(who); }
   }
   go(angle, speed, dt) {
     this.moving = true; this.angle = turnTo(this.angle, angle, dt * 8);
@@ -48,17 +53,19 @@ export class Enemy {
   windup(who) {
     const { cfg } = this; this.set('windup'); this.time = cfg.windup; this.angle = angleTo(this, who); const reach = this.radius + 0.6;
     if (cfg.brain === 'swing') this.shape = { x: this.x + Math.sin(this.angle) * reach, z: this.z + Math.cos(this.angle) * reach, r: 0.75 * Math.max(0.8, this.size) };
+    else if (cfg.brain === 'pounce') { const d = Math.min(dist(this, who), cfg.leap, this.game.world.reach(this.x, this.z, this.angle, this.radius, cfg.leap)); this.shape = { x: this.x + Math.sin(this.angle) * d, z: this.z + Math.cos(this.angle) * d, r: cfg.blast }; }
     else if (cfg.brain === 'spin') this.shape = { x: this.x, z: this.z, r: cfg.blast };
     else { this.shape = null; return; }
-    this.warning = this.game.fx.warn(this.shape, this.time); this.game.dangers.push({ s: this.shape, end: this.game.clock + this.time, by: this });
+    this.warning = this.game.fx.warn(this.shape, this.time); this.game.dangers.push({ s: this.shape, end: this.game.clock + this.time + (cfg.brain === 'pounce' ? 0.38 : 0), by: this });
   }
-  cancel() { this.warning?.remove(); this.warning = null; this.game.dangers = this.game.dangers.filter(d => d.by !== this); if (this.state === 'windup') this.set('rest'); }
+  cancel() { this.warning?.remove(); this.warning = null; this.game.dangers = this.game.dangers.filter(d => d.by !== this); this.y = 0; if (['windup', 'leap'].includes(this.state)) this.set('rest'); }
   act(who) {
     const { cfg, game } = this; this.warning = null; this.wait = 0.2;
+    if (cfg.brain === 'pounce') { this.leap = { x: this.x, z: this.z }; sfx(cfg.family === 'thorn' ? 'bark' : 'dash'); }
     if (cfg.brain === 'swing') { game.strike(this.shape, cfg.damage, this); sfx('swing'); }
     if (cfg.brain === 'spin') { game.strike(this.shape, cfg.damage, this); sfx('spin'); this.spin = 1; game.fx.burst(this.x, 0.5, this.z, { n: 26, colors: [0x5fae35, 0x9bd35a], speed: 7, up: 2, size: 0.07 }); }
-    if (cfg.brain === 'lob' && who) game.items.lob({ from: this, to: who, model: cfg.what, r: cfg.blast, damage: cfg.damage, snow: cfg.snow, ice: cfg.ice, time: 1.15 });
-    if (cfg.brain === 'shoot') { const n = cfg.fan || 1; for (let i = 0; i < n; i++) game.items.shoot({ from: this, angle: this.angle + (i - (n - 1) / 2) * 0.5, speed: cfg.shotSpeed, model: cfg.what, damage: cfg.damage, snow: cfg.snow, bounces: cfg.bounces }); }
+    if (cfg.brain === 'lob' && who) for (let i = 0; i <= game.mode.shots; i++) { const a = Math.random() * 6.283, miss = i ? 2 : 0; game.items.lob({ from: this, to: { x: who.x + Math.sin(a) * miss, z: who.z + Math.cos(a) * miss }, model: cfg.what, r: cfg.blast, damage: cfg.damage, snow: cfg.snow, ice: cfg.ice, time: 1.15 }); }
+    if (cfg.brain === 'shoot') { const n = (cfg.fan || 1) + game.mode.shots; for (let i = 0; i < n; i++) game.items.shoot({ from: this, angle: this.angle + (i - Math.floor((n - 1) / 2)) * 0.5, speed: cfg.shotSpeed, model: cfg.what, damage: cfg.damage, snow: cfg.snow, bounces: cfg.bounces, dizzy: cfg.dizzy }); }
   }
   hurt(damage, how, fromX, fromZ, push = 5) {
     if (this.state === 'dying' || this.invincible) return;
@@ -82,9 +89,13 @@ export class Enemy {
     root.position.set(this.x, this.y, this.z); root.rotation.x = LEAN; root.scale.setScalar(this.size); root.rotation.y = turnTo(root.rotation.y, this.angle, dt * 12);
     this.walk += dt * (this.moving ? 10 : 2.3); const s = Math.sin(this.walk), go = this.moving ? 0.6 : 0;
     if (p.legL) { p.legL.rotation.x = s * go; p.legR.rotation.x = -s * go; }
-    p.armL.rotation.x = this.blocking > 0 ? -1.5 : -s * go; p.armR.rotation.x = wind ? -2.7 * Math.min(1, wind * 1.7) : hit ? -0.4 : s * go - 0.2;
+    if (p.legs) p.legs.forEach((l, i) => { l.rotation.x = state === 'leap' ? (i < 2 ? -1.1 : 1.1) : s * go * 1.3 * (i % 3 ? -1 : 1); });
+    if (p.wingL) { const flap = state === 'sleep' ? 1.2 : 0.35 + Math.sin(this.walk * 2.2) * (this.cfg.family === 'card' ? 0.3 : 0.5) + wind * 0.4; p.wingL.rotation.y = -flap; p.wingR.rotation.y = flap; }
+    if (p.armL) { p.armL.rotation.x = this.blocking > 0 ? -1.5 : -s * go; p.armR.rotation.x = wind ? -2.7 * Math.min(1, wind * 1.7) : hit ? -0.4 : s * go - 0.2; }
     p.body.rotation.x = wind ? -0.2 * wind : hit ? 0.35 : 0; p.body.rotation.z = this.moving ? s * 0.08 : 0; p.body.position.y = this.moving ? Math.abs(Math.cos(this.walk)) * 0.08 : 0;
-    if (state === 'sleep') { p.body.rotation.x = 0.12 + s * 0.04; p.head.rotation.x = 0.25; p.armL.rotation.x = p.armR.rotation.x = 0; } else p.head.rotation.x = 0;
+    if (state === 'sleep') { p.body.rotation.x = 0.12 + s * 0.04; p.head.rotation.x = 0.25; if (p.armL) p.armL.rotation.x = p.armR.rotation.x = 0; } else p.head.rotation.x = 0;
+    if (this.type === 'giftHop') { if (state === 'sleep') { p.head.rotation.x = 0; p.body.rotation.x = 0; p.body.position.y = -0.18; } else { p.head.rotation.x = -(wind ? 0.9 * wind : this.moving ? 0.25 + s * 0.2 : 0.2); p.body.position.y = this.moving ? Math.abs(s) * 0.22 : 0; } }      // asleep, it is only a present
+    if (p.legs && wind) { p.body.position.y = -0.12 * wind; p.jaw.rotation.x = 0.6 * wind; } if (p.tail) p.tail.rotation.z = Math.sin(this.walk * 1.5) * 0.3; if (['card', 'dream'].includes(this.cfg.family)) p.body.position.y = 0.12 + Math.sin(this.walk * 0.9) * 0.09;
     if (this.spin > 0) { this.spin -= dt * 2.2; p.body.rotation.y = this.spin * 12; } else p.body.rotation.y = 0;
     if (p.star) p.star.rotation.y += dt * (wind ? 14 : 1.5);
   }

@@ -1,0 +1,52 @@
+// ---------------------------------------------------------------------------
+// dark.js: the dark door on floor 4, the lanterns, and the things that come out of the ground
+// (tendrils in the Tanglewood) or fall from the sky (icicles, on Extreme).
+// ---------------------------------------------------------------------------
+import * as T from '../../game/lib/three.module.js';
+import { TENDRILS, STORM, HEROES } from './config.js';
+import { MAIN } from './floors.js';
+import { thing } from './models.js';
+import { sfx } from './audio.js';
+
+// The clue: two little roots poke out of the snow by the wall. Every few seconds a purple crack flickers
+// there, and it whispers when an elf comes close. No arrow points at it. Look closer and it opens.
+export function addDoor(game, m) {
+  const put = (name, z, y = 0) => { const o = thing(name); o.position.set(m.x, y, z); game.scene.add(o); game.extras.push(o); return o; };
+  const sprout = put('sprout', m.z - 0.3), crack = put('crack', m.z - 0.38, 0.1), door = { x: m.x, z: m.z, room: m.room, open: false, secret: true, range: 1.45, t: 0 }; let ring = null, swirl = null;
+  door.tick = dt => {
+    door.t += dt; const beat = door.t % 4.6, near = Math.min(...game.players.map(p => Math.hypot(p.x - m.x, p.z - m.z)));
+    crack.visible = !door.open && (beat < 0.12 || (beat > 0.25 && beat < 0.7) || (beat > 0.8 && beat < 0.9)); sprout.rotation.z = Math.sin(door.t * 2) * 0.12;
+    if (!door.open && beat < dt && near < 5) sfx('whisper');
+    if (door.open) { door.grow = Math.min(1, door.grow + dt * 1.4); ring.scale.setScalar(Math.max(0.01, door.grow)); swirl.children.forEach((s, i) => { s.rotation.z += dt * (1.2 + i * 0.7) * (i % 2 ? -1 : 1); }); if (Math.random() < dt * 9) game.fx.burst(m.x, 1.2, m.z + 0.1, { n: 1, colors: [0xb48cff, 0x5cffd8], speed: 1.6, up: 2, grav: 0.5, spread: 0.7, life: 1.2 }); }
+  };
+  door.label = () => !m.room.cleared ? '' : door.open ? (door.grow === 1 ? 'Go in...' : '') : 'What is that?';
+  door.use = () => {
+    if (door.open) { game.found = true; sfx('portal'); game.startFloor(MAIN); return; }
+    door.open = true; door.grow = 0; door.range = 1.9; game.found = true; game.save(); sfx('portal'); sfx('wind'); game.fx.bump(0.3, m); game.fx.explosion(m.x, m.z, 1.6, [0xb48cff, 0x5cffd8, 0x5a3fa8]);
+    ring = new T.Group(); ring.add(thing('portal')); swirl = makeSwirl(); swirl.position.set(0, 1.15, -0.03); ring.add(swirl); ring.position.set(m.x, 0, m.z - 0.2); ring.rotation.x = -0.15; game.scene.add(ring); game.extras.push(ring); game.hud.banner('A dark door!', 'Something is whispering on the other side...', 4);
+  };
+  return game.addThing(door);
+}
+function makeSwirl() {
+  const g = new T.Group(), flat = (geo, color, z, opacity) => { const q = new T.Mesh(geo, new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, side: T.DoubleSide })); q.position.z = z; return q; };
+  g.add(flat(new T.CircleGeometry(0.86, 32), 0x120c2c, 0, 1)); for (let k = 0; k < 3; k++) { const layer = new T.Group(); for (let i = 0; i < 3; i++) { const arc = flat(new T.RingGeometry(0.24 + k * 0.19, 0.33 + k * 0.19, 24, 1, i * 2.09, 1.4), [0x5a3fa8, 0xb48cff, 0x5cffd8][k], 0.02 + k * 0.01, 0.75); layer.add(arc); } g.add(layer); } g.scale.y = 1.25; return g;
+}
+
+// One warm light for each elf.
+export function addLanterns(game) { return game.players.map(p => { const l = new T.PointLight(new T.Color(0xffc987).lerp(new T.Color(HEROES[p.i].color), 0.12), 15, 9, 1.5); l.position.set(p.x, 1.9, p.z + 0.5); game.scene.add(l); game.extras.push(l); return l; }); }
+
+// Every few seconds something is about to come up (or down) next to each elf who is in a fight.
+export class Hazards {
+  constructor(game) { this.game = game; this.kind = game.floor.dark ? 'tendril' : game.mode.storm ? 'icicle' : ''; this.every = game.floor.dark ? TENDRILS.every / game.mode.boss : game.mode.storm; this.wait = this.every; }
+  update(dt) {
+    const { game } = this; if (!this.kind) return; const list = game.players.filter(p => !p.down && p.room.awake && !p.room.cleared && !p.room.boss); if (!list.length) return;
+    if ((this.wait -= dt) > 0) return; this.wait = this.every * (0.8 + Math.random() * 0.5); for (const p of list) this.strike(p);
+  }
+  strike(p) {
+    const { game, kind } = this, cfg = kind === 'tendril' ? TENDRILS : STORM, a = Math.random() * 6.283, s = { x: p.x + Math.sin(a) * 0.5, z: p.z + Math.cos(a) * 0.5, r: cfg.r }; if (game.world.blocked(s.x, s.z, 0.3)) return;
+    game.fx.warn(s, cfg.warn, kind === 'tendril' ? 0x9a4dff : 0xff2b2b); game.dangers.push({ s, end: game.clock + cfg.warn }); if (kind === 'icicle') { const o = thing('icicle'); game.fx.play(o, cfg.warn, k => o.position.set(s.x, 9 - 8.4 * k * k, s.z)); }
+    game.after(cfg.warn, () => { if (game.state !== 'playing') return; game.strike(s, Math.round(cfg.damage * game.mode.damage), s); if (kind === 'tendril') { popUp(game, s, 1.1); sfx('root'); } else { sfx('ice'); game.fx.burst(s.x, 0.3, s.z, { n: 22, colors: [0xffffff, 0x9fe0ff], speed: 5 }); } });
+  }
+}
+// A tendril shoots out of the ground, waves, and goes back down.
+export function popUp(game, s, size = 1) { const o = thing('tendril'); o.position.set(s.x, 0, s.z); o.rotation.y = Math.random() * 6.283; game.fx.burst(s.x, 0.1, s.z, { n: 14, colors: [0x3b2a4a, 0x5a3f6b, 0x5cffd8], speed: 3, up: 4 }); game.fx.play(o, 0.9, k => { const up = Math.min(1, k * 7) * Math.min(1, (1 - k) * 4); o.scale.set(size, Math.max(0.01, size * up), size); o.rotation.z = Math.sin(k * 14) * 0.16; }); }

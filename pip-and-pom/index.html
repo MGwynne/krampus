@@ -18,6 +18,7 @@
   <h1>Pip <i>&amp;</i> Pom <span>Save Christmas</span></h1>
   <div class="panel">
     <div class="menu count"><button id="btn-1"><b>🧝</b>1 player</button><button id="btn-2"><b>🧝🧝</b>2 players</button></div>
+    <div class="menu modes" id="modes"></div><p id="mode-text"></p>
     <div class="menu"><button id="btn-continue" class="go" hidden>Continue<small></small></button><button id="btn-new" class="go">New game</button><button class="btn-controls">Change keys</button></div>
     <p id="floors" hidden>Visit a floor: <span id="floor-list"></span></p>
     <div class="two"><div class="keylist" data-player="0"></div><div class="keylist" data-player="1"></div></div>
@@ -27,7 +28,7 @@
 <section class="screen dim hidden" id="controls"><div class="panel scrolls"><h2>Change keys</h2><p id="key-note"></p><div class="two"><div class="rebind" data-player="0"></div><div class="rebind" data-player="1"></div></div><div class="menu"><button id="btn-keys-done" class="go">Done</button><button id="btn-keys-reset">Put them back</button></div></div></section>
 <section class="screen dim hidden" id="pause"><div class="panel"><h2>Paused</h2><div class="menu tall"><button id="btn-resume" class="go">Keep playing</button><button id="btn-restart">Start this floor again</button><button class="btn-controls">Change keys</button><button id="btn-title">Title screen</button></div><div class="two"><div class="keylist" data-player="0"></div><div class="keylist" data-player="1"></div></div></div></section>
 <section class="screen dim hidden" id="fallen"><div class="panel"><h2>Oh, jingle bells!</h2><p><span id="fallen-text"></span><br>You keep your outfits, levels and upgrades.</p><div class="menu"><button id="btn-retry" class="go">Try again!</button></div></div></section>
-<section class="screen hidden" id="victory"><h1>You saved <span>Christmas!</span></h1><div class="panel"><p>Master Santa is gone... and it is Christmas! Presents for everybody!</p><p id="win-text"></p><div class="menu"><button id="btn-again" class="go">Hooray!</button></div></div></section>
+<section class="screen hidden" id="victory"><h1 id="win-title"></h1><div class="panel"><p id="win-story"></p><p id="win-text"></p><p id="win-secret" hidden></p><div class="menu"><button id="btn-again" class="go">Hooray!</button></div></div></section>
 
 <div id="film"><p id="film-text"></p><button id="btn-skip">Skip ▶▶</button></div>
 <nav id="corner"><button id="btn-pause" aria-label="Pause">⏸</button><button id="btn-mute" aria-label="Sound">🔊</button><button id="btn-touch" aria-label="On-screen controls">🎮</button></nav>

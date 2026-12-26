@@ -5,6 +5,7 @@
 import * as T from '../../game/lib/three.module.js';
 import { add as shape, pivot, candyCane } from '../../game/js/models.js';
 import { star, bauble } from './models.js';
+import { vine, curl } from './creatures.js';
 
 // Scenery is everywhere, so it is made of simpler shapes than the characters: small boxes have
 // sharp corners, and balls have fewer sides.
@@ -51,7 +52,21 @@ const giantBauble = (g, h) => { const o = pivot(g, 0, 0.4, 0); o.rotation.z = h 
 const drift = (g, h) => add(g, 'sph', [0.42, 14], SNOW, [0, 0, 0], { scale: [1 + h * 0.4, 0.1, 0.7] });
 const rug = c => g => { add(g, 'cyl', [0.7, 0.7, 0.03, 26], 0xffffff, [0, 0.01, 0]); add(g, 'cyl', [0.62, 0.62, 0.035, 26], c, [0, 0.012, 0]); const s = pivot(g, 0, 0.02, 0); s.rotation.x = -Math.PI / 2; s.scale.z = 0.2; star(s, 0.35, 0xffc93c); };
 
+// The Tanglewood: roots, mushrooms that glow, and trees with no leaves.
+const DW = 0x3b2a4a, DW2 = 0x5a3f6b, TEAL = 0x5cffd8, LILAC = 0xb48cff;
+const knot = (g, h) => { for (let i = 0; i < 3; i++) { const a = h * 6 + i * 2.1; vine(g, Array.from({ length: 7 }, (_, j) => { const k = j / 6; return [Math.sin(a) * (k - 0.5) * 0.85, Math.sin(k * 3.14) * (0.35 + i * 0.12), Math.cos(a) * (k - 0.5) * 0.85]; }), 0.12, 0.08, i % 2 ? DW2 : DW, 2); } };
+const shroom = (g, h) => { for (let i = 0; i < 3; i++) { const a = h * 6 + i * 2.1, s = 1 - i * 0.22, x = Math.sin(a) * 0.22, z = Math.cos(a) * 0.22; add(g, 'cyl', [0.06 * s, 0.09 * s, 0.5 * s], 0xcbb9d9, [x, 0.25 * s, z]); add(g, 'dome', [0.26 * s], i % 2 ? 0x2f8a86 : 0x5b3a9c, [x, 0.46 * s, z]); for (let j = 0; j < 4; j++) add(g, 'sph', [0.045 * s], i % 2 ? TEAL : LILAC, [x + Math.sin(j * 1.57 + h) * 0.17 * s, 0.63 * s, z + Math.cos(j * 1.57 + h) * 0.17 * s], { glow: 1 }); } };
+const deadTree = (g, h) => { const t = h * 6; vine(g, [[0, 0, 0], [0.1, 0.5, 0.05], [-0.06, 1, 0], [0.08, 1.5, -0.06], [0, 2, 0]], 0.24, 0.08, DW, 3); for (let i = 0; i < 4; i++) { const a = t + i * 1.7, y = 0.9 + i * 0.27; vine(g, [[0, y, 0], [Math.sin(a) * 0.3, y + 0.25, Math.cos(a) * 0.3], [Math.sin(a + 0.4) * 0.55, y + 0.3, Math.cos(a + 0.4) * 0.55], [Math.sin(a + 0.7) * 0.6, y + 0.12, Math.cos(a + 0.7) * 0.6]], 0.09, 0.02, i % 2 ? DW2 : DW); } for (const s of [-1, 1]) vine(g, [[0, 0.1, 0], [s * 0.3, 0.12, 0.15], [s * 0.48, 0, 0.25]], 0.13, 0.04, DW); if (h > 0.5) for (const s of [-1, 1]) add(g, 'sph', [0.05], TEAL, [s * 0.09, 1.05, 0.17], { glow: 1 }); };
+const bramble = (g, h) => { for (let i = 0; i < 4; i++) { const a = h * 6 + i * 1.57; vine(g, curl(0, 0, 0, Math.sin(a) * 0.6, Math.cos(a) * 0.6, 1.3 + h * 0.6 - i * 0.15), 0.13, 0.03, i % 2 ? DW2 : DW, 2); } };
+const creep = (g, h) => { for (let i = 0; i < 3; i++) { const a = h * 6 + i * 2.1; vine(g, Array.from({ length: 6 }, (_, j) => [Math.sin(a + j * 0.35) * j * 0.13, 0.02, Math.cos(a + j * 0.35) * j * 0.13]), 0.05, 0.02, i ? 0x47345a : 0x2f6b5e); } };
+// A swollen pod in a nest of roots, a rotten hollow stump with shelf mushrooms, and a heap of dead roots.
+const pod = (g, h) => { add(g, 'sph', [0.3], 0x4a1626, [0, 0.32, 0], { scale: [1, 1.25 + h * 0.3, 1] }); for (let i = 0; i < 6; i++) { const a = i * 1.047 + h * 3; vine(g, [[Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5], [Math.sin(a) * 0.36, 0.22, Math.cos(a) * 0.36], [Math.sin(a + 0.3) * 0.28, 0.5, Math.cos(a + 0.3) * 0.28], [Math.sin(a + 0.6) * 0.1, 0.76 + h * 0.1, Math.cos(a + 0.6) * 0.1]], 0.075, 0.03, i % 2 ? DW2 : DW); } for (let i = 0; i < 3; i++) add(g, 'sph', [0.055], 0xd8344a, [Math.sin(i * 2 + h * 5) * 0.27, 0.3 + i * 0.13, Math.abs(Math.cos(i * 2 + h * 5)) * 0.27], { glow: 1 }); };
+const rotStump = (g, h) => { for (let i = 0; i < 7; i++) { const a = i * 0.898, k = 0.35 + ((i * 37 + h * 50) % 10) * 0.055; vine(g, [[Math.sin(a) * 0.36, 0, Math.cos(a) * 0.36], [Math.sin(a) * 0.27, k * 0.5, Math.cos(a) * 0.27], [Math.sin(a) * 0.29, k, Math.cos(a) * 0.29]], 0.14, 0.07, i % 2 ? 0x2c2030 : 0x3a2a35); } for (let i = 0; i < 3; i++) add(g, 'dome', [0.17 - i * 0.03], [0x6b2a3a, 0x54445f, 0x7a3a3a][i], [Math.sin(h * 6 + i) * 0.34, 0.14 + i * 0.15, 0.24], { scale: [1.2, 0.35, 1] }); };
+// "rot": what the ground is made of. "sap": the dull red marks. The walls are heaps of the "heap" colours.
+const tangle = o => ({ dark: true, paint: 'rot', floor: [0x2b2833, 0x252a30, 0x312833], line: 0x15131b, rot: ['#1b2226', '#2d2030', '#20261f', '#120f17'], sap: '#8a1f2c', heap: [0x241b2c, 0x2f2236, 0x1d2526, 0x35202c], strands: [0x3b2a45, 0x4c3552, 0x28403a, 0x55293a], wall: [0x241b2c, 0x2f2236], cap: 0x241b2c, mat: 0x1d1a24, ground: 0x0c0a10, bg: 0x0c0a12, sky: 0xa9b0d8, earth: 0x3a2733, sun: 0xb4cfe6, light: 0.85, weather: 190, flake: 0xb9b0a4, stripes: [0x4c3552, 0x2a1c2e], low: [knot, shroom, pod, rotStump], tall: [deadTree, bramble], outside: [deadTree, bramble, rotStump, deadTree], deco: creep, ...o });
+
 export const THEMES = {
+  tangle: tangle({}), deep: tangle({ rot: ['#251a20', '#301c26', '#1c211c', '#120d12'], floor: [0x30242c, 0x2a2229, 0x36262c], sap: '#a32432', strands: [0x4a2a3c, 0x5c3346, 0x33402f, 0x6b2a36], bg: 0x110a0e, ground: 0x110a0e, low: [pod, knot, shroom, pod, rotStump] }), whisper: tangle({ rot: ['#1c1c30', '#261c36', '#161c26', '#0e0c18'], floor: [0x28263a, 0x242436, 0x2e2640], sap: '#7d1f45', strands: [0x3a3058, 0x4b3a68, 0x2a3c48, 0x54284c], heap: [0x1f1b30, 0x2a2240, 0x1b2230, 0x30203a], bg: 0x0b0914, ground: 0x0b0914, flake: 0xd8c9a0 }),
   workshop: { paint: 'planks', floor: [0xf0b878, 0xe8ab68, 0xf5c386], line: 0xc98645, wall: [0xd9544f, 0xc94843], cap: 0xffe2b0, mat: 0xe2273b, ground: 0x9fd6a8, bg: 0x9fd6a8, sky: 0xfff3e0, earth: 0xd9a87a, sun: 0xfff2d8, weather: 60, low: [presents, blocks, machine], tall: [shelf, cane, shelf, firtree(false, true)], outside: [cane, firtree(false, true), presents], deco: rug(0xe2273b) },
   barracks: { paint: 'check', floor: [0xbfe6f2, 0xf7f3e3], line: 0x9fcfe0, wall: [0x7a5fc9, 0x6d52bd], cap: 0xffe27a, mat: 0xffc93c, ground: 0xf0b8cf, bg: 0xf0b8cf, sky: 0xfff0ff, earth: 0xb09ad9, sun: 0xfff6e0, weather: 50, low: [drum, presents], tall: [bunk, target, bunk], outside: [drum, blocks, cane], deco: rug(0x7a5fc9) },
   snow: { paint: 'snow', floor: [0xe6f2fd, 0xdcebfa, 0xeff7ff], line: 0xc4dcf2, wall: [0x7fbdf0, 0x93caf5], cap: 0xffffff, mat: 0x5a8ff0, ground: 0xb7d6f7, bg: 0xa8ccf5, sky: 0xe6f3ff, earth: 0x9ab4ea, sun: 0xfffaf0, weather: 260, low: [ice, ice, penguin], tall: [crystal, ice, crystal], outside: [crystal, ice, firtree(true, false)], deco: drift },
@@ -59,21 +74,39 @@ export const THEMES = {
   fortress: { paint: 'check', floor: [0x5aa57d, 0x4c9670], line: 0x3d8060, wall: [0x2f7a58, 0x296c4e], cap: 0xffc93c, mat: 0xe2273b, ground: 0x3a5a8a, bg: 0x34508a, sky: 0xf0ecff, earth: 0x5a7aa0, sun: 0xffeecf, weather: 140, low: [giantBauble, presents], tall: [giantTree, lamp, firtree(false, true)], outside: [giantTree, giantBauble], deco: rug(0xb81f3a) },
 };
 
+// The ground of the Tanglewood: no tiles and no straight lines. Rot, then stains, then roots, then dark edges.
+export function paintRot(x, w, h, theme, r, boss = false) {
+  const css = v => '#' + v.toString(16).padStart(6, '0'); x.fillStyle = css(theme.floor[0]); x.fillRect(0, 0, w, h); x.lineCap = x.lineJoin = 'round';
+  const blob = (X, Y, R, color, soft) => { x.globalAlpha = soft; x.fillStyle = color; x.beginPath(); const n = 11, k = r() * 6; for (let i = 0; i <= n; i++) { const a = i / n * 6.283, q = R * (0.65 + 0.35 * Math.sin(k + i % n * 2.4)), px = X + Math.cos(a) * q * 1.25, py = Y + Math.sin(a) * q; i ? x.quadraticCurveTo(X + Math.cos(a - 0.28) * q * 1.4, Y + Math.sin(a - 0.28) * q * 1.12, px, py) : x.moveTo(px, py); } x.fill(); x.globalAlpha = 1; };
+  for (let i = 0; i < 150; i++) blob(r() * w, r() * h, 18 + r() * 85, r() < 0.3 ? css(theme.floor[1 + Math.floor(r() * 2)]) : theme.rot[Math.floor(r() * 4)], 0.16 + r() * 0.3);
+  for (let i = 0; i < 700; i++) { x.globalAlpha = 0.25 + r() * 0.3; x.fillStyle = r() < 0.5 ? '#0c0a10' : '#5a5060'; x.beginPath(); x.arc(r() * w, r() * h, 0.8 + r() * 2.6, 0, 7); x.fill(); } x.globalAlpha = 1;
+  // a line that wanders, gets thinner, and splits
+  const wander = (X, Y, a, wide, n, draw, split) => { const pts = [[X, Y]]; let turn = 0; for (let i = 0; i < n; i++) { turn = turn * 0.7 + (r() - 0.5) * 0.55; a += turn; X += Math.cos(a) * 15; Y += Math.sin(a) * 15; pts.push([X, Y]); if (split > 0 && r() < 0.13) wander(X, Y, a + (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.6), wide * 0.6 * (1 - i / n), Math.floor((n - i) * 0.7), draw, split - 1); } draw(pts, wide); };
+  const stroke = (pts, wide, color, alpha, dx = 0) => { x.strokeStyle = color; x.globalAlpha = alpha; for (let i = 1; i < pts.length; i++) { x.lineWidth = Math.max(0.8, wide * (1 - i / pts.length)); x.beginPath(); x.moveTo(pts[i - 1][0] + dx, pts[i - 1][1] + dx); x.lineTo(pts[i][0] + dx, pts[i][1] + dx); x.stroke(); } x.globalAlpha = 1; };
+  const vein = (pts, wide) => { stroke(pts, wide * 3.2, theme.sap, 0.13); stroke(pts, wide, theme.sap, 0.85); }, root = (pts, wide) => { stroke(pts, wide * 1.5, '#08060b', 0.5, 3); stroke(pts, wide, css(theme.strands[Math.floor(r() * 4)]), 0.95); stroke(pts, wide * 0.3, '#8d7a92', 0.28, -wide * 0.2); };
+  for (let i = 0; i < 9; i++) { const X = r() * w, Y = r() * h, R = 14 + r() * 34; blob(X, Y, R * 1.5, theme.sap, 0.14); blob(X, Y, R, theme.sap, 0.3); blob(X, Y, R * 0.5, '#3a0a12', 0.6); for (let k = 0; k < 7; k++) blob(X + (r() - 0.5) * R * 4, Y + (r() - 0.5) * R * 3, 2 + r() * 5, theme.sap, 0.5); }      // red stains
+  for (let i = 0; i < 7; i++) wander(r() * w, r() * h, r() * 6.3, 3 + r() * 2.5, 16 + r() * 14, vein, 2);
+  for (let i = 0; i < 24; i++) { const side = i % 4, k = r(); wander(side < 2 ? k * w : side === 2 ? 0 : w, side < 2 ? (side ? h : 0) : k * h, [1.57, -1.57, 0, 3.14][side] + (r() - 0.5), 9 + r() * 13, 14 + r() * 22, root, 2); }                      // roots creep in from every wall
+  if (boss) for (let i = 0; i < 9; i++) { const a = i * 0.7 + r() * 0.4; wander(w / 2 + Math.cos(a) * 26, h / 2 + Math.sin(a) * 26, a, i % 3 ? 5 : 15, 14 + r() * 9, i % 3 ? vein : root, 2); }                 // something is growing out from the middle
+  for (let i = 0; i < 80; i++) { const side = i % 4, k = r(), d = r() * r() * 70; blob(side < 2 ? k * w : side === 2 ? d : w - d, side < 2 ? (side ? h - d : d) : k * h, 30 + r() * 45, '#07060a', 0.3); }
+}
 // The floor of one room, painted as a picture.
 export function paintFloor(theme, W, H, seed, icy, boss) {
   const S = 64, c = document.createElement('canvas'), x = c.getContext('2d'), css = v => '#' + v.toString(16).padStart(6, '0'); c.width = W * S; c.height = H * S;
   let s = seed * 77 + 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const X = i * S, Y = j * S, f = theme.floor;
+    if (theme.dark) continue;
     if (theme.paint === 'planks') for (let k = 0; k < 2; k++) { x.fillStyle = css(f[Math.floor(r() * f.length)]); x.fillRect(X, Y + k * S / 2, S, S / 2); x.fillStyle = css(theme.line); x.fillRect(X, Y + k * S / 2, S, 2); if ((i + k + j) % 2) x.fillRect(X, Y + k * S / 2, 2, S / 2); }
     else if (theme.paint === 'check') { x.fillStyle = css(f[(i + j) % 2]); x.fillRect(X, Y, S, S); x.strokeStyle = css(theme.line); x.lineWidth = 2; x.strokeRect(X, Y, S, S); x.fillStyle = 'rgba(255,255,255,.18)'; x.beginPath(); x.roundRect(X + 6, Y + 6, S - 12, S - 12, 10); x.fill(); }
     else { x.fillStyle = css(f[(i * 7 + j * 3) % 3]); x.fillRect(X, Y, S, S); }
   }
-  if (theme.paint === 'snow') for (let k = 0; k < W * H * 1.6; k++) { x.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.55)' : css(theme.line) + '66'; x.beginPath(); x.ellipse(r() * c.width, r() * c.height, 6 + r() * 34, 3 + r() * 10, 0, 0, 7); x.fill(); }
+  if (theme.paint === 'snow') for (let k = 0; k < W * H * 1.6; k++) { x.fillStyle = r() < 0.5 ? (theme.dark ? 'rgba(140,170,220,.13)' : 'rgba(255,255,255,.55)') : css(theme.line) + '66'; x.beginPath(); x.ellipse(r() * c.width, r() * c.height, 6 + r() * 34, 3 + r() * 10, 0, 0, 7); x.fill(); }
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (icy(i, j)) {                    // ice: shiny blue, round where it ends
     const X = i * S, Y = j * S, n = [icy(i - 1, j), icy(i, j - 1), icy(i + 1, j), icy(i, j + 1)], R = 26; x.fillStyle = '#7cc8f2'; x.beginPath(); x.roundRect(X, Y, S, S, [n[0] || n[1] ? 0 : R, n[1] || n[2] ? 0 : R, n[2] || n[3] ? 0 : R, n[3] || n[0] ? 0 : R]); x.fill();
     x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineWidth = 4; x.lineCap = 'round'; x.beginPath(); x.moveTo(X + 16, Y + 40); x.lineTo(X + 36, Y + 18); x.moveTo(X + 32, Y + 48); x.lineTo(X + 42, Y + 36); x.stroke();
   }
-  if (boss) { const X = c.width / 2, Y = c.height / 2, ring = (q, v) => { x.fillStyle = v; x.beginPath(); x.arc(X, Y, q * S, 0, 7); x.fill(); }; ring(3.7, '#ffc93c'); ring(3.5, css(theme.mat)); ring(3.1, '#fff'); ring(2.95, css(theme.mat)); x.fillStyle = '#fff'; x.save(); x.translate(X, Y); for (let k = 0; k < 6; k++) { x.rotate(Math.PI / 3); x.beginPath(); x.roundRect(-8, -2.5 * S, 16, 2.5 * S, 8); x.fill(); for (const q of [-1, 1]) { x.save(); x.translate(0, -1.6 * S); x.rotate(q * 0.8); x.beginPath(); x.roundRect(-6, -0.7 * S, 12, 0.7 * S, 6); x.fill(); x.restore(); } } x.restore(); }
+  if (theme.dark) paintRot(x, c.width, c.height, theme, r, boss);
+  else if (boss) { const X = c.width / 2, Y = c.height / 2, ring = (q, v) => { x.fillStyle = v; x.beginPath(); x.arc(X, Y, q * S, 0, 7); x.fill(); }; ring(3.7, '#ffc93c'); ring(3.5, css(theme.mat)); ring(3.1, '#fff'); ring(2.95, css(theme.mat)); x.fillStyle = '#fff'; x.save(); x.translate(X, Y); for (let k = 0; k < 6; k++) { x.rotate(Math.PI / 3); x.beginPath(); x.roundRect(-8, -2.5 * S, 16, 2.5 * S, 8); x.fill(); for (const q of [-1, 1]) { x.save(); x.translate(0, -1.6 * S); x.rotate(q * 0.8); x.beginPath(); x.roundRect(-6, -0.7 * S, 12, 0.7 * S, 6); x.fill(); x.restore(); } } x.restore(); }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }

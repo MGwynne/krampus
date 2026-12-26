@@ -4,13 +4,15 @@
 // There is ONE world with ONE list of enemies, chests and doors. Two cameras look at it,
 // one for each elf (or one camera, when playing alone). game.state is always one of:
 //   title, playing, cards (level-up), paused, fallen (everybody is down),
-//   ending (the film, see ending.js), victory
+//   ending (a film, see ending.js and darkfilm.js), victory
+//
+// Floors 1 to 5 are the story. Floors 6 to 8 are the Tanglewood, behind the dark door (dark.js).
 //
 // step() runs the rules, draw() draws the picture.
 // ---------------------------------------------------------------------------
 import * as T from '../../game/lib/three.module.js';
-import { SOLO, HEROES, ITEMS, OUTFITS, OUTFIT_ORDER, UPGRADES, ROOM_CHEST_CHANCE, HEART_DROP, ROOM_CLEAR_HEAL, STAR_XP } from './config.js';
-import { FLOORS } from './floors.js';
+import { MODES, MODE_ORDER, FRIEND, HEROES, ITEMS, OUTFITS, OUTFIT_ORDER, UPGRADES, ROOM_CHEST_CHANCE, HEART_DROP, ROOM_CLEAR_HEAL, STAR_XP } from './config.js';
+import { FLOORS, MAIN } from './floors.js';
 import { World } from './world.js';
 import { Player, newStats } from './player.js';
 import { Enemy } from './enemies.js';
@@ -18,16 +20,19 @@ import { Boss } from './bosses.js';
 import { Items } from './items.js';
 import { makePuzzle } from './puzzles.js';
 import { Effects } from './build.js';
-import { chest, thing } from './models.js';
+import { chest, thing, person } from './models.js';
 import { HUD } from './hud.js';
 import { Ending } from './ending.js';
+import { DarkFilm } from './darkfilm.js';
+import { addDoor, addLanterns, Hazards } from './dark.js';
 import { Input, ACTIONS, LABELS } from './input.js';
 import { inside, pick } from '../../game/js/actor.js';
 import { sfx, music, tickMusic, unlock, toggleMute, muted, loadVoices } from './audio.js';
 
-const $ = id => document.getElementById(id), SAVES = { 1: 'pip-and-pom-save-1', 2: 'pip-and-pom-save-2' }, COUNT = 'pip-and-pom-players', SCREENS = ['title', 'controls', 'pause', 'fallen', 'victory'];
+const $ = id => document.getElementById(id), SAVES = { 1: 'pip-and-pom-save-1', 2: 'pip-and-pom-save-2' }, COUNT = 'pip-and-pom-players', MODE = 'pip-and-pom-mode', BEATEN = 'pip-and-pom-beaten', LAST = FLOORS.length - 1, SCREENS = ['title', 'controls', 'pause', 'fallen', 'victory'];
 // One player and two players each have their own saved game.
 const load = count => { try { const s = JSON.parse(localStorage.getItem(SAVES[count])); return s && FLOORS[s.floor] && s.stats?.length === count && s.stats.every(q => q.health >= 0 && OUTFITS[q.outfit]) ? s : null; } catch { return null; } };
+const recall = (key, or) => { try { return localStorage.getItem(key) ?? or; } catch { return or; } }, keep = (key, v) => { try { localStorage.setItem(key, v); } catch { /* private mode */ } };
 const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
 
 export class Game {
@@ -35,11 +40,15 @@ export class Game {
     const r = this.renderer = new T.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.12;
     this.scene = new T.Scene(); this.cameras = [0, 1].map(() => new T.PerspectiveCamera(32, 1, 1, 90)); this.looks = [new T.Vector3(), new T.Vector3()];
     this.sky = new T.HemisphereLight(0xffffff, 0x888888, 1.9); this.sun = new T.DirectionalLight(0xffffff, 2.3); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0005; this.sun.shadow.normalBias = 0.04; Object.assign(this.sun.shadow.camera, { left: -13, right: 13, top: 14, bottom: -14, near: 1, far: 50 }); this.scene.add(this.sky, this.sun, this.sun.target);
-    this.players = []; this.enemies = []; this.things = []; this.pickups = []; this.timers = []; this.extras = []; this.dangers = []; this.goalOf = [null, null]; this.clock = 0; this.state = 'title'; this.size = { w: 1, h: 1 }; this.quality = Math.min(devicePixelRatio || 1, 2);
+    this.players = []; this.enemies = []; this.things = []; this.pickups = []; this.timers = []; this.extras = []; this.dangers = []; this.friends = []; this.lanterns = []; this.goalOf = [null, null]; this.clock = 0; this.stage = ''; this.beaten = recall(BEATEN, '').split(',').filter(m => MODES[m]); this.modeName = recall(MODE, 'normal'); if (!this.canPlay(this.modeName)) this.modeName = 'normal'; this.state = 'title'; this.size = { w: 1, h: 1 }; this.quality = Math.min(devicePixelRatio || 1, 2);
     this.count = 2; try { if (localStorage.getItem(COUNT) === '1') this.count = 1; } catch { /* private mode */ }
     this.input = new Input(); this.hud = new HUD(this); this.items = new Items(this); this.fx = new Effects(this.scene, this.hud.halves.map(q => q.floats), () => this.players);
     this.bindMenus(); addEventListener('resize', () => this.resize()); this.input.solo = this.solo; document.body.classList.toggle('solo', this.solo); this.resize(); this.title();
   }
+  get mode() { return MODES[this.modeName]; }
+  canPlay(m) { return !!MODES[m] && (m !== 'extreme' || this.beaten.includes('hard') || this.beaten.includes('extreme')); }       // extreme opens after finishing on hard
+  setMode(m) { if (!this.canPlay(m)) { sfx('no'); $('mode-text').textContent = 'Finish the game on Hard to open Extreme!'; return; } this.modeName = m; keep(MODE, m); this.showModes(); }
+  showModes() { $('modes').replaceChildren(...MODE_ORDER.map(m => { const b = document.createElement('button'), ok = this.canPlay(m); b.dataset.mode = m; b.innerHTML = `<b>${ok ? MODES[m].icon : '🔒'}</b>${MODES[m].name}`; b.classList.toggle('chosen', m === this.modeName); b.classList.toggle('locked', !ok); b.onclick = () => { unlock(); sfx('menu'); this.setMode(m); }; return b; })); $('mode-text').textContent = this.mode.text; }
   get solo() { return this.count === 1; }
   fresh() { return Array.from({ length: this.count }, newStats); }
   setCount(n) { this.count = n; this.input.solo = n === 1; try { localStorage.setItem(COUNT, n); } catch { /* private mode */ } document.body.classList.toggle('solo', n === 1); this.title(); }
@@ -53,7 +62,9 @@ export class Game {
     if (!['playing', 'fallen', 'victory'].includes(this.state)) return;          // paused, or choosing a card: nothing moves
     this.dangers = this.dangers.filter(d => d.end > this.clock - 0.05);
     this.players.forEach((p, i) => { p.room = this.world.roomAt(p.x, p.z) || p.room; p.near = p.down ? null : this.nearest(p); if (this.state === 'playing' && !this.hud.menus[i]) p.update(dt); else { p.moving = false; if (this.state === 'victory') p.cheer = Math.max(p.cheer, 0.5); p.animate(dt); } });
-    if (this.state !== 'victory') for (const e of [...this.enemies]) e.update(dt);
+    if (this.state !== 'victory') { for (const e of [...this.enemies]) e.update(dt); for (const f of this.friends) f.update(dt); this.friends = this.friends.filter(f => !f.gone); if (this.state === 'playing') this.hazards.update(dt); }
+    else if (Math.random() < dt * 3) { const r = this.world.rooms.boss, c = pick([0xff4b5c, 0xffc93c, 0x4be07a, 0x4da6ff, 0xc05cff]); this.fx.burst(r.x + (Math.random() - 0.5) * 11, 3.5, r.z + (Math.random() - 0.5) * 7, { n: 26, colors: [c, 0xffffff], speed: 5, up: 3, grav: 4, life: 1.4 }); if (Math.random() < 0.3) sfx('firework'); }
+    this.lanterns.forEach((l, i) => { const p = this.players[i]; l.position.set(p.x, 1.9, p.z + 0.5); l.intensity = (p.down ? 7 : 15) + Math.sin(this.clock * 9 + i * 2) * 0.7; });
     this.spread(); this.items.update(dt); this.puzzle.update(dt); this.world.update(dt); this.fx.update(dt); this.stepPickups(dt);
     for (const t of this.things) t.tick?.(dt); this.things = this.things.filter(t => !t.gone);
     for (const t of [...this.timers]) if ((t.t -= dt) <= 0) { this.timers.splice(this.timers.indexOf(t), 1); t.fn(); }
@@ -71,29 +82,32 @@ export class Game {
 
   // ------------------------------------------------------- floors and rooms ---
   build(i) {
-    this.clear(); this.floorIndex = i; this.floor = FLOORS[i]; this.world = new World(this.floor, i * 10 + 1); const t = this.world.theme; this.scene.add(this.world.group); this.scene.background = new T.Color(t.bg); this.scene.fog = new T.Fog(t.bg, 34, 62); this.sky.color.set(t.sky); this.sky.groundColor.set(t.earth); this.sun.color.set(t.sun);
-    const at = this.world.mark('@'); this.players = this.stats.map((s, k) => { const p = new Player(this, k, s); p.x = at.x; p.z = at.z + (this.solo ? 0 : k ? 0.75 : -0.75); p.room = at.room; this.scene.add(p.root); p.animate(0); return p; }); this.players.forEach((p, k) => this.looks[k].set(p.x, 0, p.z));
+    this.clear(); this.floorIndex = i; this.floor = FLOORS[i]; this.world = new World(this.floor, i * 10 + 1); const t = this.world.theme; this.scene.add(this.world.group); this.scene.background = new T.Color(t.bg); this.scene.fog = new T.Fog(t.bg, 34, 62); this.sky.intensity = 1.9 * (t.light || 1); this.sun.intensity = 2.3 * (t.light || 1); this.sky.color.set(t.sky); this.sky.groundColor.set(t.earth); this.sun.color.set(t.sun);
+    this.renderer.toneMappingExposure = 1.12; const at = this.world.mark('@'); this.players = this.stats.map((s, k) => { const p = new Player(this, k, s); p.x = at.x; p.z = at.z + (this.solo ? 0 : k ? 0.75 : -0.75); p.room = at.room; this.scene.add(p.root); p.animate(0); return p; }); this.players.forEach((p, k) => this.looks[k].set(p.x, 0, p.z)); if (t.dark) this.lanterns = addLanterns(this);
   }
   clear() {
     this.ending?.dispose(); this.ending = null; document.body.classList.remove('film');
-    this.fx.clear(); this.items.clear(); if (this.world) { this.scene.remove(this.world.group); this.world.dispose(); } this.boss?.aura && this.scene.remove(this.boss.aura); this.boss?.ride && this.scene.remove(this.boss.ride);
+    this.friends.forEach(f => f.leave()); this.friends = []; this.lanterns = []; this.fx.clear(); this.items.clear(); if (this.world) { this.scene.remove(this.world.group); this.world.dispose(); } this.boss?.aura && this.scene.remove(this.boss.aura); this.boss?.ride && this.scene.remove(this.boss.ride);
     for (const o of [...this.players.map(p => p.root), ...this.enemies.map(e => e.root), ...this.pickups.map(p => p.obj), ...this.extras]) this.scene.remove(o);
     this.enemies = []; this.things = []; this.pickups = []; this.timers = []; this.extras = []; this.dangers = []; this.boss = null; this.exit = null; this.goalOf = [null, null]; this.hud.close(0); this.hud.close(1); this.hud.clear();
   }
-  startFloor(i) {
-    this.stats.forEach(s => { s.health = s.maxHealth + (s.outfit === 'ginger' ? OUTFITS.ginger.health : 0); }); this.pending = [0, 0]; this.getUps = SOLO.getUps; this.build(i); this.save(); this.state = 'playing'; this.screen(null); document.body.classList.add('in-game'); this.input.letGo();
-    for (const room of Object.values(this.world.rooms)) for (const m of room.marks) { if (this.floor.minions[m.ch]) this.addEnemy(this.floor.minions[m.ch], m.x, m.z, room); if (m.ch === 'X') { this.boss = new Boss(this, this.floor.boss, m.x, m.z, room); this.enemies.push(this.boss); this.scene.add(this.boss.root); } if (m.ch === 'G') this.addChest(m, [`item:${this.floor.gift}`]); }
-    if (i === FLOORS.length - 1) loadVoices(); this.puzzle = makePuzzle(this); for (const r of Object.values(this.world.rooms)) if (!this.enemies.some(e => e.room === r)) this.clearRoom(r, true);
-    music('dungeon'); this.hud.banner(`Floor ${i + 1}`, this.floor.name); this.after(2.8, () => this.hud.toastAll(this.floor.intro, 4.5)); $('fade').classList.remove('go'); void $('fade').offsetWidth; $('fade').classList.add('go');
+  startFloor(i, stage = '') {
+    this.stage = i === LAST ? stage : ''; const rank = MODE_ORDER.indexOf(this.modeName); this.easiest = i === 0 ? rank : Math.min(this.easiest ?? rank, rank);         // the easiest mode used since floor 1 is the one you finish on
+    this.stats.forEach(s => { s.health = s.maxHealth + (s.outfit === 'ginger' ? OUTFITS.ginger.health : 0); }); this.pending = [0, 0]; this.getUps = this.mode.getUps; this.build(i); this.save(); this.state = 'playing'; this.screen(null); document.body.classList.add('in-game'); this.input.letGo();
+    this.hazards = new Hazards(this); this.music = this.floor.dark ? 'dark' : 'dungeon';
+    if (!this.stage) for (const room of Object.values(this.world.rooms)) for (const m of room.marks) { if (this.floor.minions[m.ch]) this.addEnemy(this.floor.minions[m.ch], m.x, m.z, room); if (m.ch === 'X') { this.boss = new Boss(this, this.floor.boss, m.x, m.z, room); this.enemies.push(this.boss); this.scene.add(this.boss.root); } if (m.ch === 'G') this.addChest(m, [`item:${this.floor.gift}`]); if (m.ch === 'Y') addDoor(this, m); }
+    if (!this.stage && this.mode.extra) for (const room of Object.values(this.world.rooms)) if (!room.boss && this.enemies.some(e => e.room === room)) for (let k = 0; k < this.mode.extra; k++) { const at = this.world.freeSpot(room.x + (k ? 3 : -3), room.z + (k ? -2.5 : 2.5), 0.45); this.addEnemy(pick(Object.values(this.floor.minions)), at.x, at.z, room); }
+    if (i === MAIN - 1 || i === LAST) loadVoices(); this.puzzle = makePuzzle(this); if (this.stage) { this.puzzle.solved = true; for (const d of this.world.doors) this.world.setDoor(d, true); for (const r of Object.values(this.world.rooms)) r.cleared = true; this.startKrampus(); return; } for (const r of Object.values(this.world.rooms)) if (!this.enemies.some(e => e.room === r)) this.clearRoom(r, true);
+    music(this.music); this.hud.banner(i < MAIN ? `Floor ${i + 1}` : this.floor.name, i < MAIN ? this.floor.name : `Dark floor ${i - MAIN + 1} of ${FLOORS.length - MAIN}`); this.after(2.8, () => this.hud.toastAll(this.floor.intro, 4.5)); $('fade').classList.remove('go'); void $('fade').offsetWidth; $('fade').classList.add('go');
   }
-  save(floor = this.floorIndex) { this.best = Math.max(this.best || 0, floor); try { localStorage.setItem(SAVES[this.count], JSON.stringify({ floor, best: this.best, won: !!this.won, stats: this.stats })); } catch { /* private mode */ } }
+  save(floor = this.floorIndex) { this.best = Math.max(this.best || 0, Math.min(MAIN - 1, floor < MAIN ? floor : 0)); this.darkBest = Math.max(this.darkBest || 0, floor - MAIN + 1); try { localStorage.setItem(SAVES[this.count], JSON.stringify({ floor, best: this.best, won: !!this.won, darkBest: this.darkBest, darkWon: !!this.darkWon, found: !!this.found, easiest: this.easiest, stage: this.stage, stats: this.stats })); } catch { /* private mode */ } }
   wake(room) {
     room.awake = true; for (const e of this.enemies) if (e.room === room && e.state === 'sleep') { if (e.isBoss) e.start(); else e.set('walk'); }
-    if (room.boss) { music('boss'); sfx('intro'); this.hud.banner(this.boss.name, ['The biggest elf ever!', 'Tiny, but super fast!', 'Watch out, he rolls!', 'Step aside when it charges!', 'The last one. Be brave!'][this.floorIndex]); }
+    if (room.boss) { music('boss'); sfx('intro'); this.hud.banner(this.boss.name, this.boss.type === 'krampus' ? 'Now it is really him!' : this.floor.bossLine); }
   }
   clearRoom(room, quiet = false) {
     room.cleared = true; let moved = false; for (const d of Object.values(room.doors)) if (!d.lock || this.puzzle.solved) moved = this.world.setDoor(d, true) || moved;
-    if (quiet) return; if (moved) sfx('door'); this.hud.toastAll('Hooray! Room clear!'); this.players.forEach(p => p.heal(ROOM_CLEAR_HEAL));
+    if (quiet) return; if (moved) sfx('door'); this.hud.toastAll('Hooray! Room clear!'); this.players.forEach(p => p.heal(ROOM_CLEAR_HEAL * this.mode.clearHeal));
     const k = room.marks.find(m => m.ch === 'k'); if (k && Math.random() < ROOM_CHEST_CHANCE) this.after(0.5, () => this.addChest(k, [pick(['heart', 'star', 'item'])], true));
   }
   puzzleSolved() {
@@ -108,15 +122,30 @@ export class Game {
   bossDefeated(b) {
     this.enemies = this.enemies.filter(e => e !== b); for (const e of [...this.enemies]) if (e.room === b.room) { e.cfg = { ...e.cfg, xp: 0, splits: null }; e.defeat(); } this.items.clear(); this.dangers = []; music(''); this.players.forEach(p => { if (p.down) p.getUp(0.5); p.safe = Math.max(p.safe, 2.5); p.shield = 0; });
     this.after(2.8, () => {
-      const r = b.room, last = this.floorIndex === FLOORS.length - 1; r.cleared = true; this.players.forEach(p => p.gainXp(b.cfg.xp)); this.hud.banner(`${b.name} is beaten!`, `+${b.cfg.xp} stars${this.solo ? '' : ' each'}`); if (last) { this.players.forEach(p => p.gainXp(STAR_XP)); const film = () => { if (this.pending.some(n => n)) this.after(0.3, film); else this.film(); }; this.after(2.4, film); return; }      // first choose any level-up cards, then the film
-      music('victory'); this.addChest({ x: r.x, z: r.z + 1.5, room: r }, [`outfit:${this.floor.bossPrize}`, 'heart'], true, true); const e = this.exit = { x: r.x, z: r.z0 + 1.2, room: r }, o = thing('arch'); o.position.set(e.x, 0, e.z); o.scale.setScalar(1.25); this.scene.add(o); this.extras.push(o); this.fx.explosion(e.x, e.z, 1.6, [0xffc93c, 0x4be07a, 0xffffff]); this.addThing({ ...e, range: 1.9, label: () => 'Next floor', use: () => this.nextFloor() });
+      const r = b.room, last = b.type === 'krampus' || b.type === 'nightwhisper' || this.floorIndex === MAIN - 1; r.cleared = true; this.players.forEach(p => p.gainXp(b.cfg.xp)); this.hud.banner(`${b.name} is beaten!`, `+${b.cfg.xp} stars${this.solo ? '' : ' each'}`); if (last) { this.players.forEach(p => p.gainXp(STAR_XP)); const film = () => { if (this.pending.some(n => n)) this.after(0.3, film); else if (b.type === 'krampus') this.finishDark(); else this.film(); }; this.after(2.4, film); return; }      // first choose any level-up cards, then the film
+      music('victory'); this.addChest({ x: r.x, z: r.z + 1.5, room: r }, [...(this.floor.dark ? ['star', 'item'] : [`outfit:${this.floor.bossPrize}`]), ...(this.floor.boss === 'snowman' && this.stats.some(s => !s.friend) ? ['friend'] : []), 'heart'], true, true); const e = this.exit = { x: r.x, z: r.z0 + 1.2, room: r }, o = thing(this.floor.dark ? 'portal' : 'arch'); o.position.set(e.x, 0, e.z); o.scale.setScalar(1.25); this.scene.add(o); this.extras.push(o); this.fx.explosion(e.x, e.z, 1.6, [0xffc93c, 0x4be07a, 0xffffff]); this.addThing({ ...e, range: 1.9, label: () => 'Next floor', use: () => this.nextFloor() });
     });
   }
-  nextFloor() { this.pickups.filter(q => q.kind === 'outfit').forEach(q => this.collect(this.players[q.owner], q)); sfx('bells'); this.startFloor(this.floorIndex + 1); }
+  nextFloor() { this.pickups.filter(q => ['outfit', 'friend'].includes(q.kind)).forEach(q => this.collect(this.players[q.owner], q)); sfx('bells'); this.startFloor(this.floorIndex + 1); }
   checkAllDown() { if (this.players.every(p => p.down && !p.napping) && this.state === 'playing') { this.state = 'fallen'; music(''); this.after(1.6, () => { if (this.state === 'fallen') this.screen('fallen'); }); } }
   whiteOut() { $('fade').classList.remove('go'); void $('fade').offsetWidth; $('fade').classList.add('go'); }
-  film() { this.won = true; this.save(0); this.hud.close(0); this.hud.close(1); this.hud.clear(); this.input.letGo(); this.screen(null); this.ending = new Ending(this, () => this.win()); this.state = 'ending'; document.body.classList.add('film'); this.whiteOut(); }
-  win() { if (this.state === 'victory') return; this.state = 'victory'; $('win-text').textContent = this.stats.map((s, i) => `${HEROES[i].name}: level ${s.level}, ${s.outfits.length - 1} of 6 outfits`).join('   ·   '); this.screen('victory'); }
+  // The Tanglewood is finished. Krampus is gone, and so is the dark.
+  finishDark() { this.darkWon = true; this.stage = ''; this.finished(); this.save(this.won ? 0 : this.homeFloor()); this.hud.close(0); this.hud.close(1); this.hud.clear(); this.input.letGo(); music('victory'); sfx('level'); this.win(); }
+  homeFloor() { return Math.min(MAIN - 1, this.best || 0); }
+  finished() { const m = MODE_ORDER[this.easiest]; if (m && !this.beaten.includes(m)) { this.opened = m === 'hard' && !this.canPlay('extreme'); this.beaten.push(m); if (!this.sandbox) keep(BEATEN, this.beaten.join()); } }
+  startKrampus() {
+    const r = this.world.rooms.boss; this.ending?.dispose(); this.ending = null; document.body.classList.remove('film'); if (this.boss) this.scene.remove(this.boss.root); this.stage = 'krampus'; this.save(); this.friends.forEach(f => f.leave()); this.friends = [];
+    this.players.forEach((p, i) => { p.x = r.x + (this.solo ? 0 : i ? 1.2 : -1.2); p.z = r.z1 - 1.2; p.angle = Math.PI; p.room = r; p.s.health = p.maxHealth; p.safe = 2; this.looks[i].set(p.x, 0, p.z); }); this.getUps = this.mode.getUps;
+    r.cleared = false; r.awake = false; this.boss = new Boss(this, 'krampus', r.x, r.z - 2, r); this.enemies.push(this.boss); this.scene.add(this.boss.root); this.state = 'playing'; this.screen(null); this.input.letGo(); this.whiteOut();
+  }
+  film() {
+    const dark = this.floorIndex === LAST; if (!dark) { this.won = true; this.finished(); this.save(0); } this.hud.close(0); this.hud.close(1); this.hud.clear(); this.input.letGo(); this.screen(null); this.ending = dark ? new DarkFilm(this, () => this.startKrampus()) : new Ending(this, () => this.win()); this.state = 'ending'; document.body.classList.add('film'); this.whiteOut();
+  }
+  win() { if (this.state === 'victory') return; this.state = 'victory'; const dark = this.floorIndex === LAST; $('win-title').innerHTML = dark ? 'You beat <span>the dark!</span>' : 'You saved <span>Christmas!</span>';
+    $('win-story').textContent = dark ? `Krampus is gone, and the Tanglewood is only a wood.${this.won ? '' : ' But Master Santa is still waiting in his fortress!'}` : 'Master Santa is gone... and it is Christmas! Presents for everybody!';
+    // Never found the dark door? Say that there is one, but not where.
+    const tell = [!dark && !this.found && '🌀 Psst... there is a secret! Somewhere, on one of the floors, a dark door is hidden. Look for something that flickers purple.', !dark && this.found && !this.darkWon && '🌀 The Tanglewood is still waiting behind the dark door...', this.opened && '⚡ Extreme is open!'].filter(Boolean); this.opened = false; $('win-secret').textContent = tell.join(' '); $('win-secret').hidden = !tell.length;
+    $('win-text').textContent = this.stats.map((s, i) => `${HEROES[i].name}: level ${s.level}, ${s.outfits.length - 1} of 6 outfits`).join('   ·   '); this.screen('victory'); }
 
   // ----------------------------------------------------- chests and rewards ---
   // Everything comes in twos, one for each elf, so there is nothing to argue about.
@@ -128,13 +157,13 @@ export class Game {
   give(what, m, n) {
     const [kind, name] = what.split(':'), id = kind === 'item' ? name || pick(Object.keys(ITEMS)) : null;
     this.players.forEach((p, i) => {
-      const x = m.x + (i ? 1 : -1) * (1.2 + n * 0.5), z = m.z + 0.7 + n * 0.6; if (kind !== 'outfit') { this.drop(kind, x, z, { id, owner: kind === 'star' ? i : undefined }); return; }
+      const x = m.x + (i ? 1 : -1) * (1.2 + n * 0.5), z = m.z + 0.7 + n * 0.6; if (kind !== 'outfit') { this.drop(kind === 'friend' && p.s.friend ? 'star' : kind, x, z, { id, owner: ['star', 'friend'].includes(kind) ? i : undefined }); return; }
       // Missed one before? You get that one first, so nothing is lost for ever.
       const want = OUTFIT_ORDER.slice(0, OUTFIT_ORDER.indexOf(name) + 1).filter(o => !p.s.outfits.includes(o)), get = want.includes(name) ? name : want[0]; if (get) this.drop('outfit', x, z, { id: get, owner: i }); else this.drop('star', x, z, { owner: i });
     });
   }
   drop(kind, x, z, { id, owner } = {}) {
-    const obj = new T.Group(), at = this.world.freeSpot(x, z, 0.3); if (kind === 'heart') obj.add(thing('heart')); if (kind === 'star') obj.add(thing('star')); if (kind === 'item') { const o = thing({ snowball: 'snowball', heart: 'heart', shield: 'bigstar', bomb: 'mint' }[id]); o.scale.multiplyScalar(id === 'heart' ? 1.4 : 1.2); obj.add(o); } if (kind === 'outfit') { const o = thing('box' + (owner ? 2 : 1)); o.scale.setScalar(0.75); obj.add(o); }
+    const obj = new T.Group(), at = this.world.freeSpot(x, z, 0.3); if (kind === 'heart') obj.add(thing('heart')); if (kind === 'star') obj.add(thing('star')); if (kind === 'item') { const o = thing({ snowball: 'snowball', heart: 'heart', shield: 'bigstar', bomb: 'mint', boomerang: 'boomerang', treesword: 'treesword' }[id]); if (id === 'treesword') { o.rotation.x = -1.2; o.position.y = -0.25; } o.scale.multiplyScalar({ heart: 1.4, treesword: 0.7, boomerang: 1.4 }[id] || 1.2); obj.add(o); } if (kind === 'friend') { const o = person('pal' + owner).root; o.scale.setScalar(0.6); o.position.y = -0.35; obj.add(o); } if (kind === 'outfit') { const o = thing('box' + (owner ? 2 : 1)); o.scale.setScalar(0.75); obj.add(o); }
     const ring = owner !== undefined ? HEROES[owner].color : kind === 'item' ? 0xffe27a : 0xffffff, m = new T.Mesh(new T.RingGeometry(0.42, 0.55, 28), new T.MeshBasicMaterial({ color: ring, transparent: true, opacity: 0.9, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.03; const base = new T.Group(); base.add(obj, m); base.position.set(at.x, 0, at.z); this.scene.add(base);
     const q = { kind, id, owner, ...at, obj: base, model: obj, t: 0 }; this.pickups.push(q);
     if (kind === 'item') this.addThing(q.thing = { x: at.x, z: at.z, range: 1.1, label: p => q.t > 0.5 && p.s.item !== id ? `Take ${ITEMS[id].name}` : '', use: p => this.collect(p, q) }); return q;
@@ -146,15 +175,20 @@ export class Game {
     if (!this.pickups.includes(q)) return; this.pickups = this.pickups.filter(o => o !== q); this.scene.remove(q.obj); if (q.thing) q.thing.gone = true;
     if (q.kind === 'heart') { p.heal(HEART_DROP.heal); sfx('heal'); } if (q.kind === 'star') { this.fx.text(p.x, 2, p.z, `+${STAR_XP} ⭐`, 'xp'); p.gainXp(STAR_XP); sfx('item'); }
     if (q.kind === 'item') { const old = p.s.item; p.s.item = q.id; p.itemWait = 0; sfx('item'); this.hud.toast(p.i, `${ITEMS[q.id].icon} ${ITEMS[q.id].name}! Press ${this.input.name(p.i, 'item')}. ${ITEMS[q.id].text}`, 4.5); if (old && old !== q.id) this.drop('item', q.x, q.z, { id: old }); }
+    if (q.kind === 'friend') this.learnFriend(p);
     if (q.kind === 'outfit') { p.wear(q.id); this.hud.toast(p.i, `${OUTFITS[q.id].icon} ${OUTFITS[q.id].name}! ${OUTFITS[q.id].text}`, 5); }
   }
 
+  learnFriend(p) { UPGRADES.friend.use(p.s); p.friendWait = 0; p.cheer = 1; sfx('outfit'); this.hud.toast(p.i, p.s.friend > 1 ? '⛄ Your snowman friend throws harder!' : `⛄ You have a snowman friend! Press ${this.input.name(p.i, 'friend')} to call him.`, 6); }
+
   // ------------------------------------------------- level-ups and wardrobe ---
+  // Three cards to choose from. From level 3, one of them is the snowman friend until you have him.
+  cardsFor(p) { const known = p.s.friend || 0, L = shuffle(Object.keys(UPGRADES).filter(k => k !== 'friend' || (known && known < FRIEND.most))).slice(0, 3); if (!known && p.s.level >= FRIEND.fromLevel) L[1] = 'friend'; return this.hud.upgradeCards(L); }
   levelUp(p) { this.pending[p.i]++; this.fx.text(p.x, 2.3, p.z, 'Level up!', 'heal'); this.fx.ring(p.x, p.z, 1.6, 0xffc93c); sfx('level'); this.calmAt = this.clock + 0.9; }
   get fighting() { return this.enemies.some(e => e.room.awake) || this.world.rooms.boss.awake && !this.world.rooms.boss.cleared; }
   levelCards() {                                  // wait until nobody is fighting, then stop the game while both choose
     if (!(this.pending[0] || this.pending[1]) || this.fighting || this.clock < this.calmAt || this.hud.menus.some(Boolean)) return;
-    this.state = 'cards'; this.players.forEach((p, i) => { if (!this.pending[i]) { this.hud.toast(i, `${this.players[1 - i].name} is choosing...`); return; } this.pending[i]--; this.hud.choose(i, { title: 'Level up!', sub: `${p.name} is now level ${p.s.level - this.pending[i]}. Pick one!`, cards: this.hud.upgradeCards(shuffle(Object.keys(UPGRADES)).slice(0, 3)), onPick: c => { UPGRADES[c.id].use(p.s); p.cheer = 1; if (!this.hud.menus[1 - i]) { this.state = 'playing'; this.calmAt = this.clock + 0.3; this.input.letGo(); } else this.hud.toast(i, `Waiting for ${this.players[1 - i].name}...`, 60); } }); });
+    this.state = 'cards'; this.players.forEach((p, i) => { if (!this.pending[i]) { this.hud.toast(i, `${this.players[1 - i].name} is choosing...`); return; } this.pending[i]--; this.hud.choose(i, { title: 'Level up!', sub: `${p.name} is now level ${p.s.level - this.pending[i]}. Pick one!`, cards: this.cardsFor(p), onPick: c => { if (c.id === 'friend') this.learnFriend(p); else UPGRADES[c.id].use(p.s); p.cheer = 1; if (!this.hud.menus[1 - i]) { this.state = 'playing'; this.calmAt = this.clock + 0.3; this.input.letGo(); } else this.hud.toast(i, `Waiting for ${this.players[1 - i].name}...`, 60); } }); });
   }
   openWardrobe(p) {
     if (this.enemies.some(e => e.room === p.room && e.room.awake)) { sfx('no'); this.hud.toast(p.i, 'Not now! Clear the room first.'); return; }
@@ -173,7 +207,7 @@ export class Game {
     while (todo.length) { const [r, first] = todo.shift(); for (const [side, d] of Object.entries(r.doors)) { const to = d.a === r ? d.b : d.a; if (!d.open || seen.has(to)) continue; seen.add(to); const f = first || { x: d.x + { e: 1.2, w: -1.2 }[side] || d.x, z: d.z + { s: 1.2, n: -1.2 }[side] || d.z, door: d, side }; if (to === g.room) return f; todo.push([to, f]); } } return null;
   }
   goalText() {
-    const z = this.puzzle, r = this.world?.rooms.boss; if (!z || !r) return ''; if (r.cleared) return this.floorIndex === 4 ? '🎁 Open the big chest!' : '🎁 Open the chest, then go through the arch'; if (r.awake) return ''; if (z.solved) return `🚪 Find ${this.boss.name}!`; if (z.hasKey) return `🔑 ${this.floor.puzzle.open}`; return `${z.icons()} ${this.floor.puzzle.goal}`;
+    const z = this.puzzle, r = this.world?.rooms.boss; if (!z || !r) return ''; if (r.cleared) return this.floorIndex === MAIN - 1 || this.floorIndex === LAST ? '' : '🎁 Open the chest, then go through the arch'; if (r.awake) return ''; if (z.solved) return `🚪 Find ${this.boss.name}!`; if (z.hasKey) return `🔑 ${this.floor.puzzle.open}`; return `${z.icons()} ${this.floor.puzzle.goal}`;
   }
 
   // ---------------------------------------------------------------- screens ---
@@ -181,19 +215,19 @@ export class Game {
   buttons() { return this.open ? [...$(this.open).querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent) : []; }
   focus(k) { const B = this.buttons(); B.forEach((b, i) => b.classList.toggle('picked', i === k)); this.at = k; }
   title() {
-    const s = load(this.count); this.stats = s ? s.stats : this.fresh(); this.best = s?.best || 0; this.won = !!s?.won; this.state = 'title'; this.build(0); document.body.classList.remove('in-game'); music('title'); this.players.forEach((p, i) => { p.angle = 0; p.x = 8 + (this.solo ? 0 : i ? 1 : -1); p.z = 18; });
-    $('btn-continue').hidden = !s; if (s) $('btn-continue').querySelector('small').textContent = s.won && !s.floor ? 'Play again with all your outfits' : `Floor ${s.floor + 1}: ${FLOORS[s.floor].name}`; $('floors').hidden = !this.best; $('floor-list').replaceChildren(...FLOORS.slice(0, (this.won ? 4 : this.best) + 1).map((f, i) => { const b = document.createElement('button'); b.textContent = i + 1; b.title = f.name; b.onclick = () => this.startFloor(i); return b; })); for (const n of [1, 2]) $('btn-' + n).classList.toggle('chosen', n === this.count); $('fallen-text').textContent = this.solo ? 'Time for a cuddle and a mince pie.' : 'Both elves need a cuddle and a mince pie.'; this.showKeys(); this.screen('title'); this.focus(this.buttons().findIndex(b => b.classList.contains('go')));
+    const s = load(this.count); this.stats = s ? s.stats : this.fresh(); this.best = s?.best || 0; this.won = !!s?.won; this.darkBest = s?.darkBest || 0; this.darkWon = !!s?.darkWon; this.found = !!s?.found; this.easiest = s?.easiest; this.stage = ''; this.state = 'title'; this.build(0); document.body.classList.remove('in-game'); music('title'); this.players.forEach((p, i) => { p.angle = 0; p.x = 8 + (this.solo ? 0 : i ? 1 : -1); p.z = 18; });
+    $('btn-continue').hidden = !s; if (s) $('btn-continue').querySelector('small').textContent = s.won && !s.floor ? 'Play again with all your outfits' : s.floor < MAIN ? `Floor ${s.floor + 1}: ${FLOORS[s.floor].name}` : `${FLOORS[s.floor].name}${s.stage ? ': Krampus!' : ''}`; $('floors').hidden = !this.best && !this.darkBest; this.showModes(); $('floor-list').replaceChildren(...FLOORS.map((f, i) => [f, i]).filter(([, i]) => i < MAIN ? i <= (this.won ? MAIN - 1 : this.best) : i - MAIN < this.darkBest).map(([f, i]) => { const b = document.createElement('button'); b.textContent = i < MAIN ? i + 1 : ['🌀', '🌿', '🌙'][i - MAIN]; b.title = f.name; b.classList.toggle('dark', i >= MAIN); b.onclick = () => this.startFloor(i); return b; })); for (const n of [1, 2]) $('btn-' + n).classList.toggle('chosen', n === this.count); $('fallen-text').textContent = this.solo ? 'Time for a cuddle and a mince pie.' : 'Both elves need a cuddle and a mince pie.'; this.showKeys(); this.screen('title'); this.focus(this.buttons().findIndex(b => b.classList.contains('go')));
   }
   showKeys() {
-    document.querySelectorAll('.keylist').forEach(box => { const i = Number(box.dataset.player), k = a => `<kbd>${this.input.name(i, a)}</kbd>`; box.style.setProperty('--me', HEROES[i].css); box.innerHTML = `<h3>${HEROES[i].name}</h3><p>${['up', 'left', 'down', 'right'].map(k).join('')} move</p><p>${k('attack')} sword</p><p>${k('item')} special item</p><p>${k('use')} use, open, help</p><p>${k('wardrobe')} wardrobe</p>`; });
+    document.querySelectorAll('.keylist').forEach(box => { const i = Number(box.dataset.player), k = a => `<kbd>${this.input.name(i, a)}</kbd>`; box.style.setProperty('--me', HEROES[i].css); box.innerHTML = `<h3>${HEROES[i].name}</h3><p>${['up', 'left', 'down', 'right'].map(k).join('')} move</p><p>${k('attack')} sword</p><p>${k('item')} special item</p><p>${k('use')} use, open, help</p><p>${k('wardrobe')} wardrobe</p><p>${k('friend')} call your snowman ⛄</p>`; });
     document.querySelectorAll('.rebind').forEach(box => { const i = Number(box.dataset.player); box.style.setProperty('--me', HEROES[i].css); box.replaceChildren(Object.assign(document.createElement('h3'), { textContent: HEROES[i].name }), ...ACTIONS.map(a => { const b = document.createElement('button'); b.innerHTML = `<span>${LABELS[a]}</span><kbd>${this.input.name(i, a)}</kbd>`; b.onclick = () => { b.classList.add('wait'); b.lastChild.textContent = 'press a key'; this.input.catching = code => { if (/^(Control|Alt|Meta|Escape|Tab|F\d)/.test(code || '')) $('key-note').textContent = 'That key belongs to the browser. Please pick another.'; else if (code) this.input.bind(i, a, code); const at = this.at; this.showKeys(); this.focus(at); }; }; return b; })); });
   }
   bindMenus() {
     const on = (id, fn) => { $(id).onclick = () => { unlock(); sfx('menu'); fn(); }; };
     for (const n of [1, 2]) on('btn-' + n, () => this.setCount(n));
-    on('btn-new', () => { this.stats = this.fresh(); this.best = 0; this.won = false; this.startFloor(0); }); on('btn-continue', () => { const s = load(this.count); this.stats = s.stats; this.startFloor(s.floor); });
+    on('btn-new', () => { this.stats = this.fresh(); this.best = this.darkBest = 0; this.won = this.darkWon = this.found = false; this.startFloor(0); }); on('btn-continue', () => { const s = load(this.count); this.stats = s.stats; this.startFloor(s.floor, s.stage); });
     for (const b of document.querySelectorAll('.btn-controls')) b.onclick = () => { this.back = this.open; $('key-note').textContent = 'Tap an action, then press the key you want.'; this.screen('controls'); }; on('btn-keys-reset', () => { this.input.reset(); this.showKeys(); }); on('btn-keys-done', () => this.screen(this.back || 'title'));
-    on('btn-resume', () => this.pause(false)); on('btn-restart', () => this.startFloor(this.floorIndex)); on('btn-title', () => this.title()); on('btn-retry', () => this.startFloor(this.floorIndex)); on('btn-again', () => this.title()); on('btn-skip', () => this.ending?.skip());
+    on('btn-resume', () => this.pause(false)); on('btn-restart', () => this.startFloor(this.floorIndex, this.stage)); on('btn-title', () => this.title()); on('btn-retry', () => this.startFloor(this.floorIndex, this.stage)); on('btn-again', () => this.title()); on('btn-skip', () => this.ending?.skip());
     on('btn-pause', () => this.pause(this.state === 'playing')); on('btn-mute', () => { $('btn-mute').textContent = toggleMute() ? '🔇' : '🔊'; }); $('btn-mute').textContent = muted ? '🔇' : '🔊';
     const touch = v => { document.body.classList.toggle('touch', v); $('btn-touch').classList.toggle('on', v); }; on('btn-touch', () => touch(!document.body.classList.contains('touch'))); if (matchMedia('(hover: none) and (pointer: coarse)').matches) touch(true);
     this.input.onAny = unlock; this.input.onKey = c => { if (c === 'Escape' || c === 'KeyP') { if (this.state === 'ending') this.ending.skip(); else if (this.open === 'controls') this.screen(this.back || 'title'); else if (this.state === 'playing' || this.state === 'paused') this.pause(this.state === 'playing'); return true; } if (c === 'KeyM') { $('btn-mute').click(); return true; } if (this.open && c === 'Space') { this.buttons()[this.at]?.click(); return true; } return false; };
@@ -210,7 +244,8 @@ export class Game {
     if (this.ending) { this.ending.draw(r, w, h); return; }
     for (let i = 0; i < views; i++) {
       const cam = this.cameras[i], look = this.looks[i], p = this.players[i], left = i * vw, width = i === views - 1 ? w - left : vw, aspect = width / h; if (cam.aspect !== aspect) { cam.aspect = aspect; cam.updateProjectionMatrix(); }
-      const tx = title ? 8 : p.x, tz = title ? 18.3 : p.z - 0.4; look.x += (tx - look.x) * Math.min(1, dt * 7); look.z += (tz - look.z) * Math.min(1, dt * 7);
+      const tx = title ? 8 : p.x, B = this.boss, lean = B && !title && B.room.awake && !B.room.cleared && p.room === B.room ? Math.max(-2.2, Math.min(0.6, (B.z - p.z) * 0.42)) : 0, tz = title ? 18.3 : p.z - 0.4 + lean;      // lean towards the boss, so it is not hidden behind its own health bar
+      look.x += (tx - look.x) * Math.min(1, dt * 7); look.z += (tz - look.z) * Math.min(1, dt * 7);
       const tan = Math.tan(T.MathUtils.degToRad(16)), far = title ? Math.max(8.5, 5 / (tan * aspect)) : Math.max(11.4 / (2 * tan * aspect), views === 1 ? 17.5 : 14.5), tilt = title ? 0.42 : 0.96, s = this.fx.shakes[i], jx = (Math.random() - 0.5) * s, jz = (Math.random() - 0.5) * s;
       cam.position.set(look.x + jx, Math.sin(tilt) * far + (title ? 1 : 0), look.z + Math.cos(tilt) * far + jz); cam.lookAt(look.x + jx, title ? 0.2 : 0.4, look.z + jz); cam.updateMatrixWorld();
       const sx = Math.round(look.x), sz = Math.round(look.z); this.sun.position.set(sx - 7, 20, sz + 6); this.sun.target.position.set(sx, 0, sz); this.sun.target.updateMatrixWorld();
@@ -222,7 +257,7 @@ export class Game {
 }
 
 const game = window.pippom = new Game(), q = new URLSearchParams(location.search); game.manual = q.has('manual');
-if (q.has('floor') || q.has('ending')) { game.save = () => {}; if (q.has('players')) { game.count = q.get('players') === '1' ? 1 : 2; game.input.solo = game.solo; document.body.classList.toggle('solo', game.solo); } game.stats = game.fresh(); if (q.has('outfit')) game.stats.forEach(s => { s.outfits = ['plain', ...OUTFIT_ORDER]; if (OUTFITS[q.get('outfit')]) s.outfit = q.get('outfit'); }); game.startFloor(q.has('ending') ? 4 : Math.min(4, Math.max(0, Number(q.get('floor')) - 1 || 0))); }   // ?floor=3 looks around without touching the save
+if (q.has('floor') || q.has('ending')) { game.save = () => {}; game.sandbox = true; if (MODES[q.get('mode')]) game.modeName = q.get('mode'); if (q.has('players')) { game.count = q.get('players') === '1' ? 1 : 2; game.input.solo = game.solo; document.body.classList.toggle('solo', game.solo); } game.stats = game.fresh(); if (q.has('outfit')) game.stats.forEach(s => { s.outfits = ['plain', ...OUTFIT_ORDER]; if (OUTFITS[q.get('outfit')]) s.outfit = q.get('outfit'); }); if (q.has('friend')) game.stats.forEach(s => { s.friend = 1; }); game.startFloor(q.has('ending') ? (q.get('ending') === 'dark' ? LAST : MAIN - 1) : Math.min(LAST, Math.max(0, Number(q.get('floor')) - 1 || 0)), q.get('stage') || ''); }   // ?floor=3 looks around without touching the save
 if (q.has('ending')) { const go = () => { game.input.onAny = unlock; unlock(); if (!game.ending) game.film(); }; if (game.manual) go(); else { game.hud.banner('The end', 'Tap or press a key to watch', 999); game.input.onAny = go; } }      // ?ending shows only the film. Browsers want a tap before they play sound.
 let last = performance.now(), extra = 0, slow = 0;
 function frame(now) {

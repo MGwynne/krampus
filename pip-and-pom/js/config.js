@@ -8,6 +8,17 @@ export const REVIVE = { hold: 1.4, range: 1.8, health: 0.5, wakeAfter: 25, wakeH
 // Playing alone: nobody can help you up, so you get up by yourself this many times on each floor. Bosses are a bit weaker too.
 export const SOLO = { getUps: 2, after: 3, bossHealth: 0.7 };
 
+// How hard is it? Every number here multiplies the ones further down (1 = the same).
+//   hp, damage, speed: the baddies   windup: how long the warnings last   boss: how quickly bosses act
+//   extra: more baddies in each room   shots: more things thrown at once   storm: seconds between icicles
+export const MODES = {
+  easy: { name: 'Easy', icon: '🍪', text: 'Gentle baddies', hp: 0.75, damage: 0.6, speed: 0.9, windup: 1.3, rest: 1.25, boss: 0.9, extra: 0, shots: 0, clearHeal: 1.6, getUps: 4 },
+  normal: { name: 'Normal', icon: '🎄', text: 'Just right', hp: 1, damage: 1, speed: 1, windup: 1, rest: 1, boss: 1, extra: 0, shots: 0, clearHeal: 1, getUps: SOLO.getUps },
+  hard: { name: 'Hard', icon: '🔥', text: 'More baddies, and quicker', hp: 1.3, damage: 1.4, speed: 1.12, windup: 0.86, rest: 0.8, boss: 1.15, extra: 1, shots: 0, clearHeal: 0.7, getUps: 1 },
+  extreme: { name: 'Extreme', icon: '⚡', text: 'A crowd of baddies, extra shots and falling icicles', hp: 1.6, damage: 1.8, speed: 1.22, windup: 0.74, rest: 0.6, boss: 1.3, extra: 2, shots: 1, clearHeal: 0, getUps: 0, storm: 5 },
+};
+export const MODE_ORDER = ['easy', 'normal', 'hard', 'extreme'];      // extreme opens after finishing the game on hard
+
 export const HEROES = [
   { name: 'Pip', color: 0xff8a1f, css: '#ff9a3c' },
   { name: 'Pom', color: 0x2f8bff, css: '#5ab0ff' },
@@ -21,7 +32,12 @@ export const ITEMS = {
   heart: { name: 'Christmas Heart', text: 'Feel better', icon: '💖', wait: 10, heal: 30 },
   shield: { name: 'Star Shield', text: 'Nothing can hurt you', icon: '🌟', wait: 12, time: 4 },
   bomb: { name: 'Peppermint Bomb', text: 'Throw, then BOOM', icon: '🍬', wait: 6, damage: 30, radius: 2 },
+  boomerang: { name: 'Candy Boomerang', text: 'It flies out and comes back!', icon: '🪃', wait: 2.6, damage: 13, reach: 5.5, speed: 10 },
+  treesword: { name: 'Christmas Tree Sword', text: 'A giant sword for a little while', icon: '🎄', wait: 15, time: 6, damage: 2, reach: 1.45, radius: 1.45 },
 };
+
+// The snowman who comes to help. You learn it from a level-up card (from level 3), or from The Snowman's chest.
+export const FRIEND = { fromLevel: 3, time: 10, wait: 22, throwEvery: 1.1, damage: 8, better: 4, range: 8, speed: 3.6, most: 3 };
 
 export const UPGRADES = {
   heart: { name: 'Bigger Heart', text: 'More health', icon: '❤️', use: s => { s.maxHealth += 20; s.health += 20; } },
@@ -29,6 +45,7 @@ export const UPGRADES = {
   magic: { name: 'Magical Power', text: 'Stronger special items', icon: '✨', use: s => { s.power *= 1.2; } },
   quick: { name: 'Quick Recovery', text: 'Special items come back sooner', icon: '⏱️', use: s => { s.wait *= 0.85; } },
   tough: { name: 'Tough Elf', text: 'Get hurt less', icon: '🛡️', use: s => { s.tough += 1; } },
+  friend: { name: 'Snowman Friend', text: 'He throws snowballs for you!', icon: '⛄', use: s => { s.friend = Math.min(FRIEND.most, (s.friend || 0) + 1); } },
 };
 
 export const OUTFITS = {
@@ -43,7 +60,8 @@ export const OUTFITS = {
 export const OUTFIT_ORDER = ['explorer', 'master', 'reindeer', 'snowman', 'ginger', 'guardian'];
 
 // brain: swing = walk up and hit, lob = throw something that lands on a marked spot,
-//        shoot = throw in a straight line, spin = hit everything close by.
+//        shoot = throw in a straight line, spin = hit everything close by, pounce = jump onto a marked spot.
+// circles = walks round you instead of standing still. dizzy = your left and right swap over for a moment.
 export const MINIONS = {
   santaSwing: { family: 'santa', brain: 'swing', hp: 25, damage: 5, speed: 1.8, windup: 0.8, rest: 1.2, xp: 10 },
   santaThrow: { family: 'santa', brain: 'lob', hp: 25, damage: 5, speed: 1.5, windup: 0.5, rest: 2.2, xp: 12, what: 'present', blast: 1.2 },
@@ -58,6 +76,14 @@ export const MINIONS = {
   treeBauble: { family: 'tree', brain: 'lob', hp: 50, damage: 10, speed: 1.3, windup: 0.6, rest: 2.3, xp: 18, what: 'bauble', blast: 1.35 },
   treeStar: { family: 'tree', brain: 'shoot', hp: 50, damage: 10, speed: 1.3, windup: 0.9, rest: 2.3, xp: 18, what: 'star', shotSpeed: 5.5, fan: 3 },
   treeSpin: { family: 'tree', brain: 'spin', hp: 50, damage: 10, speed: 1.7, windup: 0.9, rest: 1.6, xp: 18, blast: 1.9 },
+  // on every floor: a present that is not a present, and a card that is very cross
+  giftHop: { family: 'gift', brain: 'pounce', hp: 28, damage: 6, speed: 1.6, windup: 0.85, rest: 1.5, xp: 13, blast: 1.05, leap: 3.4 },
+  crossCard: { family: 'card', brain: 'shoot', hp: 22, damage: 5, speed: 2.1, windup: 0.75, rest: 1.7, xp: 13, what: 'envelope', shotSpeed: 5.5, fan: 2, circles: true },
+  // the Tanglewood
+  thornpup: { family: 'thorn', brain: 'pounce', hp: 34, damage: 8, speed: 3, windup: 0.7, rest: 1.1, xp: 16, blast: 0.95, leap: 3.2 },
+  thornhound: { family: 'thorn', brain: 'pounce', hp: 62, damage: 11, speed: 2.7, windup: 0.75, rest: 1.2, xp: 24, blast: 1.25, leap: 4.2, size: 1.35, splits: 'thornpup' },
+  sporecap: { family: 'puff', brain: 'lob', hp: 46, damage: 9, speed: 1.1, windup: 0.7, rest: 2.2, xp: 20, what: 'spore', blast: 1.4 },
+  dreamling: { family: 'dream', brain: 'shoot', hp: 48, damage: 8, speed: 2, windup: 0.9, rest: 1.9, xp: 24, what: 'moonbeam', shotSpeed: 5, circles: true, dizzy: true },
 };
 
 export const BOSSES = {
@@ -65,7 +91,12 @@ export const BOSSES = {
   smallSanta: { name: 'Small Santa', hp: 190, xp: 100, radius: 0.55, speed: 2.8, damage: 10 },
   snowman: { name: 'The Snowman', hp: 230, xp: 125, radius: 1.1, speed: 1.2, damage: 12, snow: true },
   reindeer: { name: 'The Reindeer', hp: 280, xp: 150, radius: 1.05, speed: 1.9, damage: 13 },
-  masterSanta: { name: 'Master Santa', hp: 400, xp: 250, radius: 1.05, speed: 1.7, damage: 14, phases: 2 },
+  masterSanta: { name: 'Master Santa', hp: 400, xp: 250, radius: 1.05, speed: 1.7, damage: 14, phases: 2, change: ['Master Santa is glowing!', 'Now he uses magic!'] },
+  gnarlwick: { name: 'Gnarlwick', hp: 420, xp: 200, radius: 1, speed: 1.9, damage: 13 },
+  mamaBramble: { name: 'Mama Bramble', hp: 520, xp: 250, radius: 1.15, speed: 1.5, damage: 14, phases: 2, change: ['Mama Bramble is furious!', 'She can dig under the ground!'] },
+  nightwhisper: { name: 'The Nightwhisper', hp: 600, xp: 300, radius: 1.1, speed: 1.7, damage: 14, phases: 2, change: ['The Nightwhisper found a hat!', 'Ho ho... oh no.'], dizzy: true },
+  krampus: { name: 'Krampus', hp: 560, xp: 400, radius: 1, speed: 2.2, damage: 15, phases: 2, change: ['Krampus is really cross!', 'The last bit. You can do it!'] },
 };
 
 export const ROOM_CHEST_CHANCE = 0.45, HEART_DROP = { chance: 0.22, heal: 12 }, ROOM_CLEAR_HEAL = 15, STAR_XP = 30;
+export const TENDRILS = { every: 4.5, damage: 7, r: 0.95, warn: 1.3 }, STORM = { damage: 8, r: 1.1, warn: 1.2 }, DIZZY = 1.7;

@@ -9,18 +9,26 @@
 
 Open `/pip-and-pom/` and choose 1 or 2 players. The two choices have separate saved games.
 
-| | Move | Sword | Special item | Use, open, help | Wardrobe |
-|---|---|---|---|---|---|
-| Pip | WASD | F | G | E | Q |
-| Pom | arrows | Enter | Right Shift or comma | / | full stop |
+| | Move | Sword | Special item | Use, open, help | Wardrobe | Snowman friend |
+|---|---|---|---|---|---|---|
+| Pip | WASD | F | G | E | Q | R |
+| Pom | arrows | Enter | Right Shift or comma | / | full stop | L |
 
 Esc pauses. With one player, both sets of keys move Pip. Keys can be changed on the title screen.
 Game controllers and touch buttons (🎮) work too. Ctrl and Alt are not used, because Ctrl+W closes the tab.
 
+There are four modes: Easy, Normal, Hard and Extreme. Extreme opens after finishing floors 1 to 5 on Hard or above.
+The snowman friend is learned from a level-up card (from level 3), or from The Snowman's chest.
+
+**Spoiler:** there are three secret floors, called the Tanglewood. The way in is on floor 4, in the room to the left of the
+start. Clear that room, then look at the top wall for a purple crack that flickers between two trees, and press USE.
+
 The spec is `docs/PIP-AND-POM-SPEC.md`. Every number is in `pip-and-pom/js/config.js` and the maps are in
 `floors.js`. It borrows three.js, the fonts and a few models from `game/`, so keep the folders side by side.
-To look around without touching the save: `?floor=3`, `&players=1`, `&outfit=ginger`. To watch only the ending film: `?ending` or `?ending&players=1`.
-Master Santa's voice was made with `tools/make-voice.py` (espeak-ng), and saved in `pip-and-pom/sound/`.
+To look around without touching the save: `?floor=3`, `&players=1`, `&outfit=ginger`, `&mode=extreme`, `&friend`. The secret floors are 6, 7 and 8, and
+`?floor=8&stage=krampus` is the last battle. To watch only the ending film: `?ending` or `?ending&players=1`,
+and `?ending=dark` for the film in the Tanglewood.
+The voices of Master Santa and Krampus were made with `tools/make-voice.py` (espeak-ng), and are in `pip-and-pom/sound/`.
 
 # Krampus's Christmas Stronghold
 

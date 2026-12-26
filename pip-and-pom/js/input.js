@@ -1,17 +1,17 @@
 // ---------------------------------------------------------------------------
 // input.js: two players on one keyboard, two game controllers, or two thumbs each on a touch screen.
-// Everything ends up as the same eight actions, so the rest of the game never asks which one it was.
+// Everything ends up as the same nine actions, so the rest of the game never asks which one it was.
 //
 // Ctrl and Alt are not used on purpose: one elf holding Ctrl while the other presses W would
 // close the browser tab, and web pages are not allowed to stop that.
 // ---------------------------------------------------------------------------
-export const ACTIONS = ['up', 'down', 'left', 'right', 'attack', 'item', 'use', 'wardrobe'];
-export const LABELS = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', attack: 'Sword', item: 'Special item', use: 'Use / open / help', wardrobe: 'Wardrobe' };
+export const ACTIONS = ['up', 'down', 'left', 'right', 'attack', 'item', 'use', 'wardrobe', 'friend'];
+export const LABELS = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', attack: 'Sword', item: 'Special item', use: 'Use / open / help', wardrobe: 'Wardrobe', friend: 'Call your snowman' };
 const FIRST = [
-  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], attack: ['KeyF'], item: ['KeyG'], use: ['KeyE'], wardrobe: ['KeyQ'] },
-  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], attack: ['Enter', 'NumpadEnter'], item: ['ShiftRight', 'Comma'], use: ['Slash'], wardrobe: ['Period'] },
+  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], attack: ['KeyF'], item: ['KeyG'], use: ['KeyE'], wardrobe: ['KeyQ'], friend: ['KeyR'] },
+  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], attack: ['Enter', 'NumpadEnter'], item: ['ShiftRight', 'Comma'], use: ['Slash'], wardrobe: ['Period'], friend: ['KeyL', 'Quote'] },
 ];
-const SAVE = 'pip-and-pom-keys', MOVES = ACTIONS.slice(0, 4), PADS = { 0: 'attack', 1: 'item', 2: 'use', 3: 'wardrobe', 5: 'item', 7: 'attack', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+const SAVE = 'pip-and-pom-keys', MOVES = ACTIONS.slice(0, 4), PADS = { 0: 'attack', 1: 'item', 2: 'use', 3: 'wardrobe', 4: 'friend', 6: 'friend', 5: 'item', 7: 'attack', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 const NAMES = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftRight: 'Right Shift', ShiftLeft: 'Left Shift', Slash: '/', Period: '.', Comma: ',', Space: 'Space', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=', Enter: 'Enter' };
 export const keyName = code => NAMES[code] || code.replace(/^Key|^Digit/, '').replace('Numpad', 'Num ');
 
@@ -26,7 +26,8 @@ class Hands {                                    // what one player is holding a
 export class Input {
   constructor() {
     this.hands = [new Hands(), new Hands()]; this.onAny = () => {}; this.onPress = () => {}; this.onKey = () => {}; this.padHeld = [new Set(), new Set()]; this.catching = null; this.keys = structuredClone(FIRST);
-    try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s?.length === 2 && s.every(k => ACTIONS.every(a => Array.isArray(k[a]) && k[a].every(c => typeof c === 'string')))) this.keys = s; } catch { /* private mode */ }
+    try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s?.length === 2) { const used = s.flatMap(k => Object.values(k).flat()); s.forEach((k, i) => { k.friend ??= FIRST[i].friend.filter(c => !used.includes(c)); }); }      // keys saved before there was a snowman
+      if (s?.length === 2 && s.every(k => ACTIONS.every(a => Array.isArray(k[a]) && k[a].every(c => typeof c === 'string')))) this.keys = s; } catch { /* private mode */ }
     addEventListener('keydown', e => {
       this.onAny(); if (this.catching) { e.preventDefault(); const c = this.catching; this.catching = null; c(e.code === 'Escape' ? null : e.code); return; }
       if (e.metaKey || e.ctrlKey || e.altKey) return;

@@ -8,6 +8,8 @@ import { FX } from '../../game/js/fx.js';
 
 export const SOLID = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
 export const GLOW = new T.MeshBasicMaterial({ vertexColors: true }); GLOW.userData.shared = true;
+// The same, but it waves about: the higher up, the more it moves. Used for the vines of the Tanglewood.
+export const swayTime = { value: 0 }, SWAY = SOLID.clone(); SWAY.onBeforeCompile = s => { s.uniforms.sway = swayTime; s.vertexShader = 'uniform float sway;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat bend = max(0.0, position.y - 0.5); bend *= bend * 0.13; transformed.x += sin(sway * 1.3 + position.x * 1.7 + position.z) * bend; transformed.z += cos(sway * 1.1 + position.z * 1.9) * bend;'); };
 const CLEAR = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, transparent: true, opacity: 0.5, depthWrite: false });
 const WHITE = new T.MeshBasicMaterial({ color: 0xffffff }), ICE = new T.MeshStandardMaterial({ color: 0x8fdcff, roughness: 0.15, emissive: 0x2a6f9c, emissiveIntensity: 0.5 });
 WHITE.userData.shared = true;

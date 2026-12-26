@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // audio.js: all sound is made from simple beeps and noise, except for
-// Master Santa's voice in the ending. The music is traditional carols written as note lists. The sound maker
+// the voices of Master Santa and Krampus in the two films. The music is traditional carols written as note lists. The sound maker
 // started as a copy of the one in the Krampus game; the tunes are different.
 // ---------------------------------------------------------------------------
 let ctx = null, master, musicBus, noiseBuf;
@@ -81,17 +81,24 @@ const SOUNDS = {
   thunder: () => { noise(0.9, 0.4, 340); noise(0.95, 0.25, 160, 'lowpass', 0.3); tone(70, 30, 0.9, 0.3, 'sine'); },
   squeal: () => { tone(300, 1900, 1.4, 0.13, 'triangle'); tone(306, 1960, 1.4, 0.06, 'square'); },
   firework: () => { tone(500, 1500, 0.22, 0.04, 'sine'); noise(0.4, 0.13, 2400, 'bandpass', 0.22); },
+  friend: () => notes([784, 988, 1319, 1568], 0.06, 0.22, 0.12, 'triangle'),
+  dizzy: () => { for (let i = 0; i < 5; i++) tone(700 + (i % 2) * 260, 500 + (i % 2) * 260, 0.13, 0.08, 'sine', i * 0.1); },
+  bark: () => { tone(230, 120, 0.1, 0.16, 'sawtooth'); tone(280, 110, 0.12, 0.16, 'sawtooth', 0.13); },
+  howl: () => { tone(180, 430, 0.5, 0.14, 'triangle'); tone(430, 230, 0.7, 0.13, 'triangle', 0.45); },
+  root: () => { noise(0.3, 0.28, 520); tone(70, 190, 0.22, 0.24, 'triangle'); },
+  whisper: () => { for (let i = 0; i < 4; i++) noise(0.22, 0.07, 2600 + (i % 2) * 1300, 'bandpass', i * 0.17); tone(330, 311, 0.8, 0.025, 'sine'); },
+  portal: () => { tone(90, 520, 1.1, 0.16, 'sine'); tone(95, 780, 1.1, 0.08, 'triangle'); noise(1, 0.12, 900, 'bandpass'); },
   menu: () => tone(660, 720, 0.06, 0.07, 'triangle'),
   magic: () => { tone(300, 1200, 0.3, 0.12, 'sine'); tone(310, 900, 0.3, 0.08, 'sawtooth'); },
 };
 export function sfx(name) { SOUNDS[name]?.(); }
 
-// ------------------------------------------------------- Master Santa's voice ---
+// ------------------------------------------------------- the two voices ---
 // The only sound files in the game. If one cannot be loaded, the words on the screen still tell the story.
 const voices = {}; let voice = null, turn = 0;
 export function loadVoices() {
   if (!ctx) return;
-  for (const n of [1, 2, 3, 4]) voices['santa-' + n] ??= fetch(new URL(`../sound/santa-${n}.wav`, import.meta.url)).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null);
+  for (const n of ['santa-1', 'santa-2', 'santa-3', 'santa-4', 'krampus-1', 'krampus-2', 'krampus-3']) voices[n] ??= fetch(new URL(`../sound/${n}.wav`, import.meta.url)).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null);
 }
 export async function say(name) {
   hush(); loadVoices(); const mine = ++turn, asked = performance.now(), sound = await voices[name];
@@ -112,7 +119,10 @@ const HALLS = 'C5:1.5 Bb4:0.5 A4 G4 F4 G4 A4 F4 G4:0.5 A4:0.5 Bb4:0.5 G4:0.5 A4:
   'G4:1.5 A4:0.5 Bb4 G4 A4:1.5 Bb4:0.5 C5 G4 A4:0.5 B4:0.5 C5 D5:0.5 E5:0.5 F5 E5 D5 C5:2 C5:1.5 Bb4:0.5 A4 G4 F4 G4 A4 F4 D5:0.5 D5:0.5 D5:0.5 D5:0.5 C5:1.5 Bb4:0.5 A4 G4 F4:2 ';
 const EMMANUEL = 'E4 G4 B4 B4 B4 A4 C5 B4 A4 G4:3 A4 B4 G4 E4 G4 A4 F#4 E4 D4 E4:3 A4 E4 E4 F#4 G4 F#4 E4 D4:3 G4 A4 B4 B4 B4 A4 C5 B4 A4 G4:3 D5:3 B4:3 B4 B4 A4 C5 B4 A4 G4:3 A4 B4 G4 E4 G4 A4 F#4 E4 D4 E4:3';
 const JOY = 'D5:2 C#5:1.5 B4:0.5 A4:3 G4 F#4:2 E4:2 D4:3 A4 B4:3 B4 C#5:3 C#5 D5:4 D5 D5 C#5 B4 A4 A4:1.5 G4:0.5 F#4 D5 D5 C#5 B4 A4 A4:1.5 G4:0.5 F#4';
+// Not a carol: a slow, creeping tune made up for the Tanglewood.
+const CREEP = 'D4:1.5 F4:0.5 E4 A3 C4:1.5 Bb3:0.5 A3:2 D4 E4 F4 G#4 A4:3 -:1 Bb4:1.5 A4:0.5 F4 D4 E4:1.5 F4:0.5 C#4:2 D4 A3 F4 E4 D4:3 -:1';
 const SONGS = {
+  dark:    { tune: parse(CREEP), bass: parse('D2:2 D3 A2 Bb2:2 A2:2 D2:2 F2 G#2 A2:4 G2:2 D2:2 A2:2 A2:2 D2:2 A2:2 D2:4'), beat: 0.42, wave: 'triangle' },
   title:   { tune: parse(JINGLE), bass: parse('G2 D3 G2 D3 G2 D3 G2 D3 C3 G3 G2 D3 A2 E3 D3 D3 G2 D3 G2 D3 G2 D3 G2 D3 C3 G3 G2 D3 D3 A2 G2 G2'.replace(/(\S+)/g, '$1:2')), beat: 0.27, wave: 'triangle' },
   dungeon: { tune: parse(HALLS), bass: parse('F2 C3 F3 C3 F2 C3 F3 C3 C3 F3 C3 E3 F2 C3 F2:2'), beat: 0.34, wave: 'triangle' },
   boss:    { tune: parse(EMMANUEL), bass: parse('E2:0.5 E2:0.5 E3 E2:0.5 E2:0.5 E3 A2:0.5 A2:0.5 A3 D2:0.5 D2:0.5 D3'), beat: 0.3, wave: 'square' },

@@ -1,10 +1,10 @@
-"""Record Master Santa's lines for the ending of Pip & Pom.
+"""Record Master Santa's and Krampus's lines for the films in Pip & Pom.
 
     python3 tools/make-voice.py path/to/espeak-ng [more espeak-ng options, such as --path=...]
 
 Needs espeak-ng (a free speaking program), numpy and scipy. The game does not need any of them:
 it only plays the finished files in pip-and-pom/sound/. If you change a line here, change its
-words and times in pip-and-pom/js/ending.js too.
+words and times in pip-and-pom/js/ending.js or darkfilm.js too.
 """
 import subprocess, sys, tempfile
 from pathlib import Path
@@ -18,6 +18,9 @@ LINES = {                                        # words, speed, pitch (0 is the
     'santa-2': ('Hoe. [[_:120]] Hoe. [[_:120]] Hoe. [[_:350]] You think this is the end?', 112, 0),
     'santa-3': ('I will return! [[_:400]] When the snow falls again, [[_:150]] I will rise! [[_:150]] again!', 108, 0),
     'santa-4': ('Wait. [[_:150]] What are you doing? [[_:250]] No! No! Not the candy canes!', 150, 22),
+    'krampus-1': ('You broke [[_:350]] my mask.', 100, 12),
+    'krampus-2': ('Surprise! [[_:250]] It was me, [[_:80]] all along. [[_:250]] Kram-puss!', 122, 0),
+    'krampus-3': ('Hah! [[_:80]] Hah! [[_:200]] I always [[_:80]] come back!', 116, 0),
 }
 
 def speak(words, speed, pitch):
@@ -36,6 +39,7 @@ def deeper(a, by):
     return resample(b, len(a))                     # by < 1: a shorter stretch, played slower, is deeper
 
 for name, (words, speed, pitch) in LINES.items():
+    if (OUT / f'{name}.wav').exists(): continue                       # delete a file to record it again
     a = speak(words, speed, pitch); low = 0.84 if name != 'santa-4' else 0.95
     v = deeper(a, low) + 0.55 * deeper(a, low * 0.75); v /= abs(v).max(); v = np.tanh(v * 2.2)                       # two throats and a growl
     v = np.concatenate([v, np.zeros(RATE)]); t = np.arange(int(RATE * 1.3)) / RATE; room = np.random.default_rng(1).normal(size=len(t)) * np.exp(-t * 4.5); room[:200] = 0; echo = fftconvolve(v, room)[:len(v)]; echo /= abs(echo).max()
