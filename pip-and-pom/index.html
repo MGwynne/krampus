@@ -28,14 +28,15 @@
 <section class="screen dim hidden" id="controls"><div class="panel scrolls"><h2>Change keys</h2><p id="key-note"></p><div class="two"><div class="rebind" data-player="0"></div><div class="rebind" data-player="1"></div></div><div class="menu"><button id="btn-keys-done" class="go">Done</button><button id="btn-keys-reset">Put them back</button></div></div></section>
 <section class="screen dim hidden" id="pause"><div class="panel"><h2>Paused</h2><div class="menu tall"><button id="btn-resume" class="go">Keep playing</button><button id="btn-restart">Start this floor again</button><button class="btn-controls">Change keys</button><button id="btn-title">Title screen</button></div><div class="two"><div class="keylist" data-player="0"></div><div class="keylist" data-player="1"></div></div></div></section>
 <section class="screen dim hidden" id="fallen"><div class="panel"><h2>Oh, jingle bells!</h2><p><span id="fallen-text"></span><br><span id="fallen-note"></span></p><div class="menu"><button id="btn-retry" class="go">Try again!</button><button id="btn-change" class="only-mine">Back to the Workshop</button></div></div></section>
-<section class="screen hidden" id="victory"><h1 id="win-title"></h1><div class="panel"><p id="win-story"></p><p id="win-text"></p><p id="win-secret" hidden></p><div class="menu"><button id="btn-replay" class="only-mine">Play it again</button><button id="btn-again" class="go">Hooray!</button></div></div></section>
+<section class="screen hidden" id="victory"><h1 id="win-title"></h1><div class="panel"><p id="win-story"></p><p id="win-text"></p><p id="win-secret" hidden></p><div class="menu"><button id="btn-next" class="go" hidden></button><button id="btn-replay" class="only-mine">Play it again</button><button id="btn-again" class="go">Hooray!</button></div></div></section>
 
 <section class="screen hidden" id="workshop">
   <div class="menu" id="shop-tabs"></div>
   <div id="shop-view"><div class="menu" id="shop-tools"></div></div>
   <div class="panel" id="shop-panel"><div class="menu" id="shop-list"></div><div class="menu" id="shop-pages"></div><div class="scrolls" id="shop-form"></div></div>
+  <div id="shop-name" class="hidden"><div class="panel"><h2>What is your game called?</h2><div class="opts"><input type="text" id="shop-name-text" maxlength="24" autocomplete="off" spellcheck="false" aria-label="The name of your game"><button class="opt" id="shop-name-any" aria-label="Any name">🎲</button></div><div class="menu"><button id="shop-name-ok" class="go">💾 Save</button><button id="shop-name-no">Not now</button></div></div></div>
   <input type="file" id="shop-file" accept=".json,application/json" hidden><p id="shop-say" role="status"></p>
-  <div id="shop-foot"><p id="shop-heat"></p><div class="menu"><button id="shop-1">🧝 1</button><button id="shop-2">🧝🧝 2</button><button id="shop-play" class="go">▶ Play!</button></div></div>
+  <div id="shop-foot"><p id="shop-heat"></p><div class="menu"><button id="shop-1">🧝 1</button><button id="shop-2">🧝🧝 2</button><button id="shop-play" class="go">▶ Play!</button><button id="shop-all" class="go" hidden>🏁 All levels</button></div></div>
 </section>
 
 <div id="film"><p id="film-text"></p><button id="btn-skip">Skip ▶▶</button></div>

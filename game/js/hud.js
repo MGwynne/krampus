@@ -34,6 +34,7 @@ export class HUD {
     const cd = s.item ? p.itemWait / (ITEMS[s.item].cooldown * s.itemSpeed) : 0;
     this.set('item-cool', 'c', Math.round(cd * 100), (e, x) => { e.style.background = x > 0 ? `conic-gradient(rgba(12,8,28,.78) ${x}%, transparent 0)` : 'none'; });
     this.text('item-secs', p.itemWait > 0 ? Math.ceil(p.itemWait) : ''); this.set('item', 'r', !!s.item && p.itemWait <= 0, (e, x) => e.classList.toggle('ready', x));
+    this.set('jingle', 'h', !!s.jingle, (e, x) => { document.body.classList.toggle('has-jingle', x); }); const jw = p.jingleWait > 0 ? p.jingleWait / p.jingleTotal : 0; this.set('jingle-cool', 'c', Math.round(jw * 100), (e, x) => { e.style.background = x > 0 ? `conic-gradient(rgba(12,8,28,.78) ${x}%, transparent 0)` : 'none'; }); this.text('jingle-secs', jw ? Math.ceil(p.jingleWait) : ''); this.set('jingle', 'r', !jw, (e, x) => { e.classList.toggle('ready', x); document.querySelector('.round.jingle').classList.toggle('ready', x); });
     const b = game.boss;
     this.show('boss', b && b.state !== 'hidden' && b.state !== 'defeated');
     this.show('place', !b || b.state === 'hidden');

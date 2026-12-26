@@ -61,6 +61,7 @@ export function installBot() {
       if (inHit(e, p.angle)) { if (p.swingWait <= 0) k.input.press('attack'); k.input.release('attack'); }
       dir = steer((x, z) => (fs.length ? Math.min(...fs.map(f => f(x, z))) : 0), 0);
       if (safe && Math.hypot(e.x - p.x, e.z - p.z) < e.radius + 1.3 && !inHit(e, p.angle)) { const dx = e.x - p.x, dz = e.z - p.z; dir = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'right' : 'left') : (dz > 0 ? 'down' : 'up'); }
+      if (p.s.jingle && p.jingleWait <= 0 && k.enemies.filter(q => Math.hypot(q.x - p.x, q.z - p.z) < 3.4).length > (k.boss ? 0 : 1)) k.input.press('jingle');
       if (p.s.item && p.itemWait <= 0) { const line = Math.abs((e.x - p.x) * Math.cos(p.angle) - (e.z - p.z) * Math.sin(p.angle)) < 0.7 && (e.x - p.x) * Math.sin(p.angle) + (e.z - p.z) * Math.cos(p.angle) > 0.5; if (p.s.item === 'heart' ? p.s.health < p.s.maxHealth - 30 : p.s.item === 'shield' ? !safe : line && e.state !== 'hidden') k.input.press('item'); }
     } else if (k.room.cleared) {
       const h = k.pickups[0], g = h && p.s.health < p.s.maxHealth ? h : plan();

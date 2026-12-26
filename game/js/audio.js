@@ -60,6 +60,7 @@ const SOUNDS = {
   level: () => notes([523, 659, 784, 1047, 1319], 0.09, 0.35, 0.15, 'triangle'),
   item: () => notes([880, 1175], 0.07, 0.2, 0.14, 'triangle'),
   throw: () => tone(420, 820, 0.14, 0.12, 'triangle'),
+  bells: () => { for (let i = 0; i < 6; i++) tone(2100 + (i % 2) * 420, 2050, 0.12, 0.07, 'triangle', i * 0.09); },
   heal: () => notes([523, 659, 880], 0.08, 0.3, 0.13, 'sine'),
   ice: () => notes([1568, 1976, 2349, 2637], 0.05, 0.3, 0.08, 'sine'),
   good: () => notes([659, 880], 0.1, 0.25, 0.15, 'triangle'),

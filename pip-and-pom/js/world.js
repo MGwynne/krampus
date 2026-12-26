@@ -169,7 +169,8 @@ export class World {
     const roof = p && ROOFS[p.room.theme.wall[0]]; this.outside?.forEach(g => { g.visible = !roof; }); if (this.sky) { this.sky.visible = !!p; if (p) this.sky.position.set(p.x, 0, p.z); }
     for (const d of this.doors) { if (d.top) { d.top.visible = !!p; d.top.scale.y = Math.max(0.01, 1 + d.gate.position.y / 1.6); } else d.gate.scale.y = p ? 1.65 : 1; }
   }
-  buildTall() {
+  buildTall() {                                     // only once for each floor
+    this.tall = true;
     const [W, H] = this.size; this.sky = sky(this.theme.bg, !!this.theme.dark); this.group.add(this.sky); this.hard = this.snow.material; this.soft = softFlakes(this.hard);
     for (const r of Object.values(this.rooms)) {
       const t = r.theme, roof = ROOFS[t.wall[0]] || 0, wall = t.dark ? barkOf(t) : wallMaterial(WALLS.get(t) || WALLS.set(t, { wall: [t.wall[0], t.wall[1], t.wall[0]], paint: ['planks'].includes(t.paint) || t === THEMES.forest ? 'wood' : 'stone' }).get(t));

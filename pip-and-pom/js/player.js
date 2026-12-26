@@ -9,6 +9,7 @@ import { callFriend } from './friend.js';
 import { Paint } from './build.js';
 import { turnTo } from '../../game/js/actor.js';
 import { steer } from '../../game/js/eyes.js';
+import { JINGLE, hasJingle, jingle } from '../../game/js/stronger.js';
 import { sfx } from './audio.js';
 import * as T from '../../game/lib/three.module.js';
 
@@ -20,7 +21,7 @@ export class Player {
   constructor(game, i, stats) {
     this.game = game; this.i = i; this.s = stats; this.radius = PLAYER.radius; this.first = false; this.x = this.z = 0; this.vx = this.vz = 0; this.angle = 0; this.root = new T.Group();
     this.walk = 0; this.swing = 0; this.swingWait = 0; this.safe = 0; this.itemWait = 0; this.shield = 0; this.down = false; this.downTime = 0; this.revive = 0;
-    this.dash = 0; this.dashWait = 0; this.snowWait = 0; this.guard = true; this.guardWait = 0; this.pushX = this.pushZ = 0; this.flame = false; this.cheer = 0; this.tree = 0; this.dizzy = 0; this.friendWait = 0;
+    this.dash = 0; this.dashWait = 0; this.snowWait = 0; this.guard = true; this.guardWait = 0; this.pushX = this.pushZ = 0; this.flame = false; this.cheer = 0; this.tree = 0; this.dizzy = 0; this.friendWait = 0; this.jingleWait = 0;
     const ring = new T.Mesh(new T.RingGeometry(0.4, 0.52, 32), new T.MeshBasicMaterial({ color: HEROES[i].color, transparent: true, opacity: 0.9, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; ring.renderOrder = 1; this.root.add(this.ring = ring);
     const bubble = c => { const b = new T.Mesh(new T.SphereGeometry(0.95, 20, 14), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.32, depthWrite: false })); b.position.y = 0.75; b.visible = false; this.root.add(b); return b; };
     this.bubble = bubble(0xffd23c); this.halo = bubble(0xfff1a8); this.halo.scale.setScalar(0.86);
@@ -40,7 +41,7 @@ export class Player {
 
   update(dt) {
     const { game } = this, input = game.input.of(this.i);
-    this.safe -= dt; this.swingWait -= dt; this.itemWait = Math.max(0, this.itemWait - dt); this.shield -= dt; this.tree -= dt; this.dizzy -= dt; this.friendWait = Math.max(0, this.friendWait - dt); this.dashWait -= dt; this.snowWait -= dt; this.swing = Math.max(0, this.swing - dt); this.cheer = Math.max(0, this.cheer - dt);
+    this.safe -= dt; this.swingWait -= dt; this.itemWait = Math.max(0, this.itemWait - dt); this.shield -= dt; this.tree -= dt; this.dizzy -= dt; this.friendWait = Math.max(0, this.friendWait - dt); this.jingleWait = Math.max(0, this.jingleWait - dt); if (hasJingle(this.s) && !this.s.jingle) this.learnJingle(); this.dashWait -= dt; this.snowWait -= dt; this.swing = Math.max(0, this.swing - dt); this.cheer = Math.max(0, this.cheer - dt);
     if (this.outfit === 'guardian' && !this.guard && (this.guardWait -= dt) <= 0) { this.guard = true; sfx('good'); }
     if (this.down) { this.updateDown(dt, input); return; }
     const turn = this.dizzy > 0 ? -1 : 1, go = this.first ? steer(this, input.held, dt, turn) : null, dir = this.first ? go : input.dir, v = go || (dir ? DIR[dir].map(n => n * turn) : [0, 0]), icy = game.world.icy(this.x, this.z);
@@ -58,11 +59,18 @@ export class Player {
     if ((input.take('attack') || input.down('attack')) && this.swingWait <= 0) this.attack();
     if (input.take('item')) game.items.use(this);
     if (input.take('friend')) callFriend(game, this);
+    if (input.take('jingle')) this.jingle();
     this.helping = null;
     if (input.take('use')) { if (this.near) this.near.use(this); else if (this.outfit === 'reindeer' && this.dashWait <= 0) this.startDash(); }
     const other = this.mate; if (other?.down && this.near == null && input.down('use') && Math.hypot(other.x - this.x, other.z - this.z) < REVIVE.range) { this.helping = other; other.beingHelped = dt; }
     if (input.take('wardrobe')) game.openWardrobe(this);
     this.animate(dt);
+  }
+  // The big one, from level 8: a ring of golden bells that rolls out over half the room, and further at higher levels.
+  learnJingle() { this.s.jingle = true; this.cheer = 1; sfx('outfit'); this.game.fx.ring(this.x, this.z, 2.4, 0xffc93c, 0.6); this.game.hud.toast(this.i, `🔔 New power: the Jingle Boom! Press ${this.game.input.name(this.i, 'jingle')} when baddies are all around you.`, 7); }
+  jingle() {
+    const { game, s } = this; if (!hasJingle(s)) return; if (this.jingleWait > 0) { sfx('no'); return; }
+    this.jingleWait = this.jingleTotal = JINGLE.wait * s.wait; this.cheer = 0.4; sfx('bells'); sfx('boom'); jingle(game, this, s.sword * JINGLE.damage * s.power, 'item', e => e.room === this.room);
   }
   startDash() { this.dash = OUTFITS.reindeer.dashTime; this.dashWait = OUTFITS.reindeer.wait; this.safe = Math.max(this.safe, 0.4); this.bumped = new Set(); sfx('dash'); }
   attack() {
@@ -87,7 +95,7 @@ export class Player {
   fall() { this.s.health = 0; this.down = true; this.downTime = 0; this.revive = 0; this.flame = this.flame && 'kept'; this.shield = this.tree = this.dizzy = this.dash = this.pushX = this.pushZ = this.vx = this.vz = 0; sfx('down'); if (this.mate) this.game.hud.toast(1 - this.i, `${this.name} needs a hug! Hold USE next to ${this.name}.`, 5); else if (this.game.getUps > 0) { this.game.getUps--; this.napping = true; this.game.hud.toast(0, 'Oof! Have a little rest...', 3); } this.game.checkAllDown(); }
   // Knocked down: sit with stars going round until somebody helps, or until rested.
   updateDown(dt, input) {
-    this.downTime += dt; input.take('attack'); input.take('use'); input.take('item'); input.take('wardrobe'); input.take('friend');
+    this.downTime += dt; input.take('attack'); input.take('use'); input.take('item'); input.take('wardrobe'); input.take('friend'); input.take('jingle');
     if (this.beingHelped) { this.revive += dt / REVIVE.hold; this.beingHelped = 0; } else this.revive = this.napping ? this.downTime / SOLO.after : Math.max(0, this.revive - dt);
     if (this.revive >= 1) this.getUp(REVIVE.health); else if (this.downTime > REVIVE.wakeAfter) this.getUp(REVIVE.wakeHealth);
     this.animate(dt);

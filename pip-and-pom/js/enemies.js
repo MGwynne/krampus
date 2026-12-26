@@ -15,7 +15,7 @@ const RADIUS = { santa: 0.42, elf: 0.38, snowman: 0.45, tree: 0.48, gift: 0.42, 
 
 export class Enemy {
   constructor(game, type, x, z, room, cfg = MINIONS[type]) {
-    const m = game.mode; cfg = { ...cfg, hp: Math.round(cfg.hp * m.hp), damage: Math.max(1, Math.round(cfg.damage * m.damage)), speed: cfg.speed * m.speed, windup: cfg.windup * m.windup, rest: cfg.rest * m.rest };      // easy, normal, hard or extreme
+    const m = game.mode; cfg = { ...cfg, hp: Math.round(cfg.hp * m.hp), damage: Math.max(1, Math.round(cfg.damage * m.damage)), speed: cfg.speed * m.speed, windup: cfg.windup * m.windup, rest: cfg.rest * m.rest, xp: Math.round((cfg.xp || 0) * (m.xp || 1)) };      // easy, normal, hard or extreme
     this.game = game; this.type = type; this.cfg = cfg; this.room = room; this.x = x; this.z = z; this.y = 0; this.hp = this.maxHp = cfg.hp; this.size = cfg.size || 1; this.radius = cfg.radius || RADIUS[cfg.family] * this.size;
     const { root, p } = this.makeModel(); this.root = root; this.p = p; this.paint = new Paint(root); this.colors = cfg.colors || COLORS[cfg.family]; this.angle = 0; this.walk = Math.random() * 6; this.cold = 0; this.pushX = this.pushZ = 0; this.blockWait = 0; this.blocking = 0; this.wait = 0.5 + Math.random();
     this.state = 'sleep'; this.t = 0; this.pose(0);

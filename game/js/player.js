@@ -7,6 +7,7 @@ import { BUILD, add } from './models.js';
 import { trophy } from './progress.js';
 import { Flash, turnTo, drawnAngle, lean, view } from './actor.js';
 import { steer } from './eyes.js';
+import { JINGLE, hasJingle, jingle } from './stronger.js';
 import { sfx } from './audio.js';
 
 // Facing as an angle: 0 is down (towards the camera).
@@ -23,7 +24,7 @@ export class Player {
     this.wear(this.elf); const { root } = this;
     this.marker = new T.Mesh(new T.ConeGeometry(0.2, 0.34, 4), new T.MeshBasicMaterial({ color: 0x5bff9c, depthTest: false, transparent: true })); this.marker.rotation.x = Math.PI; this.marker.renderOrder = 9; this.marker.visible = false; root.add(this.marker);
     this.x = this.z = 0; this.radius = PLAYER.radius;
-    this.angle = 0; this.swingWait = 0; this.swingAnim = 1; this.hurtWait = 0; this.itemWait = 0; this.shieldTime = 0;
+    this.angle = 0; this.swingWait = 0; this.swingAnim = 1; this.hurtWait = 0; this.itemWait = 0; this.shieldTime = 0; this.jingleWait = 0;
     this.walk = 0; this.moving = false; this.fallen = 0; this.flip = false; this.bumpX = this.bumpZ = 0; this.slideX = this.slideZ = 0;
   }
   // Which body are we in? The game only ever talks to this.root and this.p.
@@ -53,7 +54,7 @@ export class Player {
     const { input, room } = this.game;
     this.swingWait -= dt; this.hurtWait -= dt; this.shieldTime -= dt;
     this.itemWait = Math.max(0, this.itemWait - dt);
-    this.s.time += dt;
+    this.s.time += dt; this.jingleWait = Math.max(0, this.jingleWait - dt); if (hasJingle(this.s) && !this.s.jingle) this.learnJingle();
     if (this.rising > 0) { this.moving = false; this.fallen = Math.max(this.fallen, 0.001); if ((this.rising -= dt) <= 0) this.riseUp(); this.animate(dt); return; }
     if (this.santaTime > 0 && (this.santaTime -= dt) <= 0) { this.wear(this.elf); this.hurtWait = 1.5; sfx('magic'); this.game.fx.burst(this.x, 1, this.z, { n: 40, colors: [0xffe27a, 0xffffff], speed: 4, up: 5 }); this.game.hud.toast('Santa has gone. You can do this, elf!', 3); }
 
@@ -82,6 +83,7 @@ export class Player {
     // --- sword ---
     if ((input.take('attack') || input.attackHeld) && this.swingWait <= 0) this.swing();
     if (input.take('item')) this.game.items.use(this);
+    if (input.take('jingle')) this.jingle();
     this.animate(dt);
   }
 
@@ -114,6 +116,13 @@ export class Player {
       if (Math.hypot(e.x - hx, e.z - hz) < radius + e.radius) e.hurt(this.s.swordDamage * (holy ? SANTA.damage : 1), 'sword', this.x, this.z);
     }
     for (const t of this.game.things) if (t.onSword && Math.hypot(t.x - hx, t.z - hz) < PLAYER.swingRadius + 0.4) t.onSword();
+  }
+
+  // The big one, from level 8: a ring of golden bells that rolls out over half the room, and further at higher levels.
+  learnJingle() { this.s.jingle = true; sfx('level'); this.game.fx.ring(this.x, this.z, 2.4, 0xffc93c, 0.6); this.game.hud.toast('🔔 New power: the Jingle Boom! Press Q (or tap 🔔) when monsters are all around you.', 7); }
+  jingle() {
+    if (!hasJingle(this.s)) return; if (this.jingleWait > 0) { sfx('bad'); return; }
+    this.jingleWait = this.jingleTotal = JINGLE.wait * this.s.itemSpeed; sfx('bells'); sfx('boom'); jingle(this.game, this, this.s.swordDamage * JINGLE.damage * this.s.magic, 'magic');
   }
 
   throwStar(f) {

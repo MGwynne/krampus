@@ -24,8 +24,12 @@ export const HEROES = [
   { name: 'Pom', color: 0x2f8bff, css: '#5ab0ff' },
 ];
 
-// XP needed for each level-up: 100, 250, 400, 550...
-export const xpFor = level => 100 + 150 * (level - 1);
+// XP needed for each level-up: 100, 250, 400, 550... and from level 20 each one takes longer.
+export const xpFor = level => 100 + 150 * (level - 1) + 25 * Math.max(0, level - 20) ** 2;
+
+// The usual level on each floor, the first time you play. Play again with a higher level, and the baddies are stronger too:
+// see growth() in game/js/stronger.js. On a floor you have never finished you may be a few levels ahead before that starts.
+export const USUAL = [1, 2, 4, 6, 9, 12, 15, 19], SPARE = 5;
 
 export const ITEMS = {
   snowball: { name: 'Magic Snowball', text: 'Throw it at them!', icon: '❄️', wait: 3, damage: 22 },

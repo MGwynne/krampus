@@ -22,6 +22,10 @@ Game controllers and touch buttons (🎮) work too. Ctrl and Alt are not used, b
 
 There are four modes: Easy, Normal, Hard and Extreme. Extreme opens after finishing floors 1 to 5 on Hard or above.
 The snowman friend is learned from a level-up card (from level 3), or from The Snowman's chest.
+From level 8 there is the Jingle Boom 🔔 (T for Pip, ; for Pom): a ring of bells that hits everybody round you, and reaches further at higher levels.
+
+Playing again keeps your levels, so the baddies grow too: more of them, more health, harder hits, and more stars. It depends on how far
+you are above the usual level for the floor, so the first time through is not changed. The numbers are in `game/js/stronger.js`.
 
 **Spoiler:** there are three secret floors, called the Tanglewood. The way in is on floor 4, in the room to the left of the
 start. Clear that room, then look at the top wall for a purple crack that flickers between two trees, and press USE.
@@ -38,7 +42,11 @@ The voices of Master Santa and Krampus were made with `tools/make-voice.py` (esp
 
 🛠️ on the title screen. Make your own elves, monsters, bosses and levels by choosing parts, then play them with one or two
 players. It is separate from the story and never touches a saved game. Everything is saved on the device after every change.
-💾 saves a design to a file, and a level takes its monsters and its boss with it. 📂 opens a file, here or on another device.
+
+A game can have many levels, and a level many rooms. 💾 Save asks for the name of the game, and "My games" lists them all, changes the
+order of the levels, and starts new ones. "All levels" plays them one after another, and the elves keep what they won.
+"Save to file" saves one design, or in "My games" the whole game; a level takes its monsters and its boss with it. 📂 opens a file,
+here or on another device.
 
 The choices are lists in `pip-and-pom/js/parts.js`: add a line there and it turns up in the Workshop. `makers.js` draws the
 parts, `weapons.js` and `monsters.js` say how they behave, `custom.js` draws the rooms, and `workshop.js` is the screens.
@@ -60,6 +68,7 @@ this computer, `--lan` also opens it to other networks.
 - Workshop, "Build your first level" in MakeCode Arcade: `/guide/first-level.html`
 - Workshop, "Grow your game" (many monsters, a bag, objects, tidy files, your own blocks): `/guide/grow.html`
 - Keys: WASD or arrows, Space (sword), E (item), F (open/use), Esc or P (pause), M (sound), V (👁: from above, or through the elf's eyes).
+- From level 8, Q is the Jingle Boom. After winning you can play again with the same elf, and the monsters are tougher (`game/js/stronger.js`).
 - No keyboard? The gamepad button at the top shows on-screen controls.
 - The game saves at the start of each floor, in that browser only.
 - To look around: `/?floor=3` starts on floor 3; add `&room=boss`, `&item=snowball` or `&mode=easy` (or `hard`, `extreme`). This never touches the save.

@@ -46,6 +46,8 @@ export const HAZARDS = {
 export const DARK = { radius: 2.9, withLantern: 6.2, dark: 0.93 };
 
 // Total XP needed to reach level 2, 3, 4 ...
+// The usual level at the start of each floor. When you play again with an elf you kept, the monsters grow by how far you are above it (stronger.js).
+export const USUAL = [1, 3, 5, 6, 8];
 export const XP_LEVELS = [100, 250, 400, 600, 800, 1050, 1300, 1600, 1900, 2250, 2600, 3000, 3500, 4000];
 
 export const ROOM_CHEST_CHANCE = 0.4;

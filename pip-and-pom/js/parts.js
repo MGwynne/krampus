@@ -146,7 +146,7 @@ const TREASURE = list({ none: '➖ Nothing', hearts: '💖 Hearts', stars: '⭐ 
 const SPACE = [{ key: 'look', label: 'This room looks like', type: 'pick', of: { same: { icon: '🟰', name: 'The rest' }, ...THEME_LIST } }, { key: 'layout', label: 'Shape', type: 'pick', of: LAYOUTS }, { key: 'things', label: 'Things in the room (up to 5)', type: 'many', of: THINGS, least: 0, most: 5 }, { key: 'amount', label: '🌳 How many more', type: 'slide', from: 0, to: 24 }];
 export const ROOM = [...SPACE, { key: 'chest', label: 'Treasure chest, there from the start', type: 'pick', of: { ...TREASURE, trick: { icon: '😈', name: 'A trick! It bites', dark: true } } }, { key: 'prize', label: 'Prize when the room is clear', type: 'pick', of: TREASURE }], BOSS_ROOM = SPACE;
 export const ROOM_1 = { look: 'same', layout: 'open', things: [], amount: 2, chest: 'none', prize: 'hearts' };
-export const LIMITS = { monsters: 24, bosses: 16, levels: 16, rooms: 6, inRoom: 20 };
+export const LIMITS = { monsters: 99, bosses: 99, levels: 99, rooms: 20, inRoom: 20 };
 
 // ------------------------------------------------------ names and surprises ---
 export const pick = L => L[Math.floor(Math.random() * L.length)];

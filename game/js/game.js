@@ -9,7 +9,7 @@
 // can run the rules quickly without drawing anything.
 // ---------------------------------------------------------------------------
 import * as T from '../lib/three.module.js';
-import { DIFFICULTY, HAZARDS, RUSH, ITEMS, UPGRADES, ROOM_CHEST_CHANCE, HEART_DROP_CHANCE, HEART_DROP_HEAL, BOSSES } from './config.js';
+import { DIFFICULTY, HAZARDS, RUSH, ITEMS, UPGRADES, ROOM_CHEST_CHANCE, HEART_DROP_CHANCE, HEART_DROP_HEAL, BOSSES, USUAL } from './config.js';
 import { FLOORS } from './floors.js';
 import { BUILD, chest, heartShape, add, pivot, outline } from './models.js';
 import { throne } from './themes.js';
@@ -24,7 +24,8 @@ import { Hazards } from './hazards.js';
 import { Dark } from './dark.js';
 import { Watcher } from './watcher.js';
 import { Secrets, secretRoom, hideSecret, progressText, flyHome } from './secrets.js';
-import { hardDone, finishHard, trophy, bestTime, saveTime, clock } from './progress.js';
+import { hardDone, finishHard, trophy, bestTime, saveTime, clock, hero, keepHero } from './progress.js';
+import { growth } from './stronger.js';
 import { setupPuzzle, goalText } from './puzzles.js';
 import { FX } from './fx.js';
 import { HUD, ICONS } from './hud.js';
@@ -58,7 +59,8 @@ export class Game {
     this.showTitle();
   }
   get rush() { return this.difficulty === 'rush'; }          // five bosses in a row; never touches the save
-  get diff() { return DIFFICULTY[this.difficulty]; }
+  // An elf who plays again keeps his level, so the monsters have been training too: more of them, tougher, and worth more XP.
+  get diff() { const d = DIFFICULTY[this.difficulty], over = this.stats?.over; if (!over || this.rush) return d; const g = growth(over); return { ...d, health: d.health * g.health, damage: d.damage * g.damage, rest: d.rest / g.pace, xp: g.xp, more: g.extra }; }
   after(seconds, fn) { this.timers.push({ t: seconds, fn }); }
 
   // ------------------------------------------------------------- the rules ---
@@ -115,11 +117,14 @@ export class Game {
   }
 
   // ------------------------------------------------------- floors and rooms ---
-  newGame(difficulty) { this.difficulty = difficulty; this.stats = newStats(); if (this.diff.secrets) this.stats.secret = hideSecret(); if (this.rush) Object.assign(this.stats, RUSH); this.startFloor(0); }
-  continueGame() { const s = load(); if (!s) return; this.difficulty = s.difficulty; this.stats = { ...newStats(), ...s.stats }; this.startFloor(s.floor); }
+  newGame(difficulty, keep = this.keep) {
+    const h = difficulty !== 'rush' && keep && hero(); this.difficulty = difficulty; this.stats = newStats(); if (h) Object.assign(this.stats, h.stats, { defeated: 0, time: 0, reindeer: [], secret: null, round: (h.stats.round || 1) + 1 });
+    if (this.diff.secrets) this.stats.secret = hideSecret(); if (this.rush) Object.assign(this.stats, RUSH); this.startFloor(0); }
+  continueGame() { const s = load(); if (!s) return; this.difficulty = s.difficulty; this.stats = { ...newStats(), ...s.stats }; this.startFloor(s.floor, true); }
   save(floor = this.floorIndex) { if (this.rush) return; try { localStorage.setItem(SAVE, JSON.stringify({ floor, difficulty: this.difficulty, stats: this.stats })); } catch { /* private mode */ } }
 
-  startFloor(i) {
+  startFloor(i, again = false) {                   // again = the same floor once more, with the same monsters
+    if (!again) this.stats.over = this.stats.round > 1 ? Math.max(0, this.stats.level - USUAL[i]) : 0;
     this.floorIndex = i; this.floor = FLOORS[i];
     this.stats.health = this.stats.maxHealth; this.save();
     this.floorState = { rooms: {}, puzzle: { hasKey: false, done: [], carrying: null, solved: false } };
@@ -128,7 +133,7 @@ export class Game {
     this.player = new Player(this, this.stats); this.scene.add(this.player.root);
     this.hud.open(null); document.body.classList.add('in-game');
     if (this.rush) return this.move(() => { this.enterRoom('boss', this.wayInto('boss')); if (!i && !this.stats.item) this.after(0.2, () => this.offer('Choose your special item', shuffle(Object.keys(ITEMS)).slice(0, 3).map(id => this.itemCard(id)))); });
-    this.move(() => { this.enterRoom(this.floor.start, null); this.hud.banner(`Floor ${i + 1}`, this.floor.name); this.after(2.6, () => this.hud.toast(this.diff.hazards ? HAZARDS[this.floor.theme].text : this.floor.intro, 5)); if (this.diff.secrets) this.after(8, () => this.hud.toast(i ? `One reindeer is hidden on this floor. ${progressText(this.stats)}` : 'Legend says five reindeer are locked in here... and that there is a secret room, somewhere.', 6)); });
+    this.move(() => { this.enterRoom(this.floor.start, null); this.hud.banner(`Floor ${i + 1}`, this.floor.name); this.after(2.6, () => this.hud.toast(this.diff.hazards ? HAZARDS[this.floor.theme].text : this.floor.intro, 5)); if (this.stats.over) this.after(this.diff.secrets ? 14.5 : 8, () => this.hud.toast('💪 You are stronger, so the monsters have been training too! They give more XP.', 5)); if (this.diff.secrets) this.after(8, () => this.hud.toast(i ? `One reindeer is hidden on this floor. ${progressText(this.stats)}` : 'Legend says five reindeer are locked in here... and that there is a secret room, somewhere.', 6)); });
   }
   wayInto(id) { return Object.values(this.floor.rooms).flatMap(r => Object.entries(r.doors)).find(([, d]) => d.to === id)?.[0]; }
   // Fade to black, change something, fade back in.
@@ -226,7 +231,8 @@ export class Game {
   }
   // Hard: more of the same creatures, each two steps from one that is on the map (and never next to the elf).
   addExtras(marks) {
-    for (const m of marks.slice(0, this.diff.extra)) {
+    const { extra, more = 0 } = this.diff, list = marks.slice(0, extra); if (marks.length) for (let i = 0; i < more; i++) list.push(marks[(extra + i) % marks.length]);
+    for (const m of list) {
       const spots = [[2, 0], [-2, 0], [0, 2], [0, -2]].map(([a, b]) => ({ x: m.x + a, z: m.z + b })).filter(s => !this.room.blocked(s.x, s.z, 0.45) && !this.enemies.some(e => dist(e, s) < 1));
       const s = spots.sort((a, b) => dist(b, this.player) - dist(a, this.player))[0];
       if (s) this.addEnemy(MONSTERS[m.ch], s.x, s.z);
@@ -234,11 +240,12 @@ export class Game {
   }
   enemyDefeated(e) {
     this.enemies = this.enemies.filter(x => x !== e);
-    this.stats.defeated++; this.player.gainXp(e.cfg.xp);
+    this.stats.defeated++; this.player.gainXp(this.xpOf(e));
     if (e.cfg.splits) for (const s of [-1, 1]) { const q = this.addEnemy('sproutling', e.x + s * 0.6, e.z); q.set('appear'); }
     if (Math.random() < HEART_DROP_CHANCE) this.dropHeart(e.x, e.z);
     if (!this.enemies.length) this.roomCleared(false);
   }
+  xpOf(e) { return Math.round(e.cfg.xp * (this.diff.xp || 1)); }
   bossIntro(b) { this.hud.bossStart(BOSSES[b.type]); }
   bossFalling(b) {                                 // the boss is beaten: everything else stops
     this.items.clear();
@@ -249,7 +256,7 @@ export class Game {
     this.scene.remove(b.root);
     this.enemies = []; this.boss = null; this.stats.defeated++;
     const st = this.roomState; st.cleared = this.room.cleared = true; this.player.hurtWait = 0; this.player.root.visible = true;
-    this.player.gainXp(b.cfg.xp); this.hud.banner(`${b.cfg.name} defeated!`, `+${b.cfg.xp} XP`);
+    this.player.gainXp(this.xpOf(b)); this.hud.banner(`${b.cfg.name} defeated!`, `+${this.xpOf(b)} XP`);
     if (this.rush) { this.player.heal(40); this.after(2.6, () => { if (this.floorIndex === FLOORS.length - 1) this.victory(); else this.startFloor(this.floorIndex + 1); }); return; }
     st.chest = { x: -1.8, z: 0.5, kind: 'boss', open: false }; this.putChest(st.chest, true);
     this.after(0.8, () => { st.exit = { x: 1.8, z: 0.5 }; this.putExit(st.exit); sfx('solve'); this.updateDoors(false); this.refreshGoal(); });
@@ -338,6 +345,7 @@ export class Game {
     if (!this.visiting && this.difficulty === 'hard' && !hardDone()) { finishHard(); news = '🔓 Extreme mode unlocked! The stronghold has frozen over...'; }
     if (!this.visiting && this.difficulty === 'extreme') { const t = saveTime('extreme', this.stats.time); news = t.first ? '🏆 You beat EXTREME! The elf has earned a golden hat, for ever.' : t.best ? '🏆 A new best Extreme time!' : `🏆 Extreme beaten again! Best time: ${clock(trophy())}`; }
     if (!this.visiting && this.rush) news = saveTime('rush', this.stats.time).best ? '⚡ Boss rush beaten! A new best time!' : `⚡ Boss rush beaten again! Best time: ${clock(bestTime('rush'))}`;
+    if (!this.visiting && !this.rush) { keepHero(this.stats, this.difficulty); this.keep = true; } const h = !this.visiting && !this.rush && hero(); $('btn-more').hidden = !h; if (h) $('btn-more').innerHTML = `Play again with your level ${h.stats.level} elf<small>Tougher monsters, more XP</small>`;
     const home = this.stats.reindeer.length === 5; if (home) flyHome(this);
     $('victory-text').textContent = this.rush ? 'Five bosses, one elf, and a little help from above.' : home ? 'You rescued all five reindeer, and they are flying you home!' : this.diff.secrets ? `Krampus is gone, and every stolen present is on its way home. But you only found ${this.stats.reindeer.length} of the 5 reindeer...` : 'Krampus is gone, and every stolen present is on its way home.';
     $('victory-news').hidden = !news; $('victory-news').textContent = news;
@@ -358,9 +366,10 @@ export class Game {
   }
   titleTick() { this.cast.forEach((m, i) => { const s = Math.sin(this.clock * 2.4 + i * 1.3); m.p.body.position.y = (m.k === 'sprite' ? 0.7 : 0) + Math.abs(s) * 0.04; if (m.p.head) m.p.head.rotation.z = s * 0.07; if (m.p.armR) m.p.armR.rotation.x = -0.4 + s * 0.15; if (m.p.armL) m.p.armL.rotation.x = -s * 0.15; if (m.k === 'krampus') m.p.armL.rotation.x = -2.2 + s * 0.2; }); }
   refreshTitle() {
-    const s = load(); $('btn-continue').hidden = !s;
+    const s = load(), h = hero(); $('btn-continue').hidden = !s;
+    this.keep ??= !!h; $('btn-keep').hidden = !h; $('btn-keep').classList.toggle('on', !!this.keep); if (h) $('btn-keep').innerHTML = this.keep ? `✅ With your level ${h.stats.level} elf<small>He keeps his upgrades. The monsters are tougher too! Tap for a new elf.</small>` : `🧝 With a new elf<small>Tap to use your level ${h.stats.level} elf instead.</small>`;
     if (s) $('continue-info').textContent = `Floor ${s.floor + 1} · level ${s.stats.level} · ${DIFFICULTY[s.difficulty].label}`;
-    for (const mode in DIFFICULTY) $(`btn-${mode}`).textContent = `${s ? 'New game' : 'Start'}: ${DIFFICULTY[mode].label}`;
+    for (const mode in DIFFICULTY) $(`btn-${mode}`).textContent = `${h && this.keep && mode !== 'rush' ? 'Play again' : s ? 'New game' : 'Start'}: ${DIFFICULTY[mode].label}`;
     $('trophy').hidden = !trophy(); $('trophy').textContent = `🏆 Extreme champion · best time ${clock(trophy())}`;
     $('btn-rush').hidden = !unlocked('rush'); $('btn-rush').innerHTML = `⚡ Boss rush<small>${bestTime('rush') ? `Best time ${clock(bestTime('rush'))}` : 'All five bosses in a row'}</small>`;
     const lock = $('btn-extreme'); lock.disabled = !unlocked('extreme'); if (lock.disabled) lock.innerHTML = '🔒 Extreme<small>Finish Hard to unlock</small>';
@@ -375,9 +384,9 @@ export class Game {
     const sure = (id, fn, needed = () => true) => { let armed = 0; click(id, () => { if (needed() && Date.now() > armed) { armed = Date.now() + 4000; const b = $(id), old = b.textContent; b.textContent = 'Sure? This wipes your save'; setTimeout(() => { if (b.textContent.startsWith('Sure')) b.textContent = old; }, 4000); } else { armed = 0; fn(); } }); };
     click('btn-continue', () => this.continueGame());
     for (const mode in DIFFICULTY) sure(`btn-${mode}`, () => this.newGame(mode), () => mode !== 'rush' && !!load());
-    click('btn-resume', () => this.pause(false)); click('btn-floor', () => this.startFloor(this.floorIndex)); click('btn-title', () => this.showTitle());
-    sure('btn-restart', () => this.newGame(this.difficulty), () => !this.rush); 
-    click('btn-retry', () => this.startFloor(this.floorIndex)); click('btn-again', () => this.showTitle()); click('btn-over-title', () => this.showTitle());
+    click('btn-resume', () => this.pause(false)); click('btn-floor', () => this.startFloor(this.floorIndex, true)); click('btn-keep', () => { this.keep = !this.keep; this.refreshTitle(); }); click('btn-more', () => this.newGame(hero().difficulty, true)); click('btn-title', () => this.showTitle());
+    sure('btn-restart', () => this.newGame(this.difficulty, this.stats.round > 1), () => !this.rush); 
+    click('btn-retry', () => this.startFloor(this.floorIndex, true)); click('btn-again', () => this.showTitle()); click('btn-over-title', () => this.showTitle());
     click('btn-pause', () => this.pause()); const m = () => $('btn-mute').classList.toggle('off', muted); click('btn-view', () => this.switchView()); click('btn-mute', () => { toggleMute(); m(); }); m();
     // The on-screen controls button: for when the keyboard is detached.
     let touch = false; try { touch = localStorage.getItem('krampus-touch') === '1'; } catch { /* private mode */ }

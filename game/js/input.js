@@ -7,10 +7,10 @@
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'attack', KeyE: 'item', KeyF: 'use', Escape: 'pause', KeyP: 'pause', Enter: 'confirm', NumpadEnter: 'confirm',
-  Digit1: 'pick1', Digit2: 'pick2', Digit3: 'pick3', KeyM: 'mute', KeyV: 'view',
+  Digit1: 'pick1', Digit2: 'pick2', Digit3: 'pick3', KeyM: 'mute', KeyV: 'view', KeyQ: 'jingle',
 };
 // Some tablet keyboards report no "code", so fall back to the letter itself.
-const BY_LETTER = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', f: 'KeyF', p: 'KeyP', m: 'KeyM', v: 'KeyV', ' ': 'Space', 1: 'Digit1', 2: 'Digit2', 3: 'Digit3' };
+const BY_LETTER = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', f: 'KeyF', p: 'KeyP', m: 'KeyM', v: 'KeyV', q: 'KeyQ', ' ': 'Space', 1: 'Digit1', 2: 'Digit2', 3: 'Digit3' };
 export const VERSION = 'v8';      // shown on the title screen, to tell which copy a phone has loaded
 const DIRS = ['up', 'down', 'left', 'right'];
 

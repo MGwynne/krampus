@@ -45,7 +45,7 @@ export function installBots() {
     }
     // Stuck for three seconds? Do what a person does: try another way for a moment.
     if (foes.length || !bot.spot || Math.hypot(p.x - bot.spot.x, p.z - bot.spot.z) > 0.3) bot.spot = { x: p.x, z: p.z, since: g.clock }; else if (g.clock - bot.spot.since > 3) { bot.nudge = { dir: NAMES[Math.floor(Math.random() * 4)], end: g.clock + 0.5 }; bot.spot = null; }
-    if (bot.nudge?.end > g.clock && !foes.length) dir = bot.nudge.dir; if (dir && p.dizzy > 0) dir = { up: 'down', down: 'up', left: 'right', right: 'left' }[dir]; hands.held = dir ? [dir] : []; if (foes.length && p.s.friend && p.friendWait <= 0) press(i, 'friend');
+    if (bot.nudge?.end > g.clock && !foes.length) dir = bot.nudge.dir; if (dir && p.dizzy > 0) dir = { up: 'down', down: 'up', left: 'right', right: 'left' }[dir]; hands.held = dir ? [dir] : []; if (foes.length && p.s.friend && p.friendWait <= 0) press(i, 'friend'); if (p.s.jingle && p.jingleWait <= 0 && foes.filter(e => Math.hypot(e.x - p.x, e.z - p.z) < 3.4).length > (g.boss?.room === p.room ? 0 : 1)) press(i, 'jingle');
   };
   const stats = window.bots = { cards: 0, down: 0, revived: 0, time: 0, only: null };
   stats.play = (seconds, until) => {
