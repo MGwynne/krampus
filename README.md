@@ -65,6 +65,11 @@ In Hacker Elves every computer has a small program with mistakes in it, and you 
 Each has its own file, and little films before and after it (`skits.js`). The films, and the three big ones of the story, change every time you see them, and your cat is in them. The title page comes up first; then `later.js` downloads the Workshop, films, games and voices in the background (or at once, if you open one).
 To look at one without touching a saved game: `?game=castle&players=1&cat` (`house`, `duel`, `sleigh`, `tower`, `mask`, `hack`, `baddie`, `catapult`, `castle`, `sack`). `&take=2` shows the films as they are the third time, also with `?ending`.
 
+### Santa's castle
+
+Find everything, all 100%, and your house turns into Santa's castle (`santahome.js`). It has a throne room with Santa back on his throne, a costume hall, a treasure room, a cosy room, and a boxing ring where you can fight any baddie or boss: a fair fight, a stronger one, three at once, or its ghost. Nothing that happens in the ring changes the saved game, except the list of who you have beaten.
+To look at it without finding everything: `?game=house&hundred&players=1&cat`.
+
 ### Keeping your progress
 
 💾 My progress (`safe.js`) shows how much you have found, in %. It saves everything from both games to one file and opens it again, on any device. The game saves at the start of a floor, when you get something important, and when the page closes. A copy is kept every day, and before a new game, a cheat or opening a file. 🔑 Cheats, on the same page, sets the saved game to anything you like: the password is `mincepie`.

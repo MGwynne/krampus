@@ -43,7 +43,7 @@ export function winStep(game, dark) {
 }
 const how = o => (o.krampus ? 'Beat Krampus, in the secret place' : progress.steps + 1 >= o.step ? 'Win the story one more time' : `Win the story ${o.step - progress.steps} more times`);
 export function showGames(game) {
-  $('games-list').replaceChildren(...Object.entries(GAMES).map(([id, o]) => { const b = document.createElement('button'), ok = isOpen(id), best = record(id); b.dataset.game = id; b.className = 'game' + (ok ? '' : ' locked'); for (const [tag, t] of [['span', ok ? o.icon : '🔒'], ['b', ok ? o.name : '???'], ['small', ok ? best || o.text : how(o)]]) b.appendChild(Object.assign(document.createElement(tag), { textContent: t })); b.onclick = () => { if (!isOpen(id)) { sfx('no'); return; } sfx('menu'); game.startExtra(id); }; return b; }));
+  $('games-list').replaceChildren(...Object.entries(GAMES).map(([id, o]) => { const b = document.createElement('button'), ok = isOpen(id), best = record(id), big = id === 'house' && game.hundred; b.dataset.game = id; b.className = 'game' + (ok ? '' : ' locked'); for (const [tag, t] of [['span', ok ? big ? '🏰' : o.icon : '🔒'], ['b', ok ? big ? "Santa's castle" : o.name : '???'], ['small', ok ? big ? 'You found everything! Come in!' : best || o.text : how(o)]]) b.appendChild(Object.assign(document.createElement(tag), { textContent: t })); b.onclick = () => { if (!isOpen(id)) { sfx('no'); return; } sfx('menu'); game.startExtra(id); }; return b; }));
 }
 export function record(id) { const n = progress.best[id]; return id === 'tower' && n ? `Your best: floor ${n}` : id === 'sleigh' && n ? `Your best: ${n} points` : id === 'castle' && n && n < 5 ? `Next: level ${n + 1} of 5` : progress.done[id] ? '🏆 You did it!' : ''; }
 

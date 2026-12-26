@@ -147,7 +147,7 @@ export class Player {
   }
   getUp(share) { this.down = this.napping = false; if (this.outfit !== 'ghost') this.paint.veil(null); this.s.health = Math.round(this.maxHealth * share); this.safe = 2.5; this.revive = 0; sfx('revive'); this.cheer = 0.8; this.game.fx.burst(this.x, 0.8, this.z, { n: 24, colors: [0xff7aa0, 0xffffff, 0xffc93c], up: 5 }); this.game.fx.text(this.x, 1.8, this.z, 'Hooray!', 'heal'); }
   heal(n) { if (this.down) return 0; n *= OUTFITS[this.outfit].heal || 1; const got = Math.min(Math.round(n), Math.round(this.maxHealth - this.s.health)); if (got > 0) { this.s.health += got; this.game.fx.text(this.x, 1.8, this.z, '+' + got, 'heal'); } return got; }
-  gainXp(n) { this.s.xp += Math.round(n * (OUTFITS[this.outfit].xp || 1)); while (this.s.xp >= xpFor(this.s.level)) { this.s.level++; this.game.levelUp(this); } }
+  gainXp(n) { if (this.game.extra?.noStars) return; this.s.xp += Math.round(n * (OUTFITS[this.outfit].xp || 1)); while (this.s.xp >= xpFor(this.s.level)) { this.s.level++; this.game.levelUp(this); } }
 
   animate(dt) {
     const { p } = this, r = this.root; r.position.set(this.x, this.high || 0, this.z); this.ring.position.y = 0.03 - (this.high || 0); this.paint.update(dt);
