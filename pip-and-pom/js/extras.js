@@ -66,7 +66,7 @@ export class Extra {
   crowd(room, list, make, seed = 1, enter = '') { spots(this.game.world, room, list.length, { seed, enter }).forEach((s, k) => make(list[k], s.x, s.z, room)); }
   minion(type, x, z, room, cfg) { return this.add(new Enemy(this.game, type, x, z, room, cfg)); }
   finish(title, story, text = '', then) { const { game: g } = this; if (!progress.done[this.id]) { progress.done[this.id] = true; keepProgress(g); } g.skit(`${this.id}-end`, () => { g.winExtra(title, story, text); then?.(); }, { winner: this.winner }); }
-  best(n) { const old = progress.best[this.id] || 0; if (n > old) { progress.best[this.id] = n; keepProgress(this.game); } return n > old; }
+  best(n) { this.game.tally.score(n); const old = progress.best[this.id] || 0; if (n > old) { progress.best[this.id] = n; keepProgress(this.game); } return n > old; }
   // Everything below can be changed by a game.
   goal() { return ''; }
   tick() {}

@@ -75,10 +75,11 @@ export class Player {
     game.world.move(this, dx, dz);
     for (const e of game.enemies) if (e.isBoss && !e.leaping && e.state !== 'dying') { const d = Math.hypot(this.x - e.x, this.z - e.z) || 0.01, over = e.radius + this.radius - d; if (over > 0) game.world.move(this, (this.x - e.x) / d * over, (this.z - e.z) / d * over); }
 
-    if ((input.take('attack') || input.down('attack')) && this.swingWait <= 0) this.attack();
+    if ((input.take('attack') || input.down('attack')) && this.swingWait <= 0) game.tally.use(this, this.arms && !(this.tree > 0) ? this.arms.weapon : this.tree > 0 ? 'treesword' : 'sword', () => this.attack());
     const { role } = this; if (role) { if (input.take('item')) role.item?.(this); for (const a of ['spell', 'swap', 'friend']) input.take(a); }
-    if (input.take('item')) game.items.use(this);
-    if (input.take('spell')) { if (this.s.spells.length) cast(this); else game.items.use(this); }
+    const item = () => { const was = this.itemWait; game.tally.use(this, this.s.item || 'item', () => { game.items.use(this); return this.itemWait > was; }); };
+    if (input.take('item')) item();
+    if (input.take('spell')) { if (this.s.spells.length) game.tally.use(this, this.s.spell, () => cast(this)); else item(); }
     if (input.take('swap')) this.nextSpell();
     if (input.take('friend')) this.callFriend();
     if (input.take('jingle')) this.jingle();
@@ -129,21 +130,21 @@ export class Player {
     if (this.outfit === 'guardian' && this.guard) { this.guard = false; this.guardWait = OUTFITS.guardian.wait; this.safe = 0.8; game.fx.text(this.x, 1.8, this.z, 'Blocked!', 'xp'); game.fx.burst(this.x, 0.9, this.z, { n: 20, colors: [0xffc93c, 0xffffff], speed: 4 }); sfx('block'); return false; }
     if (snow && this.outfit === 'explorer') damage *= 0.5;
     damage = Math.max(1, Math.round(damage - this.s.tough - (this.outfit === 'ginger' ? OUTFITS.ginger.tough : 0)));
-    this.s.health -= damage; this.safe = PLAYER.safeTime; this.paint.flash(); if (dizzy && this.s.health > 0) { this.dizzy = DIZZY; sfx('dizzy'); game.fx.text(this.x, 2.3, this.z, 'Dizzy!', 'ice'); } sfx('hurt'); game.fx.text(this.x, 1.8, this.z, damage, 'hurt'); game.fx.bump(0.12, this); game.hud.flash(this.i);
+    game.tally.hurt(this, Math.min(damage, this.s.health), fromX, fromZ); this.s.health -= damage; this.safe = PLAYER.safeTime; this.paint.flash(); if (dizzy && this.s.health > 0) { this.dizzy = DIZZY; sfx('dizzy'); game.fx.text(this.x, 2.3, this.z, 'Dizzy!', 'ice'); } sfx('hurt'); game.fx.text(this.x, 1.8, this.z, damage, 'hurt'); game.fx.bump(0.12, this); game.hud.flash(this.i);
     const a = Math.atan2(this.x - fromX, this.z - fromZ); this.pushX = Math.sin(a) * 6; this.pushZ = Math.cos(a) * 6;
     if (this.outfit === 'snowman' && this.snowWait <= 0) { const o = OUTFITS.snowman; this.snowWait = o.wait; game.fx.ring(this.x, this.z, o.range, 0x9fe8ff, 0.5); sfx('ice'); for (const e of game.enemies) if (Math.hypot(e.x - this.x, e.z - this.z) < o.range + e.radius) e.freeze(e.isBoss ? 0.8 : o.time); }
     if (this.outfit === 'bramble') { const o = OUTFITS.bramble; game.fx.ring(this.x, this.z, o.range, 0x8a4fd1, 0.3); for (const e of [...game.enemies]) if (e.state !== 'dying' && Math.hypot(e.x - this.x, e.z - this.z) < o.range + e.radius) e.hurt(o.damage, 'thorns', this.x, this.z, 6); }
     if (this.s.health <= 0) this.fall();
     return true;
   }
-  fall() { this.s.health = 0; this.down = true; this.downTime = 0; this.revive = 0; this.flame = this.flame && 'kept'; this.shield = this.tree = this.dizzy = this.dash = this.pushX = this.pushZ = this.vx = this.vz = 0; sfx('down'); if (this.game.haunted) { this.paint.veil('elf'); this.game.fx.text(this.x, 2.2, this.z, 'Boo?', 'ice'); } if (this.mate) this.game.hud.toast(1 - this.i, `${this.name} needs a hug! Hold USE next to ${this.name}.`, 5); else if (this.game.getUps > 0) { this.game.getUps--; this.napping = true; this.game.hud.toast(0, 'Oof! Have a little rest...', 3); } this.game.checkAllDown(); }
+  fall() { this.game.tally.down(this); this.s.health = 0; this.down = true; this.downTime = 0; this.revive = 0; this.flame = this.flame && 'kept'; this.shield = this.tree = this.dizzy = this.dash = this.pushX = this.pushZ = this.vx = this.vz = 0; sfx('down'); if (this.game.haunted) { this.paint.veil('elf'); this.game.fx.text(this.x, 2.2, this.z, 'Boo?', 'ice'); } if (this.mate) this.game.hud.toast(1 - this.i, `${this.name} needs a hug! Hold USE next to ${this.name}.`, 5); else if (this.game.getUps > 0) { this.game.getUps--; this.napping = true; this.game.hud.toast(0, 'Oof! Have a little rest...', 3); } this.game.checkAllDown(); }
   // Knocked down: sit with stars going round until somebody helps, or until rested.
   updateDown(dt, input) {
     this.downTime += dt; input.take('attack'); input.take('use'); input.take('item'); input.take('wardrobe'); input.take('friend'); input.take('jingle'); input.take('spell'); input.take('swap'); input.take('photo');
     if (this.beingHelped) { this.revive += dt / REVIVE.hold; this.beingHelped = 0; } else this.revive = this.napping ? this.downTime / SOLO.after : Math.max(0, this.revive - dt);
     // In ghost mode you are a little ghost until somebody helps you, so you can float over to your friend.
     if (this.game.haunted && !this.brain) { const d = this.first ? steer(this, input.held, dt, 1) : input.dir && DIR[input.dir]; this.moving = !!d; if (d) { if (!this.first) this.angle = Math.atan2(d[0], d[1]); this.game.world.move(this, d[0] * PLAYER.speed * 0.7 * dt, d[1] * PLAYER.speed * 0.7 * dt); } }
-    if (this.revive >= 1) this.getUp(REVIVE.health); else if (this.downTime > REVIVE.wakeAfter) this.getUp(REVIVE.wakeHealth);
+    if (this.revive >= 1) { if (!this.napping && this.mate) this.game.tally.count('hugs', 1, this.mate); this.getUp(REVIVE.health); } else if (this.downTime > REVIVE.wakeAfter) this.getUp(REVIVE.wakeHealth);
     this.animate(dt);
   }
   getUp(share) { this.down = this.napping = false; if (this.outfit !== 'ghost') this.paint.veil(null); this.s.health = Math.round(this.maxHealth * share); this.safe = 2.5; this.revive = 0; sfx('revive'); this.cheer = 0.8; this.game.fx.burst(this.x, 0.8, this.z, { n: 24, colors: [0xff7aa0, 0xffffff, 0xffc93c], up: 5 }); this.game.fx.text(this.x, 1.8, this.z, 'Hooray!', 'heal'); }

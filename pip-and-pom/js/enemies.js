@@ -79,7 +79,7 @@ export class Enemy {
     if (this.state === 'dying' || this.invincible) return;
     if (this.state === 'sleep') this.game.wake(this.room);
     if (how === 'sword' && this.cfg.blocks && this.state === 'walk' && this.blockWait <= 0 && this.cold <= 0 && Math.random() < this.cfg.blocks) { this.blockWait = 2.5; this.blocking = 0.5; sfx('block'); this.game.fx.text(this.x, 1.7, this.z, 'Clonk!', 'ice'); return; }
-    this.nap = 0; damage = Math.round(damage); this.hp -= damage; this.paint.flash(); sfx('hit'); this.game.fx.text(this.x, this.tall || 1.6, this.z, damage, 'dmg'); this.game.fx.burst(this.x, 0.8, this.z, { n: 7, colors: this.colors, speed: 3 });
+    this.nap = 0; damage = Math.round(damage); this.hp -= damage; this.game.tally.hit(this, damage, how); this.paint.flash(); sfx('hit'); this.game.fx.text(this.x, this.tall || 1.6, this.z, damage, 'dmg'); this.game.fx.burst(this.x, 0.8, this.z, { n: 7, colors: this.colors, speed: 3 });
     if (!this.isBoss) { const a = Math.atan2(this.x - fromX, this.z - fromZ); this.pushX = Math.sin(a) * push; this.pushZ = Math.cos(a) * push; }
     if (this.hp <= 0) this.defeat();
   }

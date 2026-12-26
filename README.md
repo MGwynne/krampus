@@ -76,6 +76,13 @@ Then choose who stands in the red corner and who in the blue one. Two robots fig
 The chest of the first boss you beat has a camera in it. Look through your elf's eyes, face a baddie, and press Z (Pip), J (Pom) or 📷. Up to three stars for a good picture. The monster book (`photos.js`, on the title page and the pause page) keeps the best one of everybody, with a silly fact; whoever is missing is a shadow, with a hint. In ghost mode there is a page of ghosts to collect as well, and the flash makes a faded ghost solid.
 All the pictures together are about a megabyte. They are in "Save to a file". To try it: `?floor=1&camera`.
 
+### Mission Control
+
+🚀 Mission Control on the title page shows everything you did as charts: minutes and baddies for each day, how long every floor took and whether you are getting faster, tries for each boss (with your level, the difficulty and the time round), maps of where you got hurt, a week clock with the hours you play, costumes and weapons compared, Pip against Pom, and silly numbers. "Guess first!" asks before it tells. In "My charts" you choose the two sides of a chart yourself, or take the numbers to a spreadsheet.
+The robot lab (also 📊 in Robot Wars) lets two robots, or two versions of the same robot, fight 20 times very fast, and says whether the winner is really better or could just be lucky.
+
+`stats.js` writes things down, `control.js` is the page and `charts.js` draws. It only counts from the day you first have it. Everything stays on the device, and goes along in "Save to a file". It cannot grow past about half a megabyte: when a list is full, its oldest rows are added up, so tries, wins, minutes and best times stay right and only the separate dots of long ago go. Every device keeps its own part, so opening a file never counts anything twice.
+
 ### Santa's castle
 
 Find everything, all 100%, and your house turns into Santa's castle (`santahome.js`). It has a throne room with Santa back on his throne, a costume hall, a treasure room, a cosy room, and a boxing ring where you can fight any baddie or boss: a fair fight, a stronger one, three at once, or its ghost. Nothing that happens in the ring changes the saved game, except the list of who you have beaten.

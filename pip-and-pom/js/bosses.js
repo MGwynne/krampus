@@ -18,7 +18,7 @@ export class Boss extends Enemy {
     this.isBoss = true; this.colors = this.cfg.colors || COLORS[type]; this.tall = 3; this.size = own ? this.size : 1; this.phase = 1; this.pace = game.mode.boss; this.speed = this.pace; this.act2 = ''; this.name = this.cfg.name; this.wind = 0; this.dig = 0; if (type === 'nightwhisper') this.p.hat.visible = false;      // the hat comes later
   }
   get next() { return 1 - this.phase / (this.cfg.phases || 1); }                      // how much health is left when it gets angry: half, or two thirds and then one third
-  start() { this.set('fight'); this.script = this.play(); this.pause = 1.4; }
+  start() { this.game.tally.boss(this); this.set('fight'); this.script = this.play(); this.pause = 1.4; }
   think(dt) {
     if (this.state !== 'fight') return;
     if (this.phase < (this.cfg.phases || 1) && this.hp <= this.maxHp * this.next) { this.nextPhase(); return; }

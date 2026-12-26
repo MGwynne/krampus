@@ -8,8 +8,9 @@ import { FLOORS, MAIN, GLITCH } from './floors.js';
 import { newStats } from './player.js';
 import { GAMES, STEPS, progress, keepProgress } from './extras.js';
 import { sfx } from './audio.js';
+import { bothStats } from './stats.js';
 
-const SAVES = { 1: 'pip-and-pom-save-1', 2: 'pip-and-pom-save-2' }, COPIES = 'pip-and-pom-copies', LIST = 'pip-and-pom-games', PHOTOS = 'pip-and-pom-photos', BEATEN = 'pip-and-pom-beaten', MOST = 6, PASSWORD = 'mincepie';
+const SAVES = { 1: 'pip-and-pom-save-1', 2: 'pip-and-pom-save-2' }, COPIES = 'pip-and-pom-copies', LIST = 'pip-and-pom-games', PHOTOS = 'pip-and-pom-photos', STATS = 'pip-and-pom-stats', DEVICE = 'pip-and-pom-device', BEATEN = 'pip-and-pom-beaten', MOST = 6, PASSWORD = 'mincepie';
 const STORY = [SAVES[1], SAVES[2], 'pip-and-pom-extras', BEATEN, 'pip-and-pom-times'], OURS = /^(pip-and-pom|krampus)-[\w-]+$/, WEAPON = ['wand', 'boomerang', 'staff'];
 const $ = id => document.getElementById(id), get = k => { try { return localStorage.getItem(k); } catch { return null; } }, json = (t, or = null) => { try { return JSON.parse(t) ?? or; } catch { return or; } };
 const make = (tag, text = '', cls = '') => Object.assign(document.createElement(tag), { textContent: text, className: cls }), button = (text, fn, cls = '') => { const b = make('button', text, cls); b.onclick = () => { sfx('menu'); fn(b); }; return b; };
@@ -30,19 +31,20 @@ const about = data => [1, 2].map(n => { const s = json(data[SAVES[n]]); return s
 function goBack(c) { keepCopy('back'); for (const k of STORY) put(k, c.data[k] ?? null); location.reload(); }
 
 // -------------------------------------------------------------- the file ---
-export function pack() { const data = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (OURS.test(k) && k !== COPIES) data[k] = localStorage.getItem(k); } return JSON.stringify({ kind: 'christmas-progress', version: 1, when: new Date().toISOString(), data }); }
+export function pack() { const data = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (OURS.test(k) && ![COPIES, DEVICE].includes(k)) data[k] = localStorage.getItem(k); } return JSON.stringify({ kind: 'christmas-progress', version: 1, when: new Date().toISOString(), data }); }
 // Pictures from the file, and yours. Is somebody in both? Then the one with more stars.
 const bothBooks = (mine, theirs) => { const out = { ...mine }; for (const [id, o] of Object.entries(theirs)) if (o?.p && !(out[id]?.s > o.s)) out[id] = o; return out; };
 export function unpack(text) {
-  const f = json(text), all = f?.kind === 'christmas-progress' && f.data && typeof f.data === 'object' ? Object.entries(f.data).filter(([k, v]) => OURS.test(k) && k !== COPIES && typeof v === 'string') : []; if (!all.length) return false;
+  const f = json(text), all = f?.kind === 'christmas-progress' && f.data && typeof f.data === 'object' ? Object.entries(f.data).filter(([k, v]) => OURS.test(k) && ![COPIES, DEVICE].includes(k) && typeof v === 'string') : []; if (!all.length) return false;
   if (all.some(([k, v]) => Object.values(SAVES).includes(k) && !json(v)?.stats)) return false; keepCopy('file');
   const shop = 'pip-and-pom-workshop', left = get(shop), open = json(left); if (open?.levels && !open.gid && f.data[shop] && f.data[shop] !== left) { const id = 'g' + Date.now().toString(36) + 'o', name = `${open.name || 'My game'} (before)`.slice(0, 24); put('pip-and-pom-game-' + id, JSON.stringify({ ...open, gid: id, name })); put(LIST, JSON.stringify([...json(get(LIST), []), { id, name, levels: open.levels.length }])); }          // what you were making gets its own place in My games
   const mine = json(get(LIST), []), theirs = json(f.data[LIST], []), was = all.map(([k]) => [k, get(k)]);
-  for (const [k, v] of all) { const text = k === LIST ? JSON.stringify([...theirs, ...mine.filter(g => !theirs.some(t => t.id === g.id))]) : k === PHOTOS ? JSON.stringify(bothBooks(json(get(PHOTOS), {}), json(v, {}))) : v; if (!put(k, text)) { was.forEach(([a, c]) => put(a, c)); return false; } }      // all of it or nothing, and no Workshop game or photo disappears
+  for (const [k, v] of all) { const text = k === LIST ? JSON.stringify([...theirs, ...mine.filter(g => !theirs.some(t => t.id === g.id))]) : k === STATS ? bothStats(get(STATS), v) : k === PHOTOS ? JSON.stringify(bothBooks(json(get(PHOTOS), {}), json(v, {}))) : v; if (!put(k, text)) { was.forEach(([a, c]) => put(a, c)); return false; } }      // all of it or nothing, and no Workshop game or photo disappears
   return true;
 }
-function download(say) {
-  const name = `christmas-progress-${new Date().toISOString().slice(0, 10)}.json`, file = new File([pack()], name, { type: 'application/json' });
+const download = say => giveFile(new File([pack()], `christmas-progress-${new Date().toISOString().slice(0, 10)}.json`, { type: 'application/json' }), say);
+export function giveFile(file, say) {
+  const { name } = file;
   if (navigator.standalone && navigator.canShare?.({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
   const a = make('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); say(`Saved as ${name}. Keep it somewhere safe!`);
 }

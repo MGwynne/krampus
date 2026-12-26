@@ -47,7 +47,7 @@ export class Pet {
   }
   // Somebody is stroking it!
   pat(player) {
-    const { game, design: d } = this; if (this.sit > 1.6) return; const a = ANIMALS[d.animal]; this.pats++; this.sit = 2.2; this.angle = angleTo(this, player); game.fx.text(this.x, this.tall + 0.5, this.z, pick(a.says), 'xp'); sfx(a.noise);
+    const { game, design: d } = this; if (this.sit > 1.6) return; const a = ANIMALS[d.animal]; this.pats++; game.tally.count('pats', 1, player); this.sit = 2.2; this.angle = angleTo(this, player); game.fx.text(this.x, this.tall + 0.5, this.z, pick(a.says), 'xp'); sfx(a.noise);
     game.fx.burst(this.x, this.tall, this.z, { n: 9, colors: [0xff5fa8, 0xff9fb6, 0xffffff], speed: 1.4, up: 3 }); if (this.pats % 5 === 0) { this.jump = 0.25; game.fx.text(this.x, this.tall + 1, this.z, '💖', 'xp'); }
   }
   update(dt) {

@@ -103,7 +103,9 @@ const SOUNDS = {
   menu: () => tone(660, 720, 0.06, 0.07, 'triangle'),
   magic: () => { tone(300, 1200, 0.3, 0.12, 'sine'); tone(310, 900, 0.3, 0.08, 'sawtooth'); },
 };
-export function sfx(name) { SOUNDS[name]?.(); }
+let silent = false;
+export const silence = on => { silent = on; };          // when fights go by very fast, nobody wants to hear them
+export function sfx(name) { if (!silent) SOUNDS[name]?.(); }
 
 // ------------------------------------------------------- the two voices ---
 // The only sound files in the game. If one cannot be loaded, the words on the screen still tell the story.
@@ -149,7 +151,7 @@ const SONGS = {
 };
 let song = null, songName = '';
 export function music(name) {
-  if (name === songName) return;
+  if (name === songName || silent) return;
   songName = name;
   const s = SONGS[name];
   song = s ? { ...s, i: 0, j: 0, t: 0, u: 0, begun: false } : null;

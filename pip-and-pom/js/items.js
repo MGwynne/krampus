@@ -24,23 +24,23 @@ export class Items {
     player.itemWait = cfg.wait * player.s.wait * (OUTFITS[player.outfit].itemWait || 1); player.itemTotal = player.itemWait;
   }
   // Flies out, turns round, and follows its elf home. It can hit everybody once on each trip, and brings hearts back with it.
-  boomerang(player, cfg) { const obj = thing('boomerang'), a = player.angle; obj.scale.setScalar(1.35 * (cfg.size || 1)); this.game.scene.add(obj); this.rangs.push({ obj, player, x: player.x + Math.sin(a) * 0.4, z: player.z + Math.cos(a) * 0.4, a, gone: 0, reach: cfg.reach, speed: cfg.speed, damage: cfg.damage * (cfg.weapon ? 1 : player.power), weapon: cfg.weapon, size: cfg.size || 1, onHit: cfg.hit, back: false, hit: new Set(), t: 0 }); }
+  boomerang(player, cfg) { const obj = thing('boomerang'), a = player.angle; obj.scale.setScalar(1.35 * (cfg.size || 1)); this.game.scene.add(obj); this.rangs.push({ src: this.game.tally.src, obj, player, x: player.x + Math.sin(a) * 0.4, z: player.z + Math.cos(a) * 0.4, a, gone: 0, reach: cfg.reach, speed: cfg.speed, damage: cfg.damage * (cfg.weapon ? 1 : player.power), weapon: cfg.weapon, size: cfg.size || 1, onHit: cfg.hit, back: false, hit: new Set(), t: 0 }); }
   stepBoomerangs(dt) {
     const { game } = this; this.rangs = this.rangs.filter(b => {
       const p = b.player; b.t += dt; if (b.back) b.a = Math.atan2(p.x - b.x, p.z - b.z); const slow = b.back ? Math.min(1, 0.35 + b.t * 2.2) : Math.max(0.35, 1 - (b.gone / b.reach) ** 3), d = b.speed * slow * dt, nx = b.x + Math.sin(b.a) * d, nz = b.z + Math.cos(b.a) * d;
       const turn = () => { b.back = true; b.t = 0; b.hit.clear(); }; if (!b.back && game.world.blocked(nx, nz, 0.2, true)) turn(); else { b.x = nx; b.z = nz; b.gone += d; if (!b.back && b.gone >= b.reach) turn(); }
-      for (const e of [...game.enemies]) if (e.state !== 'dying' && !b.hit.has(e) && gap(e, b.x, b.z) < e.radius + 0.42 * b.size) { b.hit.add(e); e.hurt(b.damage, 'item', b.x - Math.sin(b.a), b.z - Math.cos(b.a), 5); b.onHit?.(e); }
+      for (const e of [...game.enemies]) if (e.state !== 'dying' && !b.hit.has(e) && gap(e, b.x, b.z) < e.radius + 0.42 * b.size) { b.hit.add(e); game.tally.as(b.src, () => { e.hurt(b.damage, 'item', b.x - Math.sin(b.a), b.z - Math.cos(b.a), 5); b.onHit?.(e); }); }
       for (const q of [...game.pickups]) if (q.kind === 'heart' && q.t > 0.5 && Math.hypot(q.x - b.x, q.z - b.z) < 0.7 && p.s.health < p.maxHealth && !p.down) game.collect(p, q);
       b.obj.position.set(b.x, 0.8, b.z); b.obj.rotation.y -= dt * 22; const home = b.back && Math.hypot(p.x - b.x, p.z - b.z) < 0.55; if (home) sfx('land'); if (home || (b.back && b.t > 5)) { game.scene.remove(b.obj); return false; } return true;
     });
   }
   shoot({ from, angle, speed, model, damage, friendly = false, snow = false, bounces = 0, size = 1, r = 0.28, y = 0.75, life = 4, dizzy = false, hit = null, seek = null, onGone = null, by = null }) {
     const obj = thing(model); obj.scale.setScalar(size); obj.rotation.y = angle; const d = (from.radius || 0.3) + 0.25;
-    this.shots.push({ obj, x: from.x + Math.sin(angle) * d, z: from.z + Math.cos(angle) * d, y, vx: Math.sin(angle) * speed, vz: Math.cos(angle) * speed, r: r * size, damage, friendly, snow, bounces, model, life, dizzy, hit, seek, onGone, by, owner: from }); this.game.scene.add(obj); if (!friendly) sfx('throw');
+    this.shots.push({ obj, x: from.x + Math.sin(angle) * d, z: from.z + Math.cos(angle) * d, y, vx: Math.sin(angle) * speed, vz: Math.cos(angle) * speed, r: r * size, damage, friendly, snow, bounces, model, life, dizzy, hit, seek, onGone, by, owner: from, src: this.game.tally.src }); this.game.scene.add(obj); if (!friendly) sfx('throw');
   }
   lob({ from, to, model, r, damage, friendly = false, snow = false, ice = 0, time = 1.1, fuse = 0, size = 1, y = 1, dizzy = false }) {
     const { game } = this, obj = typeof model === 'function' ? model() : thing(model), spot = { x: to.x, z: to.z, r }; obj.scale.setScalar(size); game.scene.add(obj); game.fx.warn(spot, time + fuse, friendly ? 0x5bff9c : 0xff2b2b);
-    if (!friendly) game.dangers.push({ s: spot, end: game.clock + time, by: from }); sfx('throw'); this.lobs.push({ obj, x0: from.x, z0: from.z, y, spot, t: 0, time, fuse, damage, friendly, snow, ice, model, dizzy, owner: from });
+    if (!friendly) game.dangers.push({ s: spot, end: game.clock + time, by: from }); sfx('throw'); this.lobs.push({ obj, x0: from.x, z0: from.z, y, spot, t: 0, time, fuse, damage, friendly, snow, ice, model, dizzy, owner: from, src: game.tally.src });
   }
   update(dt) {
     const { game } = this, { world, fx } = game; this.stepBoomerangs(dt);
@@ -50,10 +50,10 @@ export class Items {
       const nx = s.x + s.vx * dt, nz = s.z + s.vz * dt; s.life -= dt; let gone = s.life <= 0;
       const hitX = world.blocked(nx, s.z, s.r * 0.6, !s.by), hitZ = world.blocked(s.x, nz, s.r * 0.6, !s.by);
       if (hitX || hitZ) { if (s.bounces > 0) { s.bounces--; if (hitX) s.vx *= -1; if (hitZ) s.vz *= -1; sfx('land'); } else gone = true; } else { s.x = nx; s.z = nz; }
-      if (s.friendly) { const e = game.enemies.find(q => q.state !== 'dying' && gap(q, s.x, s.z) < q.radius + s.r); if (e) { e.hurt(s.damage, 'item', s.x - s.vx, s.z - s.vz, 7); s.hit?.(e); gone = true; } }
-      else for (const p of game.targets(s.owner)) if (p !== s.by && !p.down && Math.hypot(p.x - s.x, p.z - s.z) < p.radius + s.r) { (p.struck || p.hurt).call(p, s.damage, s.x - s.vx, s.z - s.vz, { snow: s.snow, dizzy: s.dizzy }); gone = true; }
+      if (s.friendly) { const e = game.enemies.find(q => q.state !== 'dying' && gap(q, s.x, s.z) < q.radius + s.r); if (e) { game.tally.as(s.src, () => { e.hurt(s.damage, 'item', s.x - s.vx, s.z - s.vz, 7); s.hit?.(e); }); gone = true; } }
+      else for (const p of game.targets(s.owner)) if (p !== s.by && !p.down && Math.hypot(p.x - s.x, p.z - s.z) < p.radius + s.r) { game.tally.foe = s.owner; (p.struck || p.hurt).call(p, s.damage, s.x - s.vx, s.z - s.vz, { snow: s.snow, dizzy: s.dizzy }); game.tally.foe = null; gone = true; }
       s.obj.position.set(s.x, s.y + (s.model === 'bauble' ? Math.abs(Math.sin(s.life * 6)) * 0.35 - 0.2 : 0), s.z); if (s.model === 'arrow') s.obj.rotation.y = Math.atan2(s.vx, s.vz); else { s.obj.rotation.x += dt * 5; s.obj.rotation.z += dt * 4; }
-      if (gone) { s.onGone?.(s); game.scene.remove(s.obj); fx.burst(s.x, s.y, s.z, { n: 10, colors: s.model.includes('ball') ? [0xffffff, 0xcfeaff] : s.model === 'moonbeam' ? [0xfff0a8, 0xb48cff] : [0xffc93c, 0xe2273b], speed: 2.5 }); if (s.friendly || s.model.includes('ball')) sfx('splat'); }
+      if (gone) { if (s.onGone) game.tally.as(s.src, () => s.onGone(s)); game.scene.remove(s.obj); fx.burst(s.x, s.y, s.z, { n: 10, colors: s.model.includes('ball') ? [0xffffff, 0xcfeaff] : s.model === 'moonbeam' ? [0xfff0a8, 0xb48cff] : [0xffc93c, 0xe2273b], speed: 2.5 }); if (s.friendly || s.model.includes('ball')) sfx('splat'); }
       return !gone;
     });
     this.lobs = this.lobs.filter(l => {
@@ -61,7 +61,7 @@ export class Items {
       l.t += dt; const k = Math.min(1, l.t / l.time); l.obj.position.set(l.x0 + (l.spot.x - l.x0) * k, l.y * (1 - k) + 0.15 + Math.sin(k * Math.PI) * 2.6, l.z0 + (l.spot.z - l.z0) * k); if (k < 1) l.obj.rotation.y += dt * 6; else l.obj.scale.multiplyScalar(1 + dt * 0.8);
       if (l.t < l.time + l.fuse) return true;
       game.scene.remove(l.obj); const cold = l.snow; fx.explosion(l.spot.x, l.spot.z, l.spot.r, cold ? [0xffffff, 0x9fe0ff, 0xffffff] : [0xffd76a, 0xff7aa0, 0xffffff]); sfx(cold ? 'splat' : 'boom'); fx.bump(0.1, l.spot);
-      if (l.friendly) { for (const e of [...game.enemies]) if (gap(e, l.spot.x, l.spot.z) < l.spot.r + e.radius) e.hurt(l.damage, 'item', l.spot.x, l.spot.z, 8); } else game.strike(l.spot, l.damage, { x: l.spot.x, z: l.spot.z, owner: l.owner, cfg: { snow: l.snow, dizzy: l.dizzy } });
+      if (l.friendly) game.tally.as(l.src, () => { for (const e of [...game.enemies]) if (gap(e, l.spot.x, l.spot.z) < l.spot.r + e.radius) e.hurt(l.damage, 'item', l.spot.x, l.spot.z, 8); }); else game.strike(l.spot, l.damage, { x: l.spot.x, z: l.spot.z, owner: l.owner, cfg: { snow: l.snow, dizzy: l.dizzy } });
       if (l.ice) this.icePatch(l.spot.x, l.spot.z, l.spot.r, l.ice);
       return false;
     });

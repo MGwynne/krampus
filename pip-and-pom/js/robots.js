@@ -35,8 +35,9 @@ export class Fighter extends Monster {
   // Who can it fight? The other robot, or the elves.
   get foes() { const { rival, game } = this; return rival ? (rival.state === 'dying' ? [] : [rival]) : game.players.filter(p => !p.down); }
   get target() { return this.foes.reduce((a, b) => (a && dist(a, this) <= dist(b, this) ? a : b), null); }
+  act(who) { const { tape } = this.match, i = this.corner === 'red' ? 0 : 1; if (tape) { tape.goes[i]++; this.swung = false; } super.act(who); }
   ready(id) { return !(this.waits[id] > 0); }
-  gadget(id) { const { gadgets } = this.robot, k = gadgets.includes(id) ? id : id === 'any' ? gadgets.find(q => this.ready(q)) : null; if (!k || !this.ready(k) || USE[k](this) === false) return false; this.waits[k] = GADGETS[k].wait; this.game.fx.text(this.x, 2.3, this.z, `${GADGETS[k].icon} ${GADGETS[k].name}!`, 'xp'); return true; }
+  gadget(id) { const { gadgets } = this.robot, k = gadgets.includes(id) ? id : id === 'any' ? gadgets.find(q => this.ready(q)) : null; if (!k || !this.ready(k) || USE[k](this) === false) return false; this.waits[k] = GADGETS[k].wait; this.match.tape?.dots.push([Math.round(this.match.tape.t * 10) / 10, this.corner === 'red' ? 0 : 1, k]); this.game.fx.text(this.x, 2.3, this.z, `${GADGETS[k].icon} ${GADGETS[k].name}!`, 'xp'); return true; }
   update(dt) {
     for (const k in this.waits) this.waits[k] -= dt; for (const k of ['shielded', 'boosted', 'dizzy']) this[k] = Math.max(0, this[k] - dt);
     if (this.boosted > 0 && Math.random() < dt * 20) this.game.fx.burst(this.x, 0.3, this.z, { n: 2, colors: [0xff8a1f, 0xffc93c], speed: 1 }); if (this.shielded > 0 && Math.random() < dt * 8) this.game.fx.ring(this.x, this.z, 0.9, 0x4da6ff, 0.25); super.update(dt);
@@ -44,7 +45,7 @@ export class Fighter extends Monster {
   go(angle, speed, dt) { super.go(angle + (this.dizzy > 0 ? Math.PI : 0), speed * (this.boosted > 0 ? 1.9 : 1), dt); }
   // An elf hits it like any other baddie. When two robots fight, only the other robot can.
   hurt(damage, how, x, z, push, robot = false) { if ((this.rival && !robot) || this.state === 'sleep') return; if (this.shielded > 0) { sfx('block'); this.game.fx.text(this.x, 1.7, this.z, 'Clonk!', 'ice'); return; } super.hurt(damage, how, x, z, push); }
-  struck(damage, x, z, { snow = false, dizzy = false } = {}) { if (this.state === 'dying') return; const safe = this.shielded > 0; this.hurt(damage, 'item', x, z, 5, true); if (safe) return; if (snow) this.slow = this.game.clock + 1.5; if (dizzy) this.dizzy = 1.5; }
+  struck(damage, x, z, { snow = false, dizzy = false } = {}) { if (this.state === 'dying') return; const safe = this.shielded > 0, { tape } = this.match, r = this.rival; if (tape && r && !r.swung) { r.swung = true; tape.hits[r.corner === 'red' ? 0 : 1]++; } this.hurt(damage, 'item', x, z, 5, true); if (safe) return; if (snow) this.slow = this.game.clock + 1.5; if (dizzy) this.dizzy = 1.5; }
   defeat() { super.defeat(); if (this.state === 'dying') this.match.beaten(this); }
 }
 
@@ -53,12 +54,12 @@ export const guest = (game, d, x, z, room, inside) => { const e = new Fighter({ 
 export class Match extends Extra {
   level() { return { ...MODES.normal, getUps: 2, extra: 0 }; }
   start() {
-    const { game: g } = this, D = g.mine.designs, { red, blue } = D.corners, find = id => D.robots.find(r => r.id === id) || D.robots[0], solo = this.solo = red === 'you', stats = D.heroes.slice(0, g.count).map(d => heroStats(d));
+    const { game: g } = this, D = g.mine.designs, { red, blue } = D.corners, pair = g.mine.pair, find = id => D.robots.find(r => r.id === id) || D.robots[0], solo = this.solo = !pair && red === 'you', stats = D.heroes.slice(0, g.count).map(d => heroStats(d));
     if (!solo) stats.forEach(s => { s.item = null; s.spells = []; s.spell = null; s.friend = 0; s.petAway = true; }); g.setAlone(!solo && g.count === 2 ? 0 : null);             // two robots: everybody watches on one big picture
     const map = Array.from({ length: 13 }, () => Array(17).fill('.')); map[11][8] = '@'; this.floor({ name: 'Robot Wars', theme: 'workshop', size: [17, 13], rooms: { boss: { at: [0, 0], map: map.map(r => r.join('')) } } }, stats, { song: '' });
-    const R = this.room = g.world.rooms.boss; R.cleared = R.awake = true; g.began = g.clock; g.shared = {}; drawRing(g, R); this.wide = { x: R.x, z: R.z + 0.3, w: 15.5, h: 11.5 }; this.left = TIME; this.on = false; this.done = false;
+    const R = this.room = g.world.rooms.boss; R.cleared = R.awake = true; g.began = g.clock; g.shared = {}; drawRing(g, R); this.wide = { x: R.x, z: R.z + 0.3, w: 15.5, h: 11.5 }; this.left = TIME; this.on = false; this.done = false; this.tape = { t: 0, lines: [[], []], dots: [], blocks: [{}, {}], goes: [0, 0], hits: [0, 0] };
     this.fans = CROWD.map((t, i) => { const { root, p } = person(t), side = i % 2 ? 1 : -1, k = i >> 1, x = R.x + side * 7.4, z = R.z - 3.6 + k * 2.4; root.position.set(x, 0, z); root.scale.setScalar(0.8); root.rotation.set(-0.22, Math.atan2(-side, 0.2), 0); g.scene.add(root); g.extras.push(root); g.world.bumpers.push({ x, z, r: 0.4 }); return { root, p, t: i }; });
-    const put = (d, side) => { const e = this.add(new Fighter(this, d, R.x + side * 3.6, R.z, R)); e.angle = -side * Math.PI / 2; e.corner = side < 0 ? 'red' : 'blue'; return e; }; this.blue = put(find(blue), 1); this.red = solo ? null : put(find(red), -1); if (this.red) { this.red.rival = this.blue; this.blue.rival = this.red; }
+    const put = (d, side) => { const e = this.add(new Fighter(this, d, R.x + side * 3.6, R.z, R)); e.angle = -side * Math.PI / 2; e.corner = side < 0 ? 'red' : 'blue'; return e; }; this.blue = put(pair?.[1] || find(blue), 1); this.red = solo ? null : put(pair?.[0] || find(red), -1); if (this.red) { this.red.rival = this.blue; this.blue.rival = this.red; }
     g.players.forEach((p, i) => { p.x = R.x + (solo ? -3.6 : i ? 1.5 : -1.5); p.z = solo ? R.z + (g.solo ? 0 : i ? 1.2 : -1.2) : R.z1 - 0.3; p.angle = solo ? Math.PI / 2 : Math.PI; g.looks[i].set(p.x, 0, p.z); }); g.live.reset(); g.coded = true; this.bars();
     const [a, b] = this.names = [solo ? g.players.map(p => p.name).join(' and ') : this.red.name, this.blue.name]; g.hud.banner(`${a} against ${b}`, 'Robot Wars', 1.6); ['3', '2', '1'].forEach((n, i) => g.after(1.8 + i * 0.6, () => { sfx('drum1'); g.hud.banner(n, '', 0.5); }));
     g.after(3.6, () => { this.on = true; sfx('bells'); music('boss'); g.hud.banner('Ding ding!', 'Fight!', 0.9); for (const e of g.enemies) e.set('walk'); });
@@ -77,18 +78,22 @@ export class Match extends Extra {
       const x = p.x - R.x, z = p.z - R.z, X = ROPES.x + 0.9, Z = ROPES.z + 0.8; if (Math.abs(x) < X && Math.abs(z) < Z) { if (X - Math.abs(x) < Z - Math.abs(z)) p.x = R.x + Math.sign(x || 1) * X; else p.z = R.z + Math.sign(z || 1) * Z; } }               // the elves watch from outside the ropes
     for (const f of this.fans) { f.t += dt; const up = this.on; f.root.position.y = up ? Math.abs(Math.sin(f.t * 5)) * 0.14 : 0; if (f.p.armL && f.p.armR) { f.p.armL.rotation.x = up ? -2.6 + Math.sin(f.t * 9) * 0.3 : 0; f.p.armR.rotation.x = up ? -2.6 - Math.sin(f.t * 9) * 0.3 : -0.2; } }
     const S = this.shares; this.bar.forEach((b, i) => { const e = i ? this.blue : this.red, text = e ? e.robot.gadgets.map(k => `${GADGETS[k].icon}${e.ready(k) ? '✔' : Math.ceil(e.waits[k])}`).join('  ') : ''; b.name.textContent = this.names[i]; b.fill.style.width = `${S[i] * 100}%`; if (b.extra.textContent !== text) b.extra.textContent = text; });
-    this.clock.textContent = this.solo ? '🥊' : Math.max(0, Math.ceil(this.left)); if (!this.on || this.done || this.solo) return;
+    this.clock.textContent = this.solo ? '🥊' : Math.max(0, Math.ceil(this.left)); if (!this.on || this.done) return; this.write(dt, S); if (this.solo) return;
     if ((this.left -= dt) <= 0) { const [a, b] = S.map(q => Math.round(q * 100)); sfx('bells'); this.end(a === b ? null : a > b ? this.red : this.blue, a === b ? `Time is up, and it is a draw! Both have ${a}% left.` : `Time is up! ${Math.max(a, b)}% health left, against ${Math.min(a, b)}%.`); }
+  }
+  // For Mission Control: how much health both have, twice a second, and which block of code is running.
+  write(dt, S) {
+    const { tape: t } = this; t.t += dt; [this.red, this.blue].forEach((e, i) => { const b = e?.brain?.now?.b; if (b) t.blocks[i][b] = (t.blocks[i][b] || 0) + dt; }); if (t.lines[0].length <= t.t * 2 && t.lines[0].length < 400) S.forEach((n, i) => t.lines[i].push(Math.round(n * 100)));
   }
   beaten(e) { const won = e.rival; this.end(won || 'you', won ? `${won.name} still had ${Math.max(1, Math.round(this.share(won) * 100))}% of its health.` : `${e.name} is in bits. (It will be fine. It is only a screw.)`); }
   end(who, text) {
-    if (this.done) return; const { game: g, room: R } = this; this.done = true; this.on = false; g.dangers = []; g.items.clear(); for (const e of g.enemies) { e.cancel(); e.set('sleep'); } music('');
+    if (this.done) return; const { game: g, room: R } = this, winner = !who ? 'draw' : who === 'you' || who === this.red ? 'red' : 'blue'; this.done = true; this.shares.forEach((n, i) => this.tape.lines[i].push(Math.round(n * 100))); g.tally.robots(this, winner); if (g.trial) { g.trial.over(winner); return; } this.on = false; g.dangers = []; g.items.clear(); for (const e of g.enemies) { e.cancel(); e.set('sleep'); } music('');
     if (who?.robot) this.score(who.robot.id); if (who) for (let i = 0; i < 4; i++) g.after(i * 0.3, () => { sfx('firework'); g.fx.burst(R.x - 3 + i * 2, 3, R.z, { n: 36, colors: PARTY, speed: 5, up: 3, grav: 4, life: 1.3 }); }); g.players.forEach(p => { p.cheer = 1.6; });
     const name = who === 'you' ? this.names[0] : who?.name, t = Math.round(TIME - this.left), span = make('span', '', who ? (who === 'you' && !g.solo ? 'win!' : 'wins!') : 'draw!'), H = make('p'); H.append(who ? `${name} ` : 'It is a ', span); g.after(1.8, () => g.winExtra(H.innerHTML, text, this.solo ? '' : `⏱️ ${t} seconds   ·   🏆 ${this.names.map((n, i) => `${n}: ${(i ? this.blue : this.red).robot.wins || 0}`).join('   ·   ')}`));
   }
   // How often a robot has won is kept with the robot, so it is in the saved game and in the file too.
   score(id) { const { game: g } = this, L = [g.workshop.designs.robots.find(r => r.id === id), g.mine.designs.robots.find(r => r.id === id)]; for (const r of new Set(L)) if (r) r.wins = (r.wins || 0) + 1; g.workshop.save(); g.workshop.store(); }
-  fallen() { const { id } = this.blue.robot; if (!this.done) { this.done = true; this.score(id); } return `${this.blue.name} wins this time. Have a look at its code: what is it bad at?`; }
+  fallen() { const { id } = this.blue.robot; if (!this.done) { this.done = true; this.game.tally.robots(this, 'blue'); this.score(id); } return `${this.blue.name} wins this time. Have a look at its code: what is it bad at?`; }
   goal() { return ''; }
   leave() { this.box?.remove(); document.body.classList.remove('watching'); this.game.setAlone(null); }
 }
