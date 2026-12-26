@@ -36,10 +36,10 @@ import { makeFloor, spots, noPuzzle } from './custom.js';
 import { heroStats, keepStats } from './weapons.js';
 import { Input, ACTIONS, LABELS } from './input.js';
 import { GAMES, progress, isOpen, keepProgress, loadProgress, showGames, takeOf, winStep } from './extras.js';
-import { ALL, busy, early, need, part, whenReady } from './later.js';
+import { ALL, busy, early, need, part, quietly, whenReady } from './later.js';
 import { countFound, dailyCopy, keepCopy, percent, showCheats, showProgress } from './safe.js';
 import { inside, pick } from '../../game/js/actor.js';
-import { sfx, music, tickMusic, unlock, toggleMute, muted, loadVoices, say } from './audio.js';
+import { sfx, music, tickMusic, unlock, toggleMute, muted, loadVoices, say, VOICES } from './audio.js';
 
 const $ = id => document.getElementById(id), SAVES = { 1: 'pip-and-pom-save-1', 2: 'pip-and-pom-save-2' }, COUNT = 'pip-and-pom-players', MODE = 'pip-and-pom-mode', VIEW = 'pip-and-pom-view-', BEATEN = 'pip-and-pom-beaten', TIMES = 'pip-and-pom-times', LAST = FLOORS.length - 1, SCREENS = ['title', 'controls', 'pause', 'fallen', 'victory', 'workshop', 'team', 'games', 'progress', 'cheat'];
 // One player and two players each have their own saved game.
@@ -411,4 +411,4 @@ function begin() {
   requestAnimationFrame(frame);
   if (game.manual) { game.live = new (part('live'))(game); game.workshop = new (part('shop'))(game); }
 }
-if (new URLSearchParams(location.search).has('manual')) need(ALL).then(begin); else begin();
+if (new URLSearchParams(location.search).has('manual')) need(ALL).then(begin); else { begin(); quietly(VOICES); }

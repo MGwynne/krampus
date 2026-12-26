@@ -51,7 +51,7 @@ Winning the story opens extra games (`extras.js` has the list), on the title pag
 
 In Hacker Elves every computer has a small program with mistakes in it, and you have to mend all three to win (`hackcode.js`: steps, a loop, and if/else). Krampus's Castle starts with a catapult (`catapult.js`).
 
-Each has its own file, and little films before and after it (`skits.js`). The films, and the three big ones of the story, change every time you see them, and your cat is in them. `later.js` downloads the games, films and Workshop only when somebody wants them.
+Each has its own file, and little films before and after it (`skits.js`). The films, and the three big ones of the story, change every time you see them, and your cat is in them. The title page comes up first; then `later.js` downloads the Workshop, films, games and voices in the background (or at once, if you open one).
 To look at one without touching a saved game: `?game=castle&players=1&cat` (`house`, `duel`, `sleigh`, `tower`, `mask`, `hack`, `baddie`, `catapult`, `castle`, `sack`). `&take=2` shows the films as they are the third time, also with `?ending`.
 
 ### Keeping your progress

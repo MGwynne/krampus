@@ -101,10 +101,12 @@ export function sfx(name) { SOUNDS[name]?.(); }
 // ------------------------------------------------------- the two voices ---
 // The only sound files in the game. If one cannot be loaded, the words on the screen still tell the story.
 const voices = {}; let voice = null, turn = 0;
-// They are big, so only the ones that are needed soon are fetched.
+// They are big, so they come last (see quietly in later.js), or when they are needed soon. A voice that did not come is tried again.
+const files = {}, fetchVoice = n => files[n] ??= fetch(new URL(`../sound/${n}.wav`, import.meta.url), { priority: 'low' }).then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer(); }).catch(e => { delete files[n]; throw e; });
+export const VOICES = [...Array.from({ length: 11 }, (_, i) => `santa-${i + 1}`), ...Array.from({ length: 13 }, (_, i) => `krampus-${i + 1}`)].map(n => () => fetchVoice(n));
 export function loadVoices(names) {
   if (!ctx) return;
-  for (const n of names) voices[n] ??= fetch(new URL(`../sound/${n}.wav`, import.meta.url)).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null);
+  for (const n of names) voices[n] ??= fetchVoice(n).then(b => new Promise((ok, no) => ctx.decodeAudioData(b.slice(0), ok, no))).catch(() => { delete voices[n]; return null; });
 }
 export async function say(name) {
   hush(); loadVoices([name]); const mine = ++turn, asked = performance.now(), sound = await voices[name];
