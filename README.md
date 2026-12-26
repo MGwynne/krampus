@@ -38,6 +38,26 @@ little, and cannot be hurt. Walk up to it and press USE to stroke it; the wardro
 start. Clear that room, then look at the top wall for a purple crack that flickers between two trees, and press USE.
 The clues: a whisper when floor 4 starts, fairy lights that turn purple, and dark roots that creep out once the room is clear.
 
+### More games
+
+Winning the story opens extra games (`extras.js` has the list), on the title page under 🎁 More games. Each win opens the next step, however often you had won before:
+
+| When | Games |
+|---|---|
+| 1st win | 🏠 Your house, ❄️ Snowball fight (and the Giant Pet spell, on floor 4 of the next go) |
+| 2nd | 🛷 Sleigh chase, 🗼 Endless tower |
+| 3rd | 🎭 The Mask, 💻 Hacker Elves |
+| Krampus is beaten | 😈 Baddie Mode, 🏰 Krampus's Castle (tower defence), 🎅 The real Santa |
+
+In Hacker Elves every computer has a small program with mistakes in it, and you have to mend all three to win (`hackcode.js`: steps, a loop, and if/else). Krampus's Castle starts with a catapult (`catapult.js`).
+
+Each has its own file, and little films before and after it (`skits.js`). The films, and the three big ones of the story, change every time you see them, and your cat is in them. `later.js` downloads the games, films and Workshop only when somebody wants them.
+To look at one without touching a saved game: `?game=castle&players=1&cat` (`house`, `duel`, `sleigh`, `tower`, `mask`, `hack`, `baddie`, `catapult`, `castle`, `sack`). `&take=2` shows the films as they are the third time, also with `?ending`.
+
+### Keeping your progress
+
+💾 My progress (`safe.js`) shows how much you have found, in %. It saves everything from both games to one file and opens it again, on any device. A copy is kept every day, and before a new game, a cheat or opening a file. 🔑 Cheats, on the same page, sets the saved game to anything you like: the password is `mincepie`.
+
 The spec is `docs/PIP-AND-POM-SPEC.md`. Every number is in `pip-and-pom/js/config.js` and the maps are in
 `floors.js`. It borrows three.js, the fonts and a few models from `game/`, so keep the folders side by side.
 To look around without touching the save: `?floor=3`, `&players=1`, `&outfit=ginger`, `&mode=extreme`, `&friend`, `&again` (as if you have won before),

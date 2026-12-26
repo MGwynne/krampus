@@ -1,0 +1,90 @@
+// ---------------------------------------------------------------------------
+// safe.js: looks after your progress. A copy is kept every day, and before anything that would replace a saved game.
+// "Save to a file" puts everything from both games into one file, which any device can open. Here is also how much of the
+// game you have found (in %), and the cheat page, which sets the saved game to whatever you like.
+// ---------------------------------------------------------------------------
+import { MODES, MODE_ORDER, OUTFITS, OUTFIT_ORDER, AGAIN_ORDER, DARK_ORDER, GAME_ORDER, SPELLS, FRIEND, xpFor } from './config.js';
+import { FLOORS, MAIN } from './floors.js';
+import { newStats } from './player.js';
+import { GAMES, STEPS, progress, keepProgress } from './extras.js';
+import { sfx } from './audio.js';
+
+const SAVES = { 1: 'pip-and-pom-save-1', 2: 'pip-and-pom-save-2' }, COPIES = 'pip-and-pom-copies', LIST = 'pip-and-pom-games', BEATEN = 'pip-and-pom-beaten', MOST = 6, PASSWORD = 'mincepie';
+const STORY = [SAVES[1], SAVES[2], 'pip-and-pom-extras', BEATEN, 'pip-and-pom-times'], OURS = /^(pip-and-pom|krampus)-[\w-]+$/, WEAPON = ['wand', 'boomerang', 'staff'];
+const $ = id => document.getElementById(id), get = k => { try { return localStorage.getItem(k); } catch { return null; } }, json = (t, or = null) => { try { return JSON.parse(t) ?? or; } catch { return or; } };
+const make = (tag, text = '', cls = '') => Object.assign(document.createElement(tag), { textContent: text, className: cls }), button = (text, fn, cls = '') => { const b = make('button', text, cls); b.onclick = () => { sfx('menu'); fn(b); }; return b; };
+const put = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch { return false; } };
+export const canSave = () => put('pip-and-pom-test', '1') && (put('pip-and-pom-test', null), true);
+
+// ------------------------------------------------------------ the copies ---
+const copies = () => { const L = json(get(COPIES), []); return Array.isArray(L) ? L.filter(c => c?.data) : []; };
+const now = () => Object.fromEntries(STORY.map(k => [k, get(k)]).filter(([, v]) => v !== null));
+export function keepCopy(why) {
+  const data = now(), L = copies(); if (!data[SAVES[1]] && !data[SAVES[2]]) return; if (L[0] && JSON.stringify(L[0].data) === JSON.stringify(data)) return;
+  L.unshift({ when: Date.now(), why, data }); while (L.length > MOST) { const days = L.filter(c => c.why === 'day'); L.splice(L.indexOf(days.length > 2 ? days.at(-1) : L.at(-1)), 1); }
+  while (L.length && !put(COPIES, JSON.stringify(L))) L.pop();                                   // no room? Keep fewer.
+}
+export function dailyCopy() { const L = copies(), day = t => new Date(t).toDateString(); if (!L.some(c => day(c.when) === day(Date.now()))) keepCopy('day'); }
+const WHY = { day: 'Kept that day', new: 'Before a new game', cheat: 'Before a cheat', file: 'Before opening a file', back: 'Before going back' };
+const about = data => [1, 2].map(n => { const s = json(data[SAVES[n]]); return s?.stats && `${n === 1 ? '🧝' : '🧝🧝'} level ${Math.max(...s.stats.map(q => q.level || 1))}, floor ${(s.floor || 0) + 1}${s.won ? ', won' : ''}`; }).filter(Boolean).join(' · ');
+function goBack(c) { keepCopy('back'); for (const k of STORY) put(k, c.data[k] ?? null); location.reload(); }
+
+// -------------------------------------------------------------- the file ---
+export function pack() { const data = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (OURS.test(k) && k !== COPIES) data[k] = localStorage.getItem(k); } return JSON.stringify({ kind: 'christmas-progress', version: 1, when: new Date().toISOString(), data }); }
+export function unpack(text) {
+  const f = json(text), all = f?.kind === 'christmas-progress' && f.data && typeof f.data === 'object' ? Object.entries(f.data).filter(([k, v]) => OURS.test(k) && k !== COPIES && typeof v === 'string') : []; if (!all.length) return false;
+  if (all.some(([k, v]) => Object.values(SAVES).includes(k) && !json(v)?.stats)) return false; keepCopy('file');
+  const mine = json(get(LIST), []), theirs = json(f.data[LIST], []), was = all.map(([k]) => [k, get(k)]);
+  for (const [k, v] of all) { const text = k === LIST ? JSON.stringify([...theirs, ...mine.filter(g => !theirs.some(t => t.id === g.id))]) : v; if (!put(k, text)) { was.forEach(([a, c]) => put(a, c)); return false; } }      // all of it or nothing, and no Workshop game disappears
+  return true;
+}
+function download(say) {
+  const name = `christmas-progress-${new Date().toISOString().slice(0, 10)}.json`, file = new File([pack()], name, { type: 'application/json' });
+  if (navigator.standalone && navigator.canShare?.({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }
+  const a = make('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); say(`Saved as ${name}. Keep it somewhere safe!`);
+}
+
+// ------------------------------------------------------- how much is done ---
+// Everything anybody has ever found on this device. A new game does not make it smaller.
+export function countFound(saves, beaten) {
+  const f = progress.found ??= {}, add = (k, L) => { f[k] = [...new Set([...(f[k] || []), ...L])]; };
+  for (const s of saves) if (s) { f.floors = Math.max(f.floors || 0, s.won ? MAIN : s.best || 0); f.dark = Math.max(f.dark || 0, s.darkWon ? FLOORS.length - MAIN : (s.darkBest || 1) - 1); for (const q of s.stats) { add('outfits', q.outfits.filter(o => o !== 'plain' && OUTFITS[o])); add('spells', q.spells.filter(o => SPELLS[o])); add('weapons', q.weapons.filter(o => WEAPON.includes(o))); add('friends', [q.pet && 'cat', q.friend && 'snowman'].filter(Boolean)); } }
+  const n = k => (f[k] || []).length, secret = f.dark || progress.krampus;
+  return [['🚪', 'Floors', f.floors || 0, MAIN], [secret ? '🌀' : '❓', secret ? 'Secret floors' : 'Something secret', f.dark || 0, FLOORS.length - MAIN], ['👕', 'Costumes', n('outfits'), Object.keys(OUTFITS).length - 1], ['🔮', 'Spells', n('spells'), Object.keys(SPELLS).length], ['🪄', 'Weapons', n('weapons'), WEAPON.length], ['🐱', 'Friends', n('friends'), 2], ['🏆', 'Finished on', beaten.length, MODE_ORDER.length], ['🎁', 'More games', Object.keys(GAMES).filter(id => progress.done[id]).length, Object.keys(GAMES).length]];
+}
+export const percent = L => { const all = L.reduce((t, [, , a, b]) => t + Math.min(1, a / b), 0) / L.length; return all >= 1 ? 100 : Math.min(99, Math.floor(all * 100)); };
+
+export function showProgress(game, L) {
+  const say = t => { $('progress-say').textContent = t; }, n = percent(L), tiles = L.map(([icon, name, a, b]) => { const d = make('div', '', 'found' + (a >= b ? ' all' : '')); d.append(make('b', `${icon} ${name}`), make('span', `${Math.min(a, b)} of ${b}`)); return d; });
+  $('progress-n').textContent = `${n}%`; $('progress-bar').style.width = `${n}%`; $('progress-found').replaceChildren(...tiles); say(canSave() ? '' : '⚠️ This browser is not keeping your game. Is it a private window?');
+  $('progress-tools').replaceChildren(button('💾 Save to a file', () => download(say), 'go'), button('📂 Open a file', () => $('progress-file').click()), button('🔑 Cheats', () => { if (game.cheats) game.openCheats(); else { $('cheat-ask').classList.remove('hidden'); $('cheat-word').value = ''; $('cheat-word').focus(); } }));
+  $('progress-file').onchange = async e => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; const text = file.size < 2e7 ? await file.text() : ''; if (unpack(text)) location.reload(); else { sfx('no'); say('That file is not saved progress from these games, so nothing was changed.'); } };
+  const old = copies(); $('progress-copies').replaceChildren(...old.map(c => { const d = make('div', '', 'copy'), words = make('p'); words.append(make('b', `${new Date(c.when).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${WHY[c.why] || ''}`), make('br'), about(c.data)); d.append(words, button('Go back to this', b => { if (!b.sure) { b.sure = true; b.textContent = 'Really?'; return; } goBack(c); })); return d; })); $('progress-old').hidden = !old.length;
+  const word = () => { if ($('cheat-word').value.toLowerCase().replace(/[^a-z]/g, '') === PASSWORD) { $('cheat-ask').classList.add('hidden'); game.cheats = true; sfx('solve'); game.openCheats(); } else { sfx('no'); say('That is not the password.'); $('cheat-word').value = ''; } }; $('cheat-ok').onclick = word; $('cheat-word').onkeydown = e => { if (e.key === 'Enter') word(); }; $('cheat-ask').classList.add('hidden');
+}
+
+// ---------------------------------------------------------------- cheats ---
+const YES = [[false, 'No'], [true, 'Yes']], LEVELS = [1, 3, 5, 8, 10, 15, 20, 25, 30, 40];
+const main = OUTFIT_ORDER, sets = [[], main, [...main, ...AGAIN_ORDER], [...main, ...AGAIN_ORDER, ...DARK_ORDER, ...GAME_ORDER]], magics = [0, 1, 3, 5, Object.keys(SPELLS).length], closest = (L, n) => L.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
+function read(game, s) {
+  const q = s?.stats[0] || newStats(); return { wins: Math.min(5, s?.round ?? (s?.won ? 1 : 0)), floor: s?.floor || 0, level: LEVELS.includes(q.level) ? q.level : 'same', mode: game.modeName, costumes: sets.findLastIndex(L => L.every(o => q.outfits.includes(o))), magic: closest(magics, q.spells.length), weapons: WEAPON.every(w => q.weapons.includes(w)), cat: !!q.pet, snowman: q.friend || 0, krampus: !!s?.darkWon, steps: progress.steps, more: progress.krampus };
+}
+const rows = (game, was) => [
+  ['wins', '🏆 Times you have won the story', [0, 1, 2, 3, 4, 5].map(n => [n, String(n)])], ['floor', '🚪 Continue on floor', FLOORS.map((f, i) => [i, i < MAIN ? String(i + 1) : ['🌀', '🌿', '🌙'][i - MAIN]])], ['level', '⭐ Level', [...(LEVELS.includes(was) ? [] : [['same', `${was} (now)`]]), ...LEVELS.map(n => [n, String(n)])]], ['mode', '🌶️ How hard', MODE_ORDER.map(m => [m, MODES[m].name])],
+  ['costumes', '👕 Costumes', [[0, 'None'], [1, 'First game'], [2, 'And replays'], [3, 'All of them']]], ['magic', '🔮 Spells', magics.map(n => [n, n === magics.at(-1) ? 'All' : String(n)])], ['weapons', '🪄 Every weapon', YES], ['cat', '🐱 The cat', YES], ['snowman', '⛄ Snowman friend', Array.from({ length: FRIEND.most + 1 }, (_, i) => [i, i ? '⛄'.repeat(i) : 'No'])],
+  ['krampus', '😈 Krampus beaten', YES], ['steps', '🎁 More games open', [[0, 'None'], ...Array.from({ length: STEPS }, (_, i) => [i + 1, Object.values(GAMES).filter(o => o.step <= i + 1).map(o => o.icon).join('')])]], ['more', '🎁 And these', [[false, 'No'], [true, Object.values(GAMES).filter(o => o.krampus).map(o => o.icon).join('')]]],
+];
+export function showCheats(game, s) {
+  const c = read(game, s), was = s?.stats[0].level || 1, form = $('cheat-form'), draw = () => { form.replaceChildren(...rows(game, was).map(([key, label, opts]) => { const d = make('div', '', 'row'), L = make('div', '', 'opts'); d.dataset.key = key; for (const [v, text] of opts) L.append(button(text, () => { c[key] = v; if (key === 'krampus' && v) c.more = true; if (key === 'wins') c.steps = Math.min(STEPS, Math.max(c.steps, v)); draw(); }, 'opt' + (c[key] === v ? ' chosen' : ''))); d.append(make('b', label), L); return d; })); };
+  $('cheat-who').textContent = `This sets the ${game.count}-player game. The old one is kept in My progress.`; draw(); $('cheat-set').onclick = () => { sfx('outfit'); setState(game, s, c); game.title(); };
+}
+// Write a saved game that is exactly like this.
+export function setState(game, s, c) {
+  keepCopy('cheat'); const learn = Object.keys(SPELLS).slice(0, c.magic), stats = (s?.stats || game.fresh()).map(q => {
+    const old = q.level, level = c.level === 'same' ? old : c.level, n = { ...newStats(), ...q, level, outfits: ['plain', ...sets[c.costumes]], spells: learn, weapons: ['sword', ...(c.weapons ? WEAPON : [])], pet: c.cat, petAway: false, friend: c.snowman };
+    if (level !== old) { const fresh = newStats(); n.xp = level > 1 ? xpFor(level - 1) : 0; n.sword = fresh.sword + level; n.maxHealth = fresh.maxHealth + (level - 1) * 6; n.tough = Math.floor(level / 8); n.power = 1 + level * 0.03; n.wait = Math.max(0.5, 1 - level * 0.015); n.mana = fresh.mana; if (level < 8) delete n.jingle; }
+    if (!n.outfits.includes(n.outfit)) n.outfit = 'plain'; if (!n.weapons.includes(n.weapon)) n.weapon = 'sword'; if (!learn.includes(n.spell)) n.spell = learn[0] || null; n.health = n.maxHealth; return n;
+  }), dark = c.floor - MAIN + 1, best = c.wins ? MAIN - 1 : Math.max(Math.min(c.floor, MAIN - 1), dark > 0 ? s?.best || 0 : 0);
+  put(SAVES[game.count], JSON.stringify({ floor: c.floor, best, won: c.wins > 0, round: c.wins, darkBest: c.krampus ? FLOORS.length - MAIN : Math.max(0, dark), darkWon: c.krampus, found: c.krampus || dark > 0, easiest: MODE_ORDER.indexOf(c.mode), stage: '', stats }));
+  if (c.mode === 'extreme' && !game.canPlay('extreme')) { game.beaten.push('hard'); put(BEATEN, game.beaten.join()); } game.setMode(c.mode); progress.steps = c.steps; progress.krampus = c.more; keepProgress(game);
+}

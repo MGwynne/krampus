@@ -8,6 +8,18 @@
 <title>Pip &amp; Pom Save Christmas</title>
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
+<!-- fetched side by side, so the title page comes up sooner. A test checks this list. -->
+<link rel="modulepreload" href="../game/lib/three.module.js"><link rel="modulepreload" href="js/game.js"><link rel="modulepreload" href="js/config.js"><link rel="modulepreload" href="../game/js/stronger.js">
+<link rel="modulepreload" href="../game/js/twists.js"><link rel="modulepreload" href="../game/js/progress.js"><link rel="modulepreload" href="js/team.js"><link rel="modulepreload" href="js/brain.js">
+<link rel="modulepreload" href="js/parts.js"><link rel="modulepreload" href="js/bosses.js"><link rel="modulepreload" href="js/enemies.js"><link rel="modulepreload" href="js/models.js">
+<link rel="modulepreload" href="../game/js/models.js"><link rel="modulepreload" href="../game/lib/RoundedBoxGeometry.js"><link rel="modulepreload" href="js/build.js"><link rel="modulepreload" href="../game/js/fx.js">
+<link rel="modulepreload" href="js/creatures.js"><link rel="modulepreload" href="js/player.js"><link rel="modulepreload" href="js/makers.js"><link rel="modulepreload" href="js/spells.js">
+<link rel="modulepreload" href="../game/js/actor.js"><link rel="modulepreload" href="../game/js/config.js"><link rel="modulepreload" href="js/audio.js"><link rel="modulepreload" href="js/weapons.js">
+<link rel="modulepreload" href="js/dark.js"><link rel="modulepreload" href="js/floors.js"><link rel="modulepreload" href="js/friend.js"><link rel="modulepreload" href="../game/js/eyes.js">
+<link rel="modulepreload" href="js/world.js"><link rel="modulepreload" href="../game/js/textures.js"><link rel="modulepreload" href="js/themes.js"><link rel="modulepreload" href="js/items.js">
+<link rel="modulepreload" href="js/puzzles.js"><link rel="modulepreload" href="js/hud.js"><link rel="modulepreload" href="js/pet.js"><link rel="modulepreload" href="js/monsters.js">
+<link rel="modulepreload" href="js/custom.js"><link rel="modulepreload" href="js/input.js"><link rel="modulepreload" href="../game/js/input.js"><link rel="modulepreload" href="js/extras.js">
+<link rel="modulepreload" href="js/later.js"><link rel="modulepreload" href="js/safe.js">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -19,7 +31,7 @@
   <div class="panel">
     <div class="menu count"><button id="btn-1"><b>🧝</b>1 player</button><button id="btn-2"><b>🧝🧝</b>2 players</button></div>
     <div class="menu modes" id="modes"></div><p id="mode-text"></p>
-    <div class="menu"><button id="btn-continue" class="go" hidden>Continue<small></small></button><button id="btn-new" class="go">New game</button><button id="btn-workshop">🛠️ Workshop<small>Make your own!</small></button><button class="btn-controls">Change keys</button></div>
+    <div class="menu"><button id="btn-continue" class="go" hidden>Continue<small></small></button><button id="btn-new" class="go">New game<small></small></button><button id="btn-workshop">🛠️ Workshop<small>Make your own!</small></button><button id="btn-progress">💾 My progress<small></small></button><button id="btn-games" hidden>🎁 More games<small></small></button><button class="btn-controls">Change keys</button></div>
     <p id="floors" hidden>Visit a floor: <span id="floor-list"></span></p>
     <div class="two"><div class="keylist" data-player="0"></div><div class="keylist" data-player="1"></div></div>
     <p class="tip">Keyboard, game controllers, or tap 🎮 for touch buttons.</p>
@@ -30,6 +42,9 @@
 <section class="screen dim hidden" id="fallen"><div class="panel"><h2>Oh, jingle bells!</h2><p><span id="fallen-text"></span><br><span id="fallen-note"></span></p><div class="menu"><button id="btn-retry" class="go">Try again!</button><button class="btn-team only-mine">👥 Who plays?</button><button id="btn-change" class="only-mine">Back to the Workshop</button></div></div></section>
 <section class="screen hidden" id="victory"><h1 id="win-title"></h1><div class="panel"><p id="win-story"></p><p id="win-text"></p><p id="win-secret" hidden></p><div class="menu"><button id="btn-next" class="go" hidden></button><button id="btn-replay" class="only-mine">Play it again</button><button class="btn-team only-mine">👥 Who plays?</button><button id="btn-again" class="go">Hooray!</button></div></div></section>
 
+<section class="screen dim hidden" id="progress"><div class="panel"><h2>My progress: <span id="progress-n"></span></h2><div class="scrolls"><div id="progress-line"><i id="progress-bar"></i></div><div id="progress-found"></div><p>Save to a file now and then. It keeps both games and everything from the Workshop, and you can open it on another device.</p><div class="menu" id="progress-tools"></div><p id="progress-say" role="status"></p><div id="cheat-ask" class="hidden menu"><input type="text" id="cheat-word" maxlength="24" placeholder="What is the password?" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Password"><button id="cheat-ok">OK</button></div><div id="progress-old"><h3>Older copies</h3><div id="progress-copies"></div></div></div><input type="file" id="progress-file" accept=".json,application/json" hidden><div class="menu"><button id="progress-back" class="go">Back</button></div></div></section>
+<section class="screen dim hidden" id="cheat"><div class="panel"><h2>🔑 Cheats</h2><p id="cheat-who"></p><div class="scrolls" id="cheat-form"></div><div class="menu"><button id="cheat-set" class="go">Make it so!</button><button id="cheat-back">Back</button></div></div></section>
+<section class="screen dim hidden" id="games"><div class="panel"><h2>🎁 More games</h2><div class="scrolls" id="games-list"></div><div class="menu"><button id="games-back" class="go">Back</button></div></div></section>
 <section class="screen dim hidden" id="team"><div class="panel"><h2>Who plays?</h2><div class="scrolls" id="team-form"></div><div class="menu"><button id="team-play" class="go">▶ Play!</button><button id="team-next" class="go" hidden></button><button id="team-back">Back</button></div></div></section>
 <section class="screen hidden" id="workshop">
   <div class="menu" id="shop-tabs"></div>
@@ -41,6 +56,7 @@
   <div id="shop-foot"><p id="shop-heat"></p><div class="menu"><button id="shop-1">🧝 1</button><button id="shop-2">🧝🧝 2</button><button class="btn-team">👥 Who plays?</button><button id="shop-play" class="go">▶ Play!</button><button id="shop-all" class="go" hidden>🏁 All levels</button></div></div>
 </section>
 
+<div id="ride"></div><div id="hack"></div><div id="loading" class="note hidden" role="status">🎁 Unwrapping...</div><div id="sorry" class="note hidden" role="status">That could not be downloaded. Is the internet on? Try once more, or load the page again.</div>
 <div id="live-code" class="hidden"></div>
 <div id="film"><p id="film-text"></p><button id="btn-skip">Skip ▶▶</button></div>
 <nav id="corner"><button id="btn-pause" aria-label="Pause">⏸</button><button id="btn-view" aria-label="Change the view">👁</button><button id="btn-code" aria-label="Show the code" hidden>🧩</button><button id="btn-mute" aria-label="Sound">🔊</button><button id="btn-touch" aria-label="On-screen controls">🎮</button></nav>

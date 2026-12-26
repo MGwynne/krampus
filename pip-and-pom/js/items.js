@@ -15,14 +15,14 @@ export class Items {
     if (player.itemWait > 0) { sfx('no'); return; }
     if (id === 'heart') { if (player.s.health >= player.maxHealth) { game.fx.text(player.x, 1.8, player.z, 'Already full!', 'xp'); return; } player.heal(cfg.heal); sfx('heal'); game.fx.burst(player.x, 0.9, player.z, { n: 16, colors: [0xff4460, 0xffb0c0], up: 5, grav: 3 }); }
     if (id === 'shield') { player.shield = cfg.time; sfx('shield'); game.fx.ring(player.x, player.z, 1.5, 0xffd23c); }
-    if (id === 'snowball') { this.shoot({ from: player, angle: player.angle, speed: 9.5, model: 'snowball', damage: cfg.damage * player.s.power, friendly: true, size: 1.3 }); sfx('throw'); }
-    if (id === 'bomb') { const d = Math.min(3, game.world.reach(player.x, player.z, player.angle, 0.3, 3)); this.lob({ from: player, to: { x: player.x + Math.sin(player.angle) * d, z: player.z + Math.cos(player.angle) * d }, model: 'mint', r: cfg.radius, damage: cfg.damage * player.s.power, friendly: true, time: 0.45, fuse: 0.6 }); }
+    if (id === 'snowball') { this.shoot({ from: player, angle: player.angle, speed: 9.5, model: 'snowball', damage: cfg.damage * player.power, friendly: true, size: 1.3 }); sfx('throw'); }
+    if (id === 'bomb') { const d = Math.min(3, game.world.reach(player.x, player.z, player.angle, 0.3, 3)); this.lob({ from: player, to: { x: player.x + Math.sin(player.angle) * d, z: player.z + Math.cos(player.angle) * d }, model: 'mint', r: cfg.radius, damage: cfg.damage * player.power, friendly: true, time: 0.45, fuse: 0.6 }); }
     if (id === 'boomerang') { this.boomerang(player, cfg); sfx('throw'); }
     if (id === 'treesword') { player.tree = cfg.time; player.swingWait = 0; sfx('outfit'); game.fx.burst(player.x, 1, player.z, { n: 24, colors: [0x2a9d5a, 0xffc93c, 0xe2273b], up: 5 }); game.fx.ring(player.x, player.z, 1.6, 0x4be07a); }
     player.itemWait = cfg.wait * player.s.wait * (OUTFITS[player.outfit].itemWait || 1); player.itemTotal = player.itemWait;
   }
   // Flies out, turns round, and follows its elf home. It can hit everybody once on each trip, and brings hearts back with it.
-  boomerang(player, cfg) { const obj = thing('boomerang'), a = player.angle; obj.scale.setScalar(1.35 * (cfg.size || 1)); this.game.scene.add(obj); this.rangs.push({ obj, player, x: player.x + Math.sin(a) * 0.4, z: player.z + Math.cos(a) * 0.4, a, gone: 0, reach: cfg.reach, speed: cfg.speed, damage: cfg.damage * (cfg.weapon ? 1 : player.s.power), weapon: cfg.weapon, size: cfg.size || 1, onHit: cfg.hit, back: false, hit: new Set(), t: 0 }); }
+  boomerang(player, cfg) { const obj = thing('boomerang'), a = player.angle; obj.scale.setScalar(1.35 * (cfg.size || 1)); this.game.scene.add(obj); this.rangs.push({ obj, player, x: player.x + Math.sin(a) * 0.4, z: player.z + Math.cos(a) * 0.4, a, gone: 0, reach: cfg.reach, speed: cfg.speed, damage: cfg.damage * (cfg.weapon ? 1 : player.power), weapon: cfg.weapon, size: cfg.size || 1, onHit: cfg.hit, back: false, hit: new Set(), t: 0 }); }
   stepBoomerangs(dt) {
     const { game } = this; this.rangs = this.rangs.filter(b => {
       const p = b.player; b.t += dt; if (b.back) b.a = Math.atan2(p.x - b.x, p.z - b.z); const slow = b.back ? Math.min(1, 0.35 + b.t * 2.2) : Math.max(0.35, 1 - (b.gone / b.reach) ** 3), d = b.speed * slow * dt, nx = b.x + Math.sin(b.a) * d, nz = b.z + Math.cos(b.a) * d;
@@ -32,12 +32,12 @@ export class Items {
       b.obj.position.set(b.x, 0.8, b.z); b.obj.rotation.y -= dt * 22; const home = b.back && Math.hypot(p.x - b.x, p.z - b.z) < 0.55; if (home) sfx('land'); if (home || (b.back && b.t > 5)) { game.scene.remove(b.obj); return false; } return true;
     });
   }
-  shoot({ from, angle, speed, model, damage, friendly = false, snow = false, bounces = 0, size = 1, r = 0.28, y = 0.75, life = 4, dizzy = false, hit = null, seek = null, onGone = null }) {
+  shoot({ from, angle, speed, model, damage, friendly = false, snow = false, bounces = 0, size = 1, r = 0.28, y = 0.75, life = 4, dizzy = false, hit = null, seek = null, onGone = null, by = null }) {
     const obj = thing(model); obj.scale.setScalar(size); obj.rotation.y = angle; const d = (from.radius || 0.3) + 0.25;
-    this.shots.push({ obj, x: from.x + Math.sin(angle) * d, z: from.z + Math.cos(angle) * d, y, vx: Math.sin(angle) * speed, vz: Math.cos(angle) * speed, r: r * size, damage, friendly, snow, bounces, model, life, dizzy, hit, seek, onGone }); this.game.scene.add(obj); if (!friendly) sfx('throw');
+    this.shots.push({ obj, x: from.x + Math.sin(angle) * d, z: from.z + Math.cos(angle) * d, y, vx: Math.sin(angle) * speed, vz: Math.cos(angle) * speed, r: r * size, damage, friendly, snow, bounces, model, life, dizzy, hit, seek, onGone, by }); this.game.scene.add(obj); if (!friendly) sfx('throw');
   }
   lob({ from, to, model, r, damage, friendly = false, snow = false, ice = 0, time = 1.1, fuse = 0, size = 1, y = 1, dizzy = false }) {
-    const { game } = this, obj = thing(model), spot = { x: to.x, z: to.z, r }; obj.scale.setScalar(size); game.scene.add(obj); game.fx.warn(spot, time + fuse, friendly ? 0x5bff9c : 0xff2b2b);
+    const { game } = this, obj = typeof model === 'function' ? model() : thing(model), spot = { x: to.x, z: to.z, r }; obj.scale.setScalar(size); game.scene.add(obj); game.fx.warn(spot, time + fuse, friendly ? 0x5bff9c : 0xff2b2b);
     if (!friendly) game.dangers.push({ s: spot, end: game.clock + time }); sfx('throw'); this.lobs.push({ obj, x0: from.x, z0: from.z, y, spot, t: 0, time, fuse, damage, friendly, snow, ice, model, dizzy });
   }
   update(dt) {
@@ -46,10 +46,10 @@ export class Items {
       if (!s.friendly && game.stopped > 0) return true;                                  // time stands still
       if (s.seek && game.enemies.includes(s.seek) && s.seek.state !== 'dying') { const v = Math.hypot(s.vx, s.vz), a = Math.atan2(s.seek.x - s.x, s.seek.z - s.z); s.vx = Math.sin(a) * v; s.vz = Math.cos(a) * v; }
       const nx = s.x + s.vx * dt, nz = s.z + s.vz * dt; s.life -= dt; let gone = s.life <= 0;
-      const hitX = world.blocked(nx, s.z, s.r * 0.6, true), hitZ = world.blocked(s.x, nz, s.r * 0.6, true);
+      const hitX = world.blocked(nx, s.z, s.r * 0.6, !s.by), hitZ = world.blocked(s.x, nz, s.r * 0.6, !s.by);
       if (hitX || hitZ) { if (s.bounces > 0) { s.bounces--; if (hitX) s.vx *= -1; if (hitZ) s.vz *= -1; sfx('land'); } else gone = true; } else { s.x = nx; s.z = nz; }
       if (s.friendly) { const e = game.enemies.find(q => q.state !== 'dying' && Math.hypot(q.x - s.x, q.z - s.z) < q.radius + s.r); if (e) { e.hurt(s.damage, 'item', s.x - s.vx, s.z - s.vz, 7); s.hit?.(e); gone = true; } }
-      else for (const p of game.players) if (!p.down && Math.hypot(p.x - s.x, p.z - s.z) < p.radius + s.r) { p.hurt(s.damage, s.x - s.vx, s.z - s.vz, { snow: s.snow, dizzy: s.dizzy }); gone = true; }
+      else for (const p of game.players) if (p !== s.by && !p.down && Math.hypot(p.x - s.x, p.z - s.z) < p.radius + s.r) { p.hurt(s.damage, s.x - s.vx, s.z - s.vz, { snow: s.snow, dizzy: s.dizzy }); gone = true; }
       s.obj.position.set(s.x, s.y + (s.model === 'bauble' ? Math.abs(Math.sin(s.life * 6)) * 0.35 - 0.2 : 0), s.z); if (s.model === 'arrow') s.obj.rotation.y = Math.atan2(s.vx, s.vz); else { s.obj.rotation.x += dt * 5; s.obj.rotation.z += dt * 4; }
       if (gone) { s.onGone?.(s); game.scene.remove(s.obj); fx.burst(s.x, s.y, s.z, { n: 10, colors: s.model.includes('ball') ? [0xffffff, 0xcfeaff] : s.model === 'moonbeam' ? [0xfff0a8, 0xb48cff] : [0xffc93c, 0xe2273b], speed: 2.5 }); if (s.friendly || s.model.includes('ball')) sfx('splat'); }
       return !gone;

@@ -14,7 +14,7 @@ const COLORS = { megaElf: [0x2fae55, 0xffc93c], smallSanta: [0xe2273b, 0xffffff]
 export class Boss extends Enemy {
   constructor(game, type, x, z, room, own) {                // own = the numbers of a boss from the Workshop
     super(game, type, x, z, room, own ? { family: 'mine', rest: 1, windup: 1, ...own } : { ...BOSSES[type], hp: Math.round(BOSSES[type].hp * (game.solo ? SOLO.bossHealth : 1)), family: 'santa', rest: 1 });
-    this.isBoss = true; this.colors = this.cfg.colors || COLORS[type]; this.tall = 3; this.phase = 1; this.pace = game.mode.boss; this.speed = this.pace; this.act2 = ''; this.name = this.cfg.name; this.wind = 0; this.dig = 0; if (type === 'nightwhisper') this.p.hat.visible = false;      // the hat comes later
+    this.isBoss = true; this.colors = this.cfg.colors || COLORS[type]; this.tall = 3; this.size = own ? this.size : 1; this.phase = 1; this.pace = game.mode.boss; this.speed = this.pace; this.act2 = ''; this.name = this.cfg.name; this.wind = 0; this.dig = 0; if (type === 'nightwhisper') this.p.hat.visible = false;      // the hat comes later
   }
   start() { this.set('fight'); this.script = this.play(); this.pause = 1.4; }
   think(dt) {
@@ -62,7 +62,7 @@ export class Boss extends Enemy {
   // Every boss says goodbye in its own way. Then the chest appears.
   defeat() {
     this.cancel(); this.paint.freeze(false); this.set('dying'); this.y = 0; sfx('bossDown'); if (this.aura) this.game.scene.remove(this.aura);
-    const { game, root } = this; game.bossDefeated(this); const stays = ['masterSanta', 'nightwhisper'].includes(this.type); if (stays) game.extras.push(root); game.fx.play(stays ? null : root, 2.6, (k, dt) => GOODBYE[this.type](this, k, dt || 0.016), () => { if (stays) return; game.fx.burst(this.x, 0.8, this.z, { n: 60, colors: [...this.colors, 0xffc93c, 0xffffff], speed: 7, up: 8, size: 0.14, life: 1.4 }); sfx('boom'); });
+    const { game, root } = this; game.bossDefeated(this); const stays = ['masterSanta', 'nightwhisper'].includes(this.type); if (stays) game.extras.push(root); game.fx.play(stays ? null : root, 2.6, (k, dt) => (GOODBYE[this.type] || GOODBYE.mine)(this, k, dt || 0.016), () => { if (stays) return; game.fx.burst(this.x, 0.8, this.z, { n: 60, colors: [...this.colors, 0xffc93c, 0xffffff], speed: 7, up: 8, size: 0.14, life: 1.4 }); sfx('boom'); });
   }
 
   pose(dt) {

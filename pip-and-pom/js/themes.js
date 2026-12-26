@@ -4,7 +4,7 @@
 // ---------------------------------------------------------------------------
 import * as T from '../../game/lib/three.module.js';
 import { add as shape, pivot, candyCane } from '../../game/js/models.js';
-import { star, bauble } from './models.js';
+import { star, bauble, thing } from './models.js';
 import { vine, curl } from './creatures.js';
 
 // Scenery is everywhere, so it is made of simpler shapes than the characters: small boxes have
@@ -65,7 +65,20 @@ const rotStump = (g, h) => { for (let i = 0; i < 7; i++) { const a = i * 0.898, 
 // "rot": what the ground is made of. "sap": the dull red marks. The walls are heaps of the "heap" colours.
 const tangle = o => ({ dark: true, paint: 'rot', floor: [0x2b2833, 0x252a30, 0x312833], line: 0x15131b, rot: ['#1b2226', '#2d2030', '#20261f', '#120f17'], sap: '#8a1f2c', heap: [0x241b2c, 0x2f2236, 0x1d2526, 0x35202c], strands: [0x3b2a45, 0x4c3552, 0x28403a, 0x55293a], wall: [0x241b2c, 0x2f2236], cap: 0x241b2c, mat: 0x1d1a24, ground: 0x0c0a10, bg: 0x0c0a12, sky: 0xa9b0d8, earth: 0x3a2733, sun: 0xb4cfe6, light: 0.85, weather: 190, flake: 0xb9b0a4, stripes: [0x4c3552, 0x2a1c2e], low: [knot, shroom, pod, rotStump], tall: [deadTree, bramble], outside: [deadTree, bramble, rotStump, deadTree], deco: creep, ...o });
 
+// The glitch world: things made of pixels, and some of them have slipped. "glitch" makes bits of the floor flicker (world.js).
+const CYAN = 0x39f3ff, PINK = 0xff3fd0, VIOLET = 0x6a4fd8, slip = i => (i % 3 === 1 ? 0.12 : i % 5 === 3 ? -0.1 : 0);
+const pixels = (g, h) => { for (let i = 0; i < 7; i++) { const s = 0.18 + (i * 37 + Math.floor(h * 50)) % 4 * 0.06; add(g, 'raw', [s, s, s], [CYAN, VIOLET, PINK, 0x3a2f7a][(i + Math.floor(h * 9)) % 4], [Math.sin(i * 2.4 + h * 6) * 0.27, s / 2 + (i > 4 ? 0.42 : 0), Math.cos(i * 2.4 + h * 6) * 0.25], { glow: i % 3 ? 0 : 0.8 }); } };
+const pixelTree = (g, h) => { add(g, 'raw', [0.2, 0.4, 0.2], 0x7a4a26, [0, 0.2, 0]); for (let i = 0; i < 7; i++) add(g, 'raw', [0.98 - i * 0.14, 0.21, 0.98 - i * 0.14], i === 2 + Math.floor(h * 3) ? PINK : i % 2 ? 0x1fae8a : 0x178f78, [slip(i + Math.floor(h * 5)), 0.5 + i * 0.21, 0]); add(g, 'raw', [0.16, 0.16, 0.16], CYAN, [0, 2.02, 0], { glow: 1 }); };
+const errorSign = (g, h) => { const o = pivot(g, 0, 0, 0); o.rotation.x = -0.12; for (let i = 0; i < (h > 0.5 ? 3 : 2); i++) { const x = i * 0.1 - 0.08, y = 0.5 + i * 0.12, z = i * 0.09 - 0.1; add(o, 'raw', [0.8, 0.56, 0.05], 0xdfe4f2, [x, y, z]); add(o, 'raw', [0.8, 0.12, 0.06], i % 2 ? VIOLET : 0x2f6bff, [x, y + 0.22, z]); add(o, 'raw', [0.08, 0.08, 0.07], 0xff4b5c, [x + 0.33, y + 0.22, z]); for (const k of [-1, 1]) add(o, 'raw', [0.26, 0.06, 0.06], 0xff4b5c, [x, y - 0.05, z + 0.005 * k + 0.004], { rot: [0, 0, k * 0.785] }); } add(g, 'raw', [0.5, 0.24, 0.3], 0x3a2f7a, [0, 0.12, -0.05]); };
+const computer = g => { const o = thing('computer'); o.scale.setScalar(0.72); g.add(o); };
+
+// Inside the sack. In one room everything stands on its head.
+const upside = fn => (g, h) => { const o = pivot(g, 0, 1.5, 0); o.rotation.x = Math.PI; fn(o, h); }, inSack = o => ({ paint: 'planks', floor: [0xb98a5c, 0xae7f52, 0xc49668], line: 0x8a6038, wall: [0x8a5a3a, 0x7a4e30], cap: 0xffc93c, mat: 0x7a3f9a, ground: 0x5a3a28, bg: 0x5a3a28, sky: 0xffeeda, earth: 0x9a7050, sun: 0xffe9c8, weather: 30, low: [presents, blocks, drum], tall: [shelf, machine, giantTree], outside: [presents, blocks, drum], deco: rug(0x7a3f9a), ...o });
+
 export const THEMES = {
+  glitch: { glitch: true, paint: 'glitch', floor: [0x2d2358, 0x261d4d, 0x33286a], line: 0x4a3aa0, wall: [0x4b2fa6, 0x3f2790], cap: PINK, mat: 0x6a2fc0, ground: 0x120c2a, bg: 0x120c2a, sky: 0xe8dcff, earth: 0x4a3a8a, sun: 0xf0e6ff, weather: 160, flake: CYAN, low: [pixels, errorSign, pixels], tall: [pixelTree, computer, pixelTree], outside: [pixelTree, pixels], deco: rug(0x7a3fd0), bulbs: [CYAN, PINK, 0xffffff, VIOLET] },
+  cyber: { paint: 'check', floor: [0x235460, 0x1d4853], line: 0x2fd8ae, wall: [0x3a4f8a, 0x33467c], cap: 0x4dffb0, mat: 0x4dffb0, ground: 0x10262e, bg: 0x10262e, sky: 0xe4fff8, earth: 0x3a6a78, sun: 0xeafff8, weather: 120, flake: 0x4dffb0, low: [machine, presents], tall: [machine, lamp], outside: [machine], deco: rug(0x1f8c7a) },
+  sack: inSack({}), flip: inSack({ floor: [0x9a7fc4, 0x8d72b8, 0xa78dd0], line: 0x6d549a, wall: [0x5f8fb0, 0x5480a0], low: [upside(presents), upside(lamp), upside(penguin)], tall: [upside(shelf), upside(firtree(false, true)), upside(bunk)], outside: [upside(firtree(false, true))] }),
   tangle: tangle({}), deep: tangle({ rot: ['#251a20', '#301c26', '#1c211c', '#120d12'], floor: [0x30242c, 0x2a2229, 0x36262c], sap: '#a32432', strands: [0x4a2a3c, 0x5c3346, 0x33402f, 0x6b2a36], bg: 0x110a0e, ground: 0x110a0e, low: [pod, knot, shroom, pod, rotStump] }), whisper: tangle({ rot: ['#1c1c30', '#261c36', '#161c26', '#0e0c18'], floor: [0x28263a, 0x242436, 0x2e2640], sap: '#7d1f45', strands: [0x3a3058, 0x4b3a68, 0x2a3c48, 0x54284c], heap: [0x1f1b30, 0x2a2240, 0x1b2230, 0x30203a], bg: 0x0b0914, ground: 0x0b0914, flake: 0xd8c9a0 }),
   workshop: { paint: 'planks', floor: [0xf0b878, 0xe8ab68, 0xf5c386], line: 0xc98645, wall: [0xd9544f, 0xc94843], cap: 0xffe2b0, mat: 0xe2273b, ground: 0x9fd6a8, bg: 0x9fd6a8, sky: 0xfff3e0, earth: 0xd9a87a, sun: 0xfff2d8, weather: 60, low: [presents, blocks, machine], tall: [shelf, cane, shelf, firtree(false, true)], outside: [cane, firtree(false, true), presents], deco: rug(0xe2273b) },
   barracks: { paint: 'check', floor: [0xbfe6f2, 0xf7f3e3], line: 0x9fcfe0, wall: [0x7a5fc9, 0x6d52bd], cap: 0xffe27a, mat: 0xffc93c, ground: 0xf0b8cf, bg: 0xf0b8cf, sky: 0xfff0ff, earth: 0xb09ad9, sun: 0xfff6e0, weather: 50, low: [drum, presents], tall: [bunk, target, bunk], outside: [drum, blocks, cane], deco: rug(0x7a5fc9) },
@@ -75,7 +88,7 @@ export const THEMES = {
 };
 
 // The things you can put in a room in the Workshop (see THINGS in parts.js).
-export const SCENERY = { fir: firtree(false, true), snowfir: firtree(true, false), gifts: presents, cane, blocks, shelf, machine, drum, bunk, target, ice, crystal, penguin, rock, stump, lamp, bauble: giantBauble, dead: deadTree, knot, shroom, bramble, pod, rot: rotStump };
+export const SCENERY = { fir: firtree(false, true), snowfir: firtree(true, false), gifts: presents, cane, blocks, shelf, machine, drum, bunk, target, ice, crystal, penguin, rock, stump, lamp, bauble: giantBauble, dead: deadTree, knot, shroom, bramble, pod, rot: rotStump, computer, pixels, pixeltree: pixelTree, error: errorSign };
 
 // The ground of the Tanglewood: no tiles and no straight lines. Rot, then stains, then roots, then dark edges.
 export function paintRot(x, w, h, theme, r, boss = false) {
@@ -100,6 +113,13 @@ export function paintBark(theme) {
   for (let i = 0; i < 90; i++) { const X = r() * S, w = 8 + r() * 30, k = r() * 6, b = 10 + r() * 30; for (const [color, wide, move] of [['#07050a', w + 7, 0], [css(theme.strands[i % 4]), w, 0], ['rgba(255,235,255,.07)', w * 0.3, -w * 0.22]]) for (const off of [-S, 0, S]) { x.strokeStyle = color; x.lineWidth = wide; x.beginPath(); for (let j = 0; j <= 16; j++) { const px = X + off + move + Math.sin(k + j / 16 * Math.PI * 2) * b, py = j / 16 * S; j ? x.lineTo(px, py) : x.moveTo(px, py); } x.stroke(); } }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t;
 }
+// A floor that has gone wrong: slipped rows, tiles that are missing, and lines like an old television.
+function paintGlitch(x, w, h, S, r) {
+  for (let i = 0; i < w * h / S / S * 0.07; i++) { const X = Math.floor(r() * w / S) * S, Y = Math.floor(r() * h / S) * S; for (let k = 0; k < 16; k++) { x.fillStyle = (k + (k >> 2)) % 2 ? '#a02a90' : '#170f30'; x.fillRect(X + k % 4 * S / 4, Y + (k >> 2) * S / 4, S / 4, S / 4); } }
+  for (let i = 0; i < w * h / S / S * 0.5; i++) { x.fillStyle = ['rgba(57,243,255,.35)', 'rgba(255,63,208,.3)', 'rgba(140,110,255,.45)'][Math.floor(r() * 3)]; x.fillRect(Math.floor(r() * w / 8) * 8, Math.floor(r() * h / 8) * 8, 8 + Math.floor(r() * 7) * 8, 8); }
+  for (let i = 0; i < 12; i++) { const y = Math.floor(r() * h), b = 10 + Math.floor(r() * 26), d = Math.round((r() - 0.5) * 70), q = Math.min(b, h - y); if (q < 2) continue; x.drawImage(x.canvas, 0, y, w, q, d, y, w, q); x.fillStyle = d > 0 ? 'rgba(57,243,255,.16)' : 'rgba(255,63,208,.16)'; x.fillRect(0, y, w, q); }
+  x.fillStyle = 'rgba(0,0,0,.13)'; for (let y = 0; y < h; y += 6) x.fillRect(0, y, w, 2);
+}
 export function paintFloor(theme, W, H, seed, icy, boss) {
   const S = 64, c = document.createElement('canvas'), x = c.getContext('2d'), css = v => '#' + v.toString(16).padStart(6, '0'); c.width = W * S; c.height = H * S;
   let s = seed * 77 + 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -107,9 +127,10 @@ export function paintFloor(theme, W, H, seed, icy, boss) {
     const X = i * S, Y = j * S, f = theme.floor;
     if (theme.dark) continue;
     if (theme.paint === 'planks') for (let k = 0; k < 2; k++) { x.fillStyle = css(f[Math.floor(r() * f.length)]); x.fillRect(X, Y + k * S / 2, S, S / 2); x.fillStyle = css(theme.line); x.fillRect(X, Y + k * S / 2, S, 2); if ((i + k + j) % 2) x.fillRect(X, Y + k * S / 2, 2, S / 2); }
-    else if (theme.paint === 'check') { x.fillStyle = css(f[(i + j) % 2]); x.fillRect(X, Y, S, S); x.strokeStyle = css(theme.line); x.lineWidth = 2; x.strokeRect(X, Y, S, S); x.fillStyle = 'rgba(255,255,255,.18)'; x.beginPath(); x.roundRect(X + 6, Y + 6, S - 12, S - 12, 10); x.fill(); }
+    else if (['check', 'glitch'].includes(theme.paint)) { x.fillStyle = css(f[(i + j) % 2]); x.fillRect(X, Y, S, S); x.strokeStyle = css(theme.line); x.lineWidth = 2; x.strokeRect(X, Y, S, S); x.fillStyle = 'rgba(255,255,255,.18)'; x.beginPath(); x.roundRect(X + 6, Y + 6, S - 12, S - 12, 10); x.fill(); }
     else { x.fillStyle = css(f[(i * 7 + j * 3) % 3]); x.fillRect(X, Y, S, S); }
   }
+  if (theme.paint === 'glitch') paintGlitch(x, c.width, c.height, S, r);
   if (theme.paint === 'snow') for (let k = 0; k < W * H * 1.6; k++) { x.fillStyle = r() < 0.5 ? (theme.dark ? 'rgba(140,170,220,.13)' : 'rgba(255,255,255,.55)') : css(theme.line) + '66'; x.beginPath(); x.ellipse(r() * c.width, r() * c.height, 6 + r() * 34, 3 + r() * 10, 0, 0, 7); x.fill(); }
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (icy(i, j)) {                    // ice: shiny blue, round where it ends
     const X = i * S, Y = j * S, n = [icy(i - 1, j), icy(i, j - 1), icy(i + 1, j), icy(i, j + 1)], R = 26; x.fillStyle = '#7cc8f2'; x.beginPath(); x.roundRect(X, Y, S, S, [n[0] || n[1] ? 0 : R, n[1] || n[2] ? 0 : R, n[2] || n[3] ? 0 : R, n[3] || n[0] ? 0 : R]); x.fill();

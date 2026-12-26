@@ -101,12 +101,13 @@ export function sfx(name) { SOUNDS[name]?.(); }
 // ------------------------------------------------------- the two voices ---
 // The only sound files in the game. If one cannot be loaded, the words on the screen still tell the story.
 const voices = {}; let voice = null, turn = 0;
-export function loadVoices() {
+// They are big, so only the ones that are needed soon are fetched.
+export function loadVoices(names) {
   if (!ctx) return;
-  for (const n of ['santa-1', 'santa-2', 'santa-3', 'santa-4', 'santa-5', 'krampus-1', 'krampus-2', 'krampus-3', 'krampus-4', 'krampus-5', 'krampus-6', 'krampus-7']) voices[n] ??= fetch(new URL(`../sound/${n}.wav`, import.meta.url)).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null);
+  for (const n of names) voices[n] ??= fetch(new URL(`../sound/${n}.wav`, import.meta.url)).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null);
 }
 export async function say(name) {
-  hush(); loadVoices(); const mine = ++turn, asked = performance.now(), sound = await voices[name];
+  hush(); loadVoices([name]); const mine = ++turn, asked = performance.now(), sound = await voices[name];
   if (!sound || mine !== turn || ctx.state !== 'running' || performance.now() - asked > 700) return;
   const g = ctx.createGain(); g.gain.value = 0.75; voice = ctx.createBufferSource(); voice.buffer = sound; voice.connect(g).connect(master); voice.start(ctx.currentTime);
 }

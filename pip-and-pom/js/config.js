@@ -55,6 +55,7 @@ export const SPELLS = {
   fire: { name: 'Fireball', text: 'Flies, then BOOM', icon: '🔥', mana: 30, damage: 2.2, reach: 1.9, color: 0xff7a2c },
   bolt: { name: 'Chain Lightning', text: 'Jumps to five baddies', icon: '⚡', mana: 45, damage: 2, reach: 6, most: 5, color: 0xffe14a },
   time: { name: 'Time Stop', text: 'Every baddie stands still, even a boss', icon: '⏳', mana: 80, time: 5, color: 0xfff1a8 },
+  giant: { name: 'Giant Pet', text: 'Your pet gets ENORMOUS!', icon: '🐾', mana: 60, damage: 1.1, reach: 1.7, time: 10, every: 0.9, color: 0xff8a1f },     // on floor 4 when you play again, if you have a pet
 };
 // In the chests of floors 1, 3 and 5, a bit more each time you play again.
 export const AGAIN_GIFTS = ['weapon:wand', 'spell:missile', 'spell:ice', 'weapon:boomerang', 'spell:sleep', 'spell:fire', 'weapon:staff', 'spell:bolt', 'spell:time'];
@@ -90,11 +91,13 @@ export const OUTFITS = {
   bramble: { name: 'Bramble Knight', text: 'Ouch! Your thorns prick whoever hurts you', icon: '🌵', damage: 10, range: 1.6 },
   moth: { name: 'Moon Moth', text: 'You are faster', icon: '🦋', speed: 1.15 },
   owl: { name: 'Night Owl', text: 'Nobody can make you dizzy', icon: '🦉' },
-  krampus: { name: 'Krampus Suit', text: 'Your sword hits much harder', icon: '😈', sword: 1.35 },
+  krampus: { name: 'Krampus Suit', text: 'Everything hits harder! Your chain spins on every 4th swing', icon: '😈', sword: 1.5, power: 1.5, every: 4, range: 2.4, damage: 0.8 },
+  santa: { name: 'Santa Suit', text: 'You get more stars', icon: '🎅', xp: 1.25 },          // from the real Santa: see sack.js
 };
 export const OUTFIT_ORDER = ['explorer', 'master', 'reindeer', 'snowman', 'ginger', 'guardian'];
 export const AGAIN_ORDER = ['toy', 'pirate', 'clock', 'frost', 'dragon', 'unicorn'];           // in the same chests as the ones above, after you have won
 export const DARK_ORDER = ['lantern', 'mushroom', 'bramble', 'moth', 'owl', 'krampus'];
+export const GAME_ORDER = ['santa'];                                                           // won in the extra games
 
 // brain: swing = walk up and hit, lob = throw something that lands on a marked spot,
 //        shoot = throw in a straight line, spin = hit everything close by, pounce = jump onto a marked spot.

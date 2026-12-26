@@ -12,10 +12,12 @@ import * as T from '../../game/lib/three.module.js';
 import { person } from './models.js';
 import { Paint } from './build.js';
 import { DarkFilm, ramp } from './darkfilm.js';
-import { sfx, music, say, hush } from './audio.js';
+import { again } from './filmcats.js';
+import { sfx, music, say, hush, loadVoices } from './audio.js';
 
 export const BOOM = 21, PARTY = 26, END = 28.5;
-const GLITTER = [0xffc93c, 0xffe9a0, 0xff5fa8, 0x5cffd8, 0xb48cff, 0xffffff, 0xff4b5c, 0x4da6ff], LOTS = 1100, NIGHT = new T.Color(0x0d0a18), DAWN = new T.Color(0x4a4a8c);
+const GLITTERS = [[0xffc93c, 0xffe9a0, 0xff5fa8, 0x5cffd8, 0xb48cff, 0xffffff, 0xff4b5c, 0x4da6ff], [0xffc93c, 0xffe9a0, 0xffffff, 0xffb02e, 0xfff6d8, 0xffd96b, 0xffffff, 0xff9f3a], [0x4da6ff, 0x8fdcff, 0xffffff, 0x5cffd8, 0xcfeeff, 0xb48cff, 0x3d7be0, 0xffffff], [0xff4b5c, 0x4be07a, 0xffffff, 0xff8a9a, 0x9ff0b4, 0xffc93c, 0xe2273b, 0x2fae55]], LOTS = 1100, NIGHT = new T.Color(0x0d0a18), DAWN = new T.Color(0x4a4a8c);
+const SAYS = { stop: [['You can not stop me!', 'krampus-4'], ['Oh no. Not the floating again!', 'krampus-12']], down: [['Hey! Put me down!', 'krampus-5'], ['Stop! I get so dizzy up here!', 'krampus-13']] };
 const SHOTS = [
   [0, [3.6, 1.8, 7.4], [2.4, 1.6, 6.2], [0, 1.5, 0.4], [0, 1.7, 0.4]],
   [4.4, [0.7, 0.9, 2.2], [0.1, 1, 2.6], [0, 0.95, 5], [0, 0.95, 5]],
@@ -34,13 +36,14 @@ export class FinalFilm extends DarkFilm {
   cast() {
     this.krampus = person('krampus'); this.krampus.root.scale.setScalar(1.15); this.paints = [new Paint(this.krampus.root)]; this.scene.add(this.krampus.root); this.at = new T.Object3D(); if (this.krampus.p.whip) this.whip = this.krampus.p.whip;
     this.mouth = new T.Mesh(this.keep(new T.SphereGeometry(0.1, 14, 10)), this.keep(new T.MeshBasicMaterial({ color: 0x1a0408 }))); this.mouth.position.set(0, -0.19, 0.31); this.krampus.p.head.add(this.mouth);
-    const g = this.glitter = this.keep(new T.InstancedMesh(this.keep(new T.PlaneGeometry(0.1, 0.1)), this.keep(new T.MeshBasicMaterial({ side: T.DoubleSide })), LOTS)), c = new T.Color(); for (let i = 0; i < LOTS; i++) g.setColorAt(i, c.set(GLITTER[i % 8])); g.frustumCulled = false; this.scene.add(g);
+    const g = this.glitter = this.keep(new T.InstancedMesh(this.keep(new T.PlaneGeometry(0.1, 0.1)), this.keep(new T.MeshBasicMaterial({ side: T.DoubleSide })), LOTS)), c = new T.Color(); for (let i = 0; i < LOTS; i++) g.setColorAt(i, c.set(again(GLITTERS, this.take)[i % 8])); g.frustumCulled = false; this.scene.add(g);
+    if (this.take) { this.tiny = person('krampus'); this.tiny.root.scale.setScalar(0.17); this.tiny.root.visible = false; this.scene.add(this.tiny.root); }                // the next times, a very small Krampus runs away from the glitter
   }
   events() {
-    const talk = (at, long, words, file) => [[at, () => { say(file); this.words.textContent = words; this.talking = at + long; }], [at + long + 0.4, () => { this.words.textContent = ''; }]];
+    const talk = (at, long, words, file) => loadVoices([file]) || [[at, () => { say(file); this.words.textContent = words; this.talking = at + long; }], [at + long + 0.4, () => { this.words.textContent = ''; }]];
     return [
-      [0, () => { music(''); sfx('wind'); }], [0.7, () => { sfx('thump'); this.shake = 0.2; }], ...talk(1.4, 2.4, 'You can not stop me!', 'krampus-4'), [4.6, () => sfx('good')], [5.6, () => sfx('shield')], [7, () => { sfx('portal'); sfx('wind'); }], [8.4, () => sfx('magic')],
-      [10, () => { sfx('portal'); this.shake = 0.15; }], ...talk(10.6, 2.6, 'Hey! Put me down!', 'krampus-5'), [13.5, () => { sfx('dash'); sfx('magic'); this.shake = 0.3; this.paints[0].flash(); }], [15, () => sfx('wind')],
+      [0, () => { music(''); sfx('wind'); }], [0.7, () => { sfx('thump'); this.shake = 0.2; }], ...talk(1.4, 2.7, ...again(SAYS.stop, this.take)), [4.6, () => sfx('good')], [5.6, () => sfx('shield')], [7, () => { sfx('portal'); sfx('wind'); }], [8.4, () => sfx('magic')],
+      [10, () => { sfx('portal'); this.shake = 0.15; }], ...talk(10.6, 2.6, ...again(SAYS.down, this.take)), [13.5, () => { sfx('dash'); sfx('magic'); this.shake = 0.3; this.paints[0].flash(); }], [15, () => sfx('wind')],
       ...[16.4, 17.3, 18, 18.6, 19.1, 19.5, 19.9, 20.2, 20.5, 20.8].map(a => [a, () => { sfx('thump'); this.paints[0].flash(); this.shake = 0.1 + (a - 16) * 0.05; }]), ...talk(18.3, 2.4, 'NOOOOOOOO!', 'krampus-6'), [18.3, () => sfx('scream')],
       [BOOM, () => { hush(); this.words.textContent = ''; this.talking = 0; sfx('boom'); sfx('pop'); sfx('bells'); this.game.whiteOut(); this.shake = 0.8; }], [BOOM + 0.7, () => sfx('ice')], [BOOM + 1.6, () => sfx('ice')], [BOOM + 2.6, () => sfx('bells')], [24.9, () => sfx('land')],
       [PARTY, () => { music('victory'); sfx('level'); }], [END, () => this.onEnd()],
@@ -61,6 +64,8 @@ export class FinalFilm extends DarkFilm {
       q.head.rotation.x = 0.4 * calm - 0.2 * reach; q.head.rotation.y = side * 0.5 * joy * Math.max(0, Math.sin(t * 2)); q.body.rotation.x = 0.08 * reach; for (const [arm, s] of [[q.armL, 1], [q.armR, -1]]) arm.rotation.set(-1.55 * reach - 2.8 * joy + push - 0.3 * calm, 0, s * (0.12 + 0.35 * rise * (1 - reach) + 0.55 * wide * reach + 0.25 * joy));
       q.legL.rotation.x = 0.35 * rise + Math.sin(t * 1.6 + i) * 0.08 * rise; q.legR.rotation.x = 0.12 * rise - Math.sin(t * 1.6 + i) * 0.08 * rise; q.cape.rotation.x = 0.15 + rise * (0.85 + Math.sin(t * 7 + i) * 0.16) + hop * 0.4; if (q.star) q.star.rotation.y = t * 2;
     });
+    const fly = this.take % 2 ? rise : 0; this.cats.pose(t, this.elves, { scared: 0.6 * ramp(t, 13, 14) * (1 - ramp(t, 22, 23)), joy, fly, back: 0.2 });
+    if (this.tiny) { const k = (t - PARTY + 0.6) / 3.4, { root: r, p: q } = this.tiny, s = Math.sin(t * 24); r.visible = k > 0 && k < 1; r.position.set(-2.4 + k * 4.8, Math.abs(s) * 0.05, 3.9); r.rotation.y = Math.PI / 2; q.legL.rotation.x = s; q.legR.rotation.x = -s; q.armL.rotation.x = q.armR.rotation.x = -2.6; const c = this.cats.L[0]; if (c && r.visible) { c.root.position.set(r.position.x - 0.9, Math.abs(Math.cos(t * 12)) * 0.08, 3.95); c.root.rotation.set(0, Math.PI / 2, 0); } }          // ...and the cat runs after it
     this.sparkle(t, K.position.y); const day = this.dawn = ramp(t, BOOM + 0.6, PARTY); this.dawn *= 1.3; this.scene.background.copy(NIGHT).lerp(DAWN, day); this.scene.fog.color.copy(this.scene.background);
     this.glow.color.set(0xffd98a); this.glow.intensity = lift * (5 + Math.sin(t * 17) * 2) + 30 * ramp(t, 17, BOOM) * (1 - ramp(t, BOOM, BOOM + 2.2)); this.glow.position.set(0, K.position.y + 1.6, 1.8); this.lamp.position.set(0, 1.6 + rise, 3.8); this.lamp.intensity = 9 + rise * 8;
   }

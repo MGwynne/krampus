@@ -19,9 +19,11 @@ const CAST = {
   sleep: (p, o) => { sfx('bells'); p.game.fx.ring(p.x, p.z, o.reach, 0xb48cff, 0.8); for (const e of near(p, o.reach)) still(e, 'doze', o.time); },
   bolt: (p, o, power) => { const { fx } = p.game; let from = p; sfx('thunder'); for (const e of near(p, o.reach).slice(0, o.most)) { for (let i = 0; i <= 7; i++) fx.burst(from.x + (e.x - from.x) * i / 7, 0.9, from.z + (e.z - from.z) * i / 7, { n: 2, colors: [0xffe14a, 0xffffff], speed: 1.5, up: 1 }); from = { x: e.x, z: e.z }; e.hurt(power * o.damage, 'item', p.x, p.z, 4); } },
   time: (p, o) => { sfx('drum1'); sfx('magic'); p.game.fx.ring(p.x, p.z, 9, 0xfff1a8, 0.8); p.game.stopTime(o.time); },
+  giant: (p, o) => { const q = p.game.pets.find(q => q.owner === p); q.huge = o.time; q.stomp = 0.3; sfx('growl'); p.game.fx.explosion(q.x, q.z, 1.8, [0xff8a1f, 0xffffff, 0xffc93c]); },
 };
 export function cast(p, id = p.s.spell) {
   const o = SPELLS[id], { game } = p; if (!o || !p.s.spells.includes(id) || p.castWait > 0 || (id === 'time' && game.stopped > 0)) return false;
   if (p.mana < o.mana) { sfx('no'); game.fx.text(p.x, 1.8, p.z, 'Not enough mana!', 'ice'); p.castWait = 0.4; return false; }
-  p.mana -= o.mana; p.castWait = 0.35; p.swing = 0.2; sfx('magic'); game.fx.burst(p.x, 1, p.z, { n: 12, colors: [o.color, 0xffffff], speed: 2.5, up: 4 }); CAST[id](p, o, p.s.sword * p.s.power); return true;
+  if (id === 'giant' && !game.pets.some(q => q.owner === p)) { if (p.s.petAway && game.petOf(p)) game.callPet(p); else { sfx('no'); game.hud.toast(p.i, 'You need a pet for this spell!'); } p.castWait = 0.4; return false; }
+  p.mana -= o.mana; p.castWait = 0.35; p.swing = 0.2; sfx('magic'); game.fx.burst(p.x, 1, p.z, { n: 12, colors: [o.color, 0xffffff], speed: 2.5, up: 4 }); CAST[id](p, o, p.s.sword * p.power); return true;
 }

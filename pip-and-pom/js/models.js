@@ -65,7 +65,7 @@ const WEAR = {
   toy: { coat: RED, trouser: 0x2b3a8a, boot: BLACK, cuff: GOLD }, pirate: { coat: 0x7a2f6b, trouser: 0x3a3244, boot: BROWN, cuff: WHITE }, clock: { coat: 0xc0914a, trouser: 0x6b5a4a, boot: 0x8d97a8, cuff: 0xd8dde6 },
   frost: { coat: 0x8fdcff, trouser: 0xcfeeff, boot: 0x5aa8e0, cuff: WHITE }, dragon: { coat: 0x2fae6a, trouser: 0x23884f, boot: 0x1c6b3f, cuff: GOLD }, unicorn: { coat: WHITE, trouser: 0xf3e6ff, boot: 0xff8ac8, cuff: 0xffc0e0 },
   lantern: { coat: 0x3a4a6b, trouser: 0x2c3448, boot: BLACK, cuff: GOLD }, mushroom: { coat: 0xf3e6d0, trouser: 0xd8c3a0, boot: BROWN, cuff: 0xe2273b }, bramble: { coat: 0x5a7040, trouser: 0x3a3a28, boot: 0x2c2a20, cuff: 0x8a4fd1 },
-  moth: { coat: 0xb9a7e6, trouser: 0x6a5a9a, boot: 0x4a3f6b, cuff: 0xf3e6ff }, owl: { coat: 0x7a5c3a, trouser: 0x5a4028, boot: 0xe09a1c, cuff: 0xd8b98a }, krampus: { coat: 0x4a2430, trouser: 0x33202a, boot: BLACK, cuff: 0xb3202f },
+  moth: { coat: 0xb9a7e6, trouser: 0x6a5a9a, boot: 0x4a3f6b, cuff: 0xf3e6ff }, owl: { coat: 0x7a5c3a, trouser: 0x5a4028, boot: 0xe09a1c, cuff: 0xd8b98a }, krampus: { coat: 0x4a2430, trouser: 0x33202a, boot: BLACK, cuff: 0xb3202f }, santa: { coat: RED, trouser: RED, boot: BLACK, cuff: WHITE },
 };
 function hero(color, outfit) {
   const m = start(), { p } = m, w = WEAR[outfit], hood = outfit === 'plain' ? color : w.coat;
@@ -76,7 +76,7 @@ function hero(color, outfit) {
   p.head = pivot(p.body, 0, 1.02, 0.02);
   add(p.head, 'sph', [0.33, 22], SKIN, [0, 0, 0], { scale: [1, 0.94, 0.95] }); face(p.head, 0.295, { y: -0.01, gap: 0.125, r: 0.075 }); add(p.head, 'sph', [0.04, 10], 0xffb08a, [0, -0.06, 0.33]);
   for (const s of SIDES) add(p.head, 'cone', [0.085, 0.3, 10], SKIN, [s * 0.4, 0, 0], { rot: [0, 0, -s * 1.3], scale: [1, 1, 0.55] });
-  if (!['master', 'guardian', 'toy', 'pirate', 'mushroom'].includes(outfit)) add(p.head, 'dome', [0.375, 1.75], hood, [0, 0.03, -0.035], { rot: [-0.45, 0, 0] });
+  if (!['master', 'guardian', 'toy', 'pirate', 'mushroom', 'santa'].includes(outfit)) add(p.head, 'dome', [0.375, 1.75], hood, [0, 0.03, -0.035], { rot: [-0.45, 0, 0] });
 
   if (outfit === 'plain') {
     add(p.body, 'cyl', [0.27, 0.285, 0.07], BROWN, [0, 0.46, 0]); add(p.body, 'box', [0.11, 0.1, 0.04], GOLD, [0, 0.46, 0.28]);
@@ -143,6 +143,8 @@ function hero(color, outfit) {
   } else if (outfit === 'owl') {
     for (const s of SIDES) { add(p.head, 'cyl', [0.15, 0.15, 0.05, 18], 0xf0dcb8, [s * 0.14, 0.29, 0.24], { rot: [1.15, 0, 0] }); add(p.head, 'cyl', [0.1, 0.1, 0.06, 16], GOLD, [s * 0.14, 0.295, 0.25], { rot: [1.15, 0, 0], glow: 0.5 }); add(p.head, 'cyl', [0.055, 0.055, 0.07, 12], BLACK, [s * 0.14, 0.3, 0.26], { rot: [1.15, 0, 0] }); add(p.head, 'cone', [0.08, 0.26, 6], 0x5a4028, [s * 0.25, 0.48, 0.02], { rot: [0, 0, -s * 0.5] }); add(p.body, 'sph', [0.24, 14], 0x5a4028, [s * 0.36, 0.52, -0.08], { scale: [0.35, 1.15, 0.8], rot: [0, 0, s * 0.25] }); }
     add(p.head, 'cone', [0.05, 0.15, 6], 0xff9f3a, [0, 0.2, 0.36], { rot: [2.4, 0, 0] }); for (const [y, n] of [[0.4, 4], [0.5, 3], [0.6, 2]]) for (let i = 0; i < n; i++) add(p.body, 'sph', [0.06, 8], 0xf0dcb8, [(i - (n - 1) / 2) * 0.11, y, 0.275 - (y - 0.4) * 0.35], { scale: [0.8, 1, 0.4] });
+  } else if (outfit === 'santa') {
+    add(p.body, 'cyl', [0.27, 0.285, 0.08], BLACK, [0, 0.46, 0]); add(p.body, 'box', [0.13, 0.12, 0.04], GOLD, [0, 0.46, 0.28]); add(p.body, 'tor', [0.29, 0.06], WHITE, [0, 0.31, 0], { rot: [Math.PI / 2, 0, 0] }); beard(p.head, 0.15, 0.85); moustache(p.head, -0.1, 0.32); santaHat(p, 0.17, 1.3);
   } else if (outfit === 'krampus') {
     for (const s of SIDES) { add(p.head, 'cap', [0.075, 0.2], 0xd8c9a8, [s * 0.25, 0.38, -0.02], { rot: [0, 0, -s * 0.8] }); add(p.head, 'cone', [0.08, 0.34, 8], 0xb8a07a, [s * 0.34, 0.6, -0.02], { rot: [0, 0, s * 0.12] }); add(p.head, 'sph', [0.05, 10], 0xffd23c, [s * 0.12, 0.29, 0.28], { glow: 1.2, scale: [1.3, 0.7, 0.6] }); add(p.head, 'box', [0.14, 0.035, 0.04], BLACK, [s * 0.12, 0.35, 0.27], { rot: [0, 0, s * 0.4] }); }
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; add(p.body, 'cone', [0.08, 0.18, 5], 0x6b3a45, [Math.sin(a) * 0.24, 0.68, Math.cos(a) * 0.24], { rot: [Math.PI - Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5] }); } add(p.head, 'box', [0.08, 0.2, 0.03], 0xe2273b, [0, 0.12, 0.36], { rot: [-0.1, 0, 0] });
@@ -244,22 +246,35 @@ function masterSanta() {
   const h = hold(p, -0.5, -0.8); add(h, 'cap', [0.05, 1.1], GOLD, [0, 0, 0.35], { rot: [Math.PI / 2, 0, 0] }); const s = star(new T.Group(), 0.26, GOLD, 1); s.position.z = 1.05; h.add(s);
   return sized(m, 1.75);
 }
+// The real one: kind eyes, no crown, no cape.
+function realSanta() {
+  const m = start(), { p } = m; legs(p, { trouser: RED, boot: BLACK, gap: 0.2, y: 0.32, big: 1.4 }); add(p.body, 'sph', [0.5, 22], RED, [0, 0.7, 0], { scale: [1.05, 1, 0.95] }); add(p.body, 'cyl', [0.52, 0.52, 0.12, 22], BLACK, [0, 0.62, 0], { scale: [1.02, 1, 0.94] }); add(p.body, 'box', [0.22, 0.18, 0.06], GOLD, [0, 0.62, 0.49]); add(p.body, 'box', [0.12, 0.4, 0.06], WHITE, [0, 0.9, 0.42], { rot: [-0.45, 0, 0] }); add(p.body, 'tor', [0.46, 0.08], WHITE, [0, 0.36, 0], { rot: [Math.PI / 2, 0, 0] });
+  arms(p, { x: 0.46, y: 0.98, sleeve: RED, cuff: WHITE, hand: 0x2a5a3a, big: 1.6, long: 0.18 }); p.head = pivot(p.body, 0, 1.36, 0.04); add(p.head, 'sph', [0.3, 20], SKIN); face(p.head, 0.26, { y: 0.06, gap: 0.115, r: 0.06, brow: WHITE, mouth: '' }); add(p.head, 'sph', [0.07, 10], 0xff7a6a, [0, -0.02, 0.32]); beard(p.head, 0.17, 1.45); moustache(p.head, -0.09, 0.31, 1.3); santaHat(p, 0.15, 1.15); return sized(m, 1.75);
+}
+// Krampus's mask: a wooden face with horns. On its own it floats, with two gloves.
+function maskFace(g) {
+  const W = 0xb98a52; add(g, 'sph', [0.42, 20], W, [0, 0, -0.06], { scale: [0.92, 1.1, 0.42] }); add(g, 'raw', [0.04, 0.3, 0.03], 0x6b4526, [0.17, 0.3, 0.1], { rot: [0, 0, 0.5] }); add(g, 'raw', [0.04, 0.18, 0.03], 0x6b4526, [0.1, 0.17, 0.12], { rot: [0, 0, -0.5] });
+  for (const s of SIDES) { add(g, 'sph', [0.1, 12], 0x1c0a14, [s * 0.15, 0.08, 0.08], { scale: [1.1, 0.9, 0.6] }); add(g, 'sph', [0.055, 10], 0xff7a2c, [s * 0.15, 0.07, 0.125], { glow: 1.4 }); add(g, 'box', [0.2, 0.06, 0.08, 0.02], 0x6b4526, [s * 0.16, 0.2, 0.12], { rot: [0, 0, s * 0.45] }); add(g, 'cap', [0.07, 0.18], 0x4a3a3a, [s * 0.3, 0.42, -0.06], { rot: [0, 0, -s * 0.8] }); add(g, 'cone', [0.075, 0.36, 8], 0x3a2c2c, [s * 0.4, 0.64, -0.06], { rot: [0, 0, s * 0.12] }); }
+  add(g, 'cone', [0.07, 0.2, 8], 0x9a6f3c, [0, -0.04, 0.16], { rot: [1.2, 0, 0] }); add(g, 'box', [0.36, 0.13, 0.06, 0.03], 0x3a0f18, [0, -0.23, 0.08]); for (let i = 0; i < 5; i++) add(g, 'cone', [0.034, 0.09, 4], WHITE, [-0.14 + i * 0.07, -0.2 - (i % 2) * 0.06, 0.12], { rot: [i % 2 ? 0 : Math.PI, 0, 0] }); return g;
+}
+function maskBoss() { const m = start(), { p } = m; p.head = pivot(p.body, 0, 0.95, 0); maskFace(p.head); for (const s of SIDES) { const a = p[s < 0 ? 'armR' : 'armL'] = pivot(p.body, s * 0.62, 1, 0); add(a, 'sph', [0.15, 14], 0xb3202f, [0, -0.32, 0.05]); add(a, 'cap', [0.05, 0.08], 0xb3202f, [-s * 0.12, -0.27, 0.1]); add(a, 'tor', [0.11, 0.045], WHITE, [0, -0.2, 0.05], { rot: [Math.PI / 2, 0, 0] }); } return sized(m, 2); }
 export function sleigh() {
   const g = new T.Group(); add(g, 'box', [1.5, 0.5, 2.3, 0.18], RED, [0, 0.5, 0]); add(g, 'box', [1.55, 0.1, 2.35, 0.04], GOLD, [0, 0.75, 0]); add(g, 'box', [1.4, 0.7, 0.25, 0.1], RED, [0, 0.95, -1]);
   for (const s of SIDES) { add(g, 'box', [0.1, 0.1, 2.9, 0.04], GOLD, [s * 0.6, 0.1, 0.1]); add(g, 'tor', [0.25, 0.05, Math.PI], GOLD, [s * 0.6, 0.35, 1.5], { rot: [0, Math.PI / 2, -1.57] }); } add(g, 'sph', [0.14, 12], WHITE, [0, 0.65, 1.2], { glow: 1 });
   return g;
 }
 
+const DRESSED = { elfPip: [0xff8a1f, 'plain'], elfPom: [0x2f8bff, 'plain'], elfGinger: [0xff8a1f, 'ginger'], elfMaster: [0x2f8bff, 'master'], giantPip: [0xff8a1f, 'plain', 2.1], giantPom: [0x2f8bff, 'plain', 2.1] };      // the elves, as baddies: see baddies.js
 export const heroModel = (who, color, outfit) => copyOf(`hero${who}${outfit}`, () => hero(color, outfit));
 const PEOPLE = {
   santaSwing: () => santa('swing'), santaThrow: () => santa('throw'), splitSanta: () => santa('split'), miniSanta: () => santa('split'),
   elfSword: () => toyElf('sword'), elfBow: () => toyElf('bow'), elfBauble: () => toyElf('bauble'),
   snowThrow: () => snowman('throw'), snowIce: () => snowman('ice'), snowShield: () => snowman('shield'),
   treeBauble: () => tree('bauble'), treeStar: () => tree('star'), treeSpin: () => tree('spin'),
-  megaElf: () => sized(toyElf('mega', true), 2.3), smallSanta, snowman: () => sized(snowman('big', true), 2.1), reindeer, masterSanta,
+  megaElf: () => sized(toyElf('mega', true), 2.3), smallSanta, snowman: () => sized(snowman('big', true), 2.1), reindeer, masterSanta, realSanta, mask: maskBoss,
   krampus: () => BUILD.krampus(),         // Krampus is borrowed from the other game
 };
-export const person = type => copyOf(type, PEOPLE[type] || PEOPLE2[type]);
+export const person = type => copyOf(type, DRESSED[type] ? () => { const [color, outfit, size = 1] = DRESSED[type]; return sized(hero(color, outfit), size); } : PEOPLE[type] || PEOPLE2[type]);
 
 // ----------------------------------------------------------- small things ---
 const lying = g => { const o = new T.Group(); g.rotation.x = Math.PI / 2; o.add(g); return o; };
@@ -271,7 +286,8 @@ const THINGS = {
   bell: () => { const g = new T.Group(); add(g, 'dome', [0.26], GOLD); add(g, 'cyl', [0.26, 0.32, 0.16, 18], GOLD, [0, -0.08, 0]); add(g, 'sph', [0.08, 10], 0xb07a1c, [0, -0.2, 0]); add(g, 'tor', [0.07, 0.025], RED, [0, 0.3, 0]); return g; },
   flame: () => { const g = new T.Group(); add(g, 'cone', [0.13, 0.38, 10], 0xffa02c, [0, 0.16, 0], { glow: 1 }); add(g, 'cone', [0.07, 0.24, 8], 0xfff1a8, [0, 0.12, 0.05], { glow: 1 }); return g; },
   hat: () => { const g = new T.Group(); add(g, 'cone', [0.4, 0.6, 16], RED, [0, 0.3, 0]); add(g, 'tor', [0.4, 0.11], WHITE, [0, 0, 0], { rot: [Math.PI / 2, 0, 0] }); add(g, 'sph', [0.14, 12], WHITE, [0, 0.62, 0]); return g; },
-  sleigh, arch: () => { const g = new T.Group(); for (const s of SIDES) { const c = candyCane(1.5, 0.13); c.rotation.x = -Math.PI / 2; c.rotation.z = -s * Math.PI / 2; c.position.set(s * 1.1, 0, 0); g.add(c); } const st = star(new T.Group(), 0.4, GOLD, 1); st.position.y = 2.1; g.add(st); return g; },
+  computer: () => { const g = new T.Group(), D = 0x3a4a5c; add(g, 'box', [1.3, 0.5, 0.7, 0.08], 0x55657a, [0, 0.25, 0]); add(g, 'box', [1.2, 0.95, 0.5, 0.1], D, [0, 1, -0.05]); add(g, 'box', [1, 0.72, 0.06, 0.04], 0x0c2a26, [0, 1.02, 0.2]); for (let i = 0; i < 4; i++) add(g, 'raw', [0.25 + i * 37 % 5 * 0.12, 0.06, 0.02], 0x4dffb0, [-0.38 + (0.25 + i * 37 % 5 * 0.12) / 2, 1.24 - i * 0.14, 0.24], { glow: 1 }); for (let i = 0; i < 10; i++) add(g, 'raw', [0.13, 0.04, 0.1], i === 3 ? RED : WHITE, [-0.36 + i % 5 * 0.18, 0.52, 0.12 + Math.floor(i / 5) * 0.14]); add(g, 'cap', [0.025, 0.4], D, [0.35, 1.65, -0.05], { rot: [0, 0, -0.3] }); add(g, 'sph', [0.07, 10], RED, [0.42, 1.88, -0.05], { glow: 1 }); return g; },
+  mask: () => maskFace(new T.Group()), sleigh, arch: () => { const g = new T.Group(); for (const s of SIDES) { const c = candyCane(1.5, 0.13); c.rotation.x = -Math.PI / 2; c.rotation.z = -s * Math.PI / 2; c.position.set(s * 1.1, 0, 0); g.add(c); } const st = star(new T.Group(), 0.4, GOLD, 1); st.position.y = 2.1; g.add(st); return g; },
 };
 export const thing = name => copyOf('thing-' + name, () => ({ root: (THINGS[name] || SMALL[name])(), p: {} })).root;
 

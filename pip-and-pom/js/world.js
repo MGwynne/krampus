@@ -14,6 +14,7 @@ import { THEMES, SCENERY, paintFloor } from './themes.js';
 
 const ROOM = [15, 11];                                        // the inside of a room (a level from the Workshop can have bigger ones)
 const SIDE = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] }, BACK = { n: 's', s: 'n', e: 'w', w: 'e' };
+const pick = L => L[Math.floor(Math.random() * L.length)];
 const ROOFS = { [THEMES.workshop.wall[0]]: 0xb97a4a, [THEMES.barracks.wall[0]]: 0xcdbdf2, [THEMES.fortress.wall[0]]: 0x3f8f6a }, WALLS = new Map(), BARKS = new Map();       // these three places have a ceiling. The others are under the sky.
 const barkOf = t => { if (!BARKS.has(t)) BARKS.set(t, new T.MeshLambertMaterial({ map: paintBark(t) })); return BARKS.get(t); };
 const goldStar = g => { for (let i = 0; i < 5; i++) add(g, 'cone', [0.15, 0.36, 4], 0xffc93c, [Math.sin(i * 1.2566) * 0.2, Math.cos(i * 1.2566) * 0.2, 0.09], { rot: [0, 0, -i * 1.2566], scale: [1, 1, 0.45], glow: 0.3 }); add(g, 'sph', [0.17, 12], 0xffe27a, [0, 0, 0.1], { scale: [1, 1, 0.5], glow: 0.3 }); };
@@ -79,8 +80,10 @@ export class World {
       if (ch === ',') t.deco(at, h); else list[Math.floor(mix(r, c, seed + 3) * list.length)](at, h);
     }));
     const tile = (c, r) => def.map[r]?.[c] === '~', floor = new T.Mesh(new T.PlaneGeometry(W, H), new T.MeshLambertMaterial({ map: paintFloor(t, W, H, seed + 1, tile, def.boss) }));
-    floor.rotation.x = -Math.PI / 2; floor.position.set(room.x, 0, room.z); floor.receiveShadow = true; this.group.add(floor); room.parts.push(floor);
+    floor.rotation.x = -Math.PI / 2; floor.position.set(room.x, 0, room.z); floor.receiveShadow = true; this.group.add(floor); room.parts.push(floor); if (t.glitch) this.addGlitch(room);
   }
+  // Bits of the floor that flicker, and jump about.
+  addGlitch(room) { this.flicker ??= []; for (let i = 0; i < 12; i++) { const m = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: [0x39f3ff, 0xff3fd0, 0x9a7cff][i % 3], transparent: true, opacity: 0.4, depthWrite: false })); m.position.y = 0.02 + i * 0.001; m.room = room; m.wait = i * 0.13; this.group.add(m); room.parts.push(m); this.flicker.push(m); } }
   buildWalls(room, seed) {
     const t = room.theme, g = room.g, tall = 0.85, done = this.wallDone ??= new Set();
     room.parts.push(g); if (t.dark) { this.buildHeaps(room, seed, g, done); this.group.add(melt(g)); this.buildVines(room, seed); return; }
@@ -180,6 +183,7 @@ export class World {
   update(dt) {
     this.time += dt; swayTime.value = this.time;
     for (const d of this.doors) { d.gate.position.y += ((d.open ? -1.8 : 0) - d.gate.position.y) * Math.min(1, dt * 7); d.gate.visible = d.gate.position.y > -1.6; d.glow.material.opacity = 0.45 + 0.25 * Math.sin(this.time * 4); }
+    for (const m of this.flicker || []) if ((m.wait -= dt) <= 0) { const R = m.room, w = pick([0.25, 0.5, 1, 2]), h = pick([0.12, 0.25, 0.5]); m.wait = 0.35 + Math.random() * 1.1; m.scale.set(w, 1, h); m.position.x = R.x0 + w / 2 + Math.random() * (R.x1 - R.x0 - w); m.position.z = R.z0 + Math.random() * (R.z1 - R.z0); m.material.opacity = 0.15 + Math.random() * 0.35; }
     const p = this.snow.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - dt * (0.5 + (i % 5) * 0.15); if (y < 0) y = 7; p.setY(i, y); } p.needsUpdate = true;
   }
   dispose() { this.soft?.dispose(); for (const r of Object.values(this.rooms)) if (r.tall) { r.tall.userData.dispose(); this.group.remove(r.tall); } this.group.traverse(m => { if (m.isMesh || m.isPoints) { m.geometry.dispose(); if (m.material.map) m.material.map.dispose(); if (!m.material.vertexColors) m.material.dispose(); } }); }

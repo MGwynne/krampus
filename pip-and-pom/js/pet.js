@@ -4,7 +4,7 @@
 // (the choices are in parts.js, how it looks is in makers.js), and it can run on code too.
 // Walk up to it and press USE to stroke it.
 // ---------------------------------------------------------------------------
-import { PET } from './config.js';
+import { PET, SPELLS } from './config.js';
 import { ANIMALS, PET_1 } from './parts.js';
 import { petDesign } from './makers.js';
 import { Brain, wayTo } from './brain.js';
@@ -53,7 +53,12 @@ export class Pet {
     // Left behind a door, or stuck? Then it pops up next to its elf.
     this.lost = this.room === o.room ? 0 : this.lost + dt; if (dist(this, o) > 9 && this.room !== o.room || this.lost > 2.5) this.beside();
     if (this.sit > 0 && !this.foes.length) { /* enjoying it */ } else if (this.brain) this.brain.step(dt); else this.think(dt);
-    this.pose(dt);
+    this.big = (this.big || 1) + ((this.huge > 0 ? 3.2 : 1) - (this.big || 1)) * Math.min(1, dt * 5); if (this.huge > 0) this.trample(dt); this.pose(dt);
+  }
+  // The Giant Pet spell: every step it takes is a stomp.
+  trample(dt) {
+    const o = SPELLS.giant, { game, owner: p } = this; if ((this.huge -= dt) <= 0) { sfx('pop'); game.fx.burst(this.x, 1, this.z, { n: 24, colors: [0xffffff, 0xffc93c], speed: 3 }); return; } if ((this.stomp -= dt) > 0 || !this.foes.some(e => dist(e, this) < 6)) return;
+    this.stomp = o.every; this.jump = 0.25; sfx('thump'); game.fx.bump(0.12, this); game.fx.ring(this.x, this.z, o.reach, 0xff8a1f, 0.35); for (const e of this.foes) if (dist(e, this) < o.reach + e.radius) e.hurt(p.s.sword * p.s.power * o.damage, 'item', this.x, this.z, 7);
   }
   think(dt) {
     const { owner: o } = this, near = this.foes.filter(e => dist(e, o) < 7 + e.radius), e = this.foe = near.length ? near.reduce((a, b) => (dist(a, this) < dist(b, this) ? a : b)) : null;
@@ -61,7 +66,7 @@ export class Pet {
   }
   pose(dt) {
     const { root, p, size } = this, hop = Math.sin(this.jump / 0.25 * Math.PI), happy = this.sit > 0; this.walk += dt * (this.moving ? 14 : 3); const s = Math.sin(this.walk), go = this.moving ? 0.7 : 0;
-    root.position.set(this.x, hop * 0.35 + (this.moving ? Math.abs(s) * 0.05 : 0), this.z); root.rotation.set(-0.22, this.angle, 0); root.scale.setScalar(size); wag(p, this.t * (happy ? 3 : 1), s * go); p.body.rotation.x = hop * 0.3 - (happy ? 0.12 : 0); p.head.rotation.z = happy ? Math.sin(this.t * 7) * 0.22 : Math.sin(this.t * 1.7) * 0.05;
+    root.position.set(this.x, hop * 0.35 + (this.moving ? Math.abs(s) * 0.05 : 0), this.z); root.rotation.set(-0.22, this.angle, 0); root.scale.setScalar(size * (this.big || 1)); wag(p, this.t * (happy ? 3 : 1), s * go); p.body.rotation.x = hop * 0.3 - (happy ? 0.12 : 0); p.head.rotation.z = happy ? Math.sin(this.t * 7) * 0.22 : Math.sin(this.t * 1.7) * 0.05;
   }
   leave() { this.game.scene.remove(this.root); }
 }

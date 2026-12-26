@@ -61,7 +61,7 @@ export class Workshop {
 
   // ------------------------------------------------------------ the screen ---
   button(text, cls, fn) { const b = make('button', cls, text); b.onclick = () => { unlock(); sfx('menu'); fn(b); }; return b; }
-  option(o, on, fn) { const b = this.button('', 'opt' + (on ? ' chosen' : '') + (o.dark ? ' gloom' : ''), fn); b.append(make('i', '', o.icon), make('b', '', o.name)); if (o.text) b.append(make('small', '', o.text)); return b; }
+  option(o, on, fn) { const b = this.button('', 'opt' + (on ? ' chosen' : '') + (o.dark ? ' gloom' : o.glitch ? ' gloom glitchy' : ''), fn); b.append(make('i', '', o.icon), make('b', '', o.name)); if (o.text) b.append(make('small', '', o.text)); return b; }
   // Draw the screen again, but stay where you were.
   show(top = false) {
     const { game } = this, tab = TABS[this.tab], d = this.design, form = $('shop-form'), was = form.scrollTop, at = game.at;

@@ -32,6 +32,7 @@ export const MADE_OF = {
   bone: { icon: '🦴', name: 'Bone', text: 'Longer and lighter', dark: true, colors: [0xd9ccb0, 0x7a5a68], reach: 1.12, wait: 0.92 },
   thorn: { icon: '🌵', name: 'Thorns', text: 'Scratchy: hits harder', dark: true, colors: [0x5a3f6b, 0xb3202f], damage: 1.15 },
   shadow: { icon: '🌑', name: 'Shadow', text: 'Quick and whispery', dark: true, colors: [0x2a1f42, 0xb48cff], damage: 0.9, wait: 0.82 },
+  pixel: { icon: '👾', name: 'Pixels', text: 'Longer and quicker', glitch: true, colors: [0x39f3ff, 0xff3fd0], reach: 1.1, wait: 0.88, glow: 1 },
 };
 export const POWERS = {
   none: { icon: '➖', name: 'No magic', text: 'Hits a bit harder' },
@@ -43,6 +44,7 @@ export const POWERS = {
   shrink: { icon: '🐭', name: 'Shrink', text: 'Makes them small and weak' },
   scare: { icon: '👻', name: 'Scare', text: 'They run away from you', dark: true },
   roots: { icon: '🌱', name: 'Roots', text: 'Roots grab them and hold on', dark: true },
+  glitch: { icon: '📺', name: 'Glitch', text: 'Bzzt! They pop up somewhere else', glitch: true },
 };
 
 // ---------------------------------------------------------------- monsters ---
@@ -89,28 +91,28 @@ export const BOSS_ATTACKS = {
   spores: { icon: '🍄', name: 'Spore bombs', dark: true }, coals: { icon: '🌋', name: 'Hot coals', dark: true },
 };
 
-// 'icon name'. A star in front means it is a dark one.
-const list = o => Object.fromEntries(Object.entries(o).map(([k, v]) => { const dark = v[0] === '*', [icon, ...name] = v.slice(dark ? 1 : 0).split(' '); return [k, { icon, name: name.join(' '), dark }]; }));
+// 'icon name'. A star in front means it is a dark one, and a # a glitchy one.
+const list = o => Object.fromEntries(Object.entries(o).map(([k, v]) => { const dark = v[0] === '*', glitch = v[0] === '#', [icon, ...name] = v.slice(dark || glitch ? 1 : 0).split(' '); return [k, { icon, name: name.join(' '), dark, glitch }]; }));
 const LOOK = [
-  { key: 'body', label: 'Body', type: 'pick', of: list({ round: '🟣 Round', tall: '🥒 Tall', box: '📦 Box', tree: '🎄 Tree', bug: '🐞 Bug', ghost: '👻 Ghost', bones: '🦴 Bones', snow: '⛄ Snow', knot: '*🪢 Root knot', shade: '*🕯️ Shade' }) },
-  { key: 'head', label: 'Head', type: 'pick', of: list({ none: '➖ No head', ball: '🙂 Ball', skull: '💀 Skull', pumpkin: '🎃 Pumpkin', cube: '🧊 Cube', long: '🐊 Long snout', moon: '*🌘 Cracked moon', plant: '*🪴 Snapping plant' }) },
-  { key: 'eyes', label: 'Eyes', type: 'pick', of: list({ two: '👀 Two', none: '➖ None', one: '👁️ One big', three: '🔺 Three', many: '🕷️ Lots', stalks: '🐌 On stalks', slits: '😼 Glowing', pits: '*⚫ Empty holes' }) },
+  { key: 'body', label: 'Body', type: 'pick', of: list({ round: '🟣 Round', tall: '🥒 Tall', box: '📦 Box', tree: '🎄 Tree', bug: '🐞 Bug', ghost: '👻 Ghost', bones: '🦴 Bones', snow: '⛄ Snow', knot: '*🪢 Root knot', shade: '*🕯️ Shade', pixel: '#👾 Pixels' }) },
+  { key: 'head', label: 'Head', type: 'pick', of: list({ none: '➖ No head', ball: '🙂 Ball', skull: '💀 Skull', pumpkin: '🎃 Pumpkin', cube: '🧊 Cube', long: '🐊 Long snout', moon: '*🌘 Cracked moon', plant: '*🪴 Snapping plant', screen: '#🖥️ Computer' }) },
+  { key: 'eyes', label: 'Eyes', type: 'pick', of: list({ two: '👀 Two', none: '➖ None', one: '👁️ One big', three: '🔺 Three', many: '🕷️ Lots', stalks: '🐌 On stalks', slits: '😼 Glowing', pits: '*⚫ Empty holes', error: '#❌ Crosses' }) },
   { key: 'mouth', label: 'Mouth', type: 'pick', of: list({ smile: '🙂 Smile', teeth: '😬 Teeth', fangs: '🧛 Fangs', beak: '🐤 Beak', tongue: '👅 Tongue', none: '➖ None', stitched: '*🧵 Stitched', maw: '*🕳️ Giant maw' }) },
-  { key: 'top', label: 'On top', type: 'pick', of: list({ none: '➖ Nothing', horns: '😈 Horns', antlers: '🦌 Antlers', santa: '🎅 Santa hat', spikes: '🦔 Spikes', mushroom: '🍄 Mushroom', crown: '👑 Crown', flame: '🔥 Flame', ears: '🐰 Ears', twigs: '*🪾 Dead branches', candles: '*🕯️ Candles' }) },
+  { key: 'top', label: 'On top', type: 'pick', of: list({ none: '➖ Nothing', horns: '😈 Horns', antlers: '🦌 Antlers', santa: '🎅 Santa hat', spikes: '🦔 Spikes', mushroom: '🍄 Mushroom', crown: '👑 Crown', flame: '🔥 Flame', ears: '🐰 Ears', twigs: '*🪾 Dead branches', candles: '*🕯️ Candles', antenna: '#📡 Antenna' }) },
   { key: 'arms', label: 'Arms', type: 'pick', of: list({ none: '➖ None', hands: '👐 Hands', claws: '🦞 Claws', tentacles: '🐙 Tentacles', wings: '🦇 Wings', thorns: '*🌿 Thorny vines', bone: '*🦴 Bone arms' }) },
   { key: 'legs', label: 'Legs', type: 'pick', of: list({ feet: '🦶 Two feet', four: '🐕 Four', spider: '🕷️ Six', wheels: '🛞 Wheels', slime: '🟢 Slime', float: '☁️ Floats', roots: '*🌱 Roots' }) },
   { key: 'back', label: 'Back', type: 'pick', of: list({ none: '➖ Nothing', spikes: '🦖 Spikes', tail: '🐒 Tail', shell: '🐢 Shell', sack: '🎒 Sack', tendrils: '*🌿 Tendrils', shrooms: '*🍄 Mushrooms' }) },
-  { key: 'skin', label: 'Pattern', type: 'pick', of: list({ plain: '⬜ Plain', spots: '🔵 Spots', stripes: '🦓 Stripes', fur: '🐻 Fur', warts: '🐸 Glowing lumps', veins: '*🩸 Glowing veins', vines: '*🌿 Wrapped in vines' }) },
+  { key: 'skin', label: 'Pattern', type: 'pick', of: list({ plain: '⬜ Plain', spots: '🔵 Spots', stripes: '🦓 Stripes', fur: '🐻 Fur', warts: '🐸 Glowing lumps', veins: '*🩸 Glowing veins', vines: '*🌿 Wrapped in vines', glitch: '#📺 Glitch' }) },
   { key: 'color', label: 'Colour', type: 'color', of: COLORS }, { key: 'color2', label: 'Second colour', type: 'color', of: COLORS },
 ];
 // What each page of the Workshop asks. "from" and "to" are the ends of a slider.
 export const HERO = [
   { title: 'Looks' }, { key: 'name', label: 'Name', type: 'name' },
-  { key: 'hat', label: 'Hat', type: 'pick', of: list({ hood: '🧝 Elf hood', santa: '🎅 Santa hat', witch: '🧙 Wizard hat', top: '🎩 Top hat', crown: '👑 Crown', viking: '🪖 Viking', antlers: '🦌 Antlers', bunny: '🐰 Bunny ears', pumpkin: '🎃 Pumpkin', hair: '💇 Spiky hair', skull: '*💀 Skull', thorns: '*🌿 Crown of thorns', hooded: '*🌑 Shadow hood' }) },
-  { key: 'face', label: 'Face', type: 'pick', of: list({ smile: '🙂 Smile', cross: '😠 Fierce', glasses: '😎 Sunglasses', beard: '🧔 Beard', nose: '🔴 Red nose', mask: '🥷 Ninja', glow: '*👁️ Glowing eyes', stitched: '*🧵 Stitched' }) },
+  { key: 'hat', label: 'Hat', type: 'pick', of: list({ hood: '🧝 Elf hood', santa: '🎅 Santa hat', witch: '🧙 Wizard hat', top: '🎩 Top hat', crown: '👑 Crown', viking: '🪖 Viking', antlers: '🦌 Antlers', bunny: '🐰 Bunny ears', pumpkin: '🎃 Pumpkin', hair: '💇 Spiky hair', skull: '*💀 Skull', thorns: '*🌿 Crown of thorns', hooded: '*🌑 Shadow hood', antenna: '#📡 Antenna' }) },
+  { key: 'face', label: 'Face', type: 'pick', of: list({ smile: '🙂 Smile', cross: '😠 Fierce', glasses: '😎 Sunglasses', beard: '🧔 Beard', nose: '🔴 Red nose', mask: '🥷 Ninja', glow: '*👁️ Glowing eyes', stitched: '*🧵 Stitched', visor: '#🥽 Visor' }) },
   { key: 'coat', label: 'Clothes', type: 'pick', of: list({ tunic: '👕 Tunic', robe: '🥻 Long robe', armour: '🛡️ Armour', puffy: '🧥 Puffy coat', skirt: '👗 Twirly skirt', bark: '*🪵 Bark armour', rags: '*🍂 Torn rags' }) },
-  { key: 'pattern', label: 'Pattern', type: 'pick', of: list({ plain: '⬜ Plain', stripes: '🦓 Stripes', spots: '🔵 Spots', star: '⭐ Star', buttons: '🔘 Buttons', veins: '*🩸 Glowing veins', bones: '*🦴 Bones' }) },
-  { key: 'back', label: 'Back', type: 'pick', of: list({ cape: '🦸 Cape', angel: '👼 Angel wings', bat: '🦇 Bat wings', jet: '🚀 Jetpack', bag: '🎒 Backpack', tendrils: '*🌿 Tendrils', bone: '*🦴 Bone wings' }) },
+  { key: 'pattern', label: 'Pattern', type: 'pick', of: list({ plain: '⬜ Plain', stripes: '🦓 Stripes', spots: '🔵 Spots', star: '⭐ Star', buttons: '🔘 Buttons', veins: '*🩸 Glowing veins', bones: '*🦴 Bones', glitch: '#📺 Glitch' }) },
+  { key: 'back', label: 'Back', type: 'pick', of: list({ cape: '🦸 Cape', angel: '👼 Angel wings', bat: '🦇 Bat wings', jet: '🚀 Jetpack', bag: '🎒 Backpack', tendrils: '*🌿 Tendrils', bone: '*🦴 Bone wings', pixel: '#👾 Pixel wings' }) },
   { key: 'color', label: 'Main colour', type: 'color', of: COLORS }, { key: 'color2', label: 'Second colour', type: 'color', of: COLORS }, { key: 'skin', label: 'Skin', type: 'color', of: SKINS },
   { title: 'Weapon' }, { key: 'weapon', label: 'What is it?', type: 'pick', of: WEAPONS }, { key: 'made', label: 'Made of', type: 'pick', of: MADE_OF }, { key: 'power', label: 'Magic', type: 'pick', of: POWERS },
   { title: 'Numbers' }, { key: 'health', label: '❤️ Health', type: 'slide', from: 10, to: 500, by: 10 }, { key: 'strength', label: '💪 Strength', type: 'slide', from: 1, to: 60 }, { key: 'speed', label: '👟 Speed', type: 'slide', from: 50, to: 200, by: 10, unit: '%' }, { key: 'tough', label: '🧱 Toughness', type: 'slide', from: 0, to: 15 },
@@ -132,7 +134,7 @@ export const BOSS = [
   { title: 'What it does' }, { key: 'attacks', label: 'Attacks (up to 6)', type: 'many', of: BOSS_ATTACKS, least: 1, most: 6 },
   { key: 'angry', label: 'At half health...', type: 'pick', of: { no: { icon: '😐', name: 'Nothing' }, fast: { icon: '😡', name: 'Gets furious', text: 'Quicker' }, hat: { icon: '🎅', name: 'Finds a Santa hat', text: 'Quicker, and throws presents' }, dark: { icon: '🌑', name: 'Turns dark', text: 'Roots and moonbeams', dark: true } } },
 ];
-export const THEME_LIST = { workshop: { icon: '🧸', name: 'Workshop' }, barracks: { icon: '🥁', name: 'Barracks' }, snow: { icon: '❄️', name: 'Snow' }, forest: { icon: '🌲', name: 'Forest' }, fortress: { icon: '🏰', name: 'Fortress' }, tangle: { icon: '🌀', name: 'Dark wood', dark: true }, deep: { icon: '🩸', name: 'Rotten den', dark: true }, whisper: { icon: '🌙', name: 'Night hall', dark: true } };
+export const THEME_LIST = { workshop: { icon: '🧸', name: 'Workshop' }, barracks: { icon: '🥁', name: 'Barracks' }, snow: { icon: '❄️', name: 'Snow' }, forest: { icon: '🌲', name: 'Forest' }, fortress: { icon: '🏰', name: 'Fortress' }, tangle: { icon: '🌀', name: 'Dark wood', dark: true }, deep: { icon: '🩸', name: 'Rotten den', dark: true }, whisper: { icon: '🌙', name: 'Night hall', dark: true }, glitch: { icon: '👾', name: 'Glitch world', glitch: true }, cyber: { icon: '💻', name: 'Inside the computer', glitch: true } };
 export const SIZES = { normal: { icon: '🏠', name: 'Normal', at: [15, 11] }, big: { icon: '🏛️', name: 'Big', at: [21, 15] }, huge: { icon: '🏟️', name: 'Huge', at: [27, 17] } };      // normal is as big as the rooms in the story: never smaller
 export const LEVEL = [
   { title: 'The place' }, { key: 'name', label: 'Name', type: 'name' }, { key: 'theme', label: 'Where is it?', type: 'pick', of: THEME_LIST }, { key: 'size', label: 'Rooms are...', type: 'pick', of: SIZES },
@@ -141,7 +143,7 @@ export const LEVEL = [
 ];
 export const LAYOUTS = list({ open: '⬜ Open', posts: '🔳 Rows', ring: '⭕ Ring', walls: '🧱 Little walls', ice: '🧊 Ice rink', river: '🌊 Frozen river' });
 // The things you can put in a room. They are drawn in themes.js.
-export const THINGS = list({ fir: '🎄 Fir trees', snowfir: '🌲 Snowy trees', gifts: '🎁 Presents', cane: '🍭 Candy canes', blocks: '🧸 Toy blocks', shelf: '🗄️ Toy shelves', machine: '⚙️ Machines', drum: '🥁 Drums', bunk: '🛏️ Bunk beds', target: '🎯 Targets', ice: '🧊 Ice blocks', crystal: '💎 Crystals', penguin: '🐧 Penguins', rock: '🪨 Rocks', stump: '🪵 Tree stumps', lamp: '💡 Lamps', bauble: '🔴 Giant baubles', dead: '*🪾 Dead trees', knot: '*🪢 Root knots', shroom: '*🍄 Glowing mushrooms', bramble: '*🌿 Brambles', pod: '*🥚 Creepy pods', rot: '*🪵 Rotten stumps' });
+export const THINGS = list({ fir: '🎄 Fir trees', snowfir: '🌲 Snowy trees', gifts: '🎁 Presents', cane: '🍭 Candy canes', blocks: '🧸 Toy blocks', shelf: '🗄️ Toy shelves', machine: '⚙️ Machines', drum: '🥁 Drums', bunk: '🛏️ Bunk beds', target: '🎯 Targets', ice: '🧊 Ice blocks', crystal: '💎 Crystals', penguin: '🐧 Penguins', rock: '🪨 Rocks', stump: '🪵 Tree stumps', lamp: '💡 Lamps', bauble: '🔴 Giant baubles', dead: '*🪾 Dead trees', knot: '*🪢 Root knots', shroom: '*🍄 Glowing mushrooms', bramble: '*🌿 Brambles', pod: '*🥚 Creepy pods', rot: '*🪵 Rotten stumps', computer: '#💻 Computers', pixels: '#👾 Loose pixels', pixeltree: '#🌲 Pixel trees', error: '#⚠️ Error signs' });
 // What can be in a treasure chest. "up" makes you stronger until the end of the level.
 export const LOOT = { hearts: ['heart', 'heart'], stars: ['star'], item: ['item'], snowball: ['item:snowball'], bomb: ['item:bomb'], boomerang: ['item:boomerang'], shield: ['item:shield'], heartitem: ['item:heart'], treesword: ['item:treesword'], friend: ['friend'], bigheart: ['up:heart'], strong: ['up:sword'], tough: ['up:tough'], feast: ['heart', 'item', 'star'], spell: ['spell'] };
 const TREASURE = list({ none: '➖ Nothing', hearts: '💖 Hearts', stars: '⭐ Stars', item: '🎲 Any special item', snowball: '❄️ Magic Snowball', bomb: '🍬 Bomb', boomerang: '🪃 Boomerang', shield: '🌟 Star Shield', heartitem: '💝 Christmas Heart', treesword: '🎄 Tree Sword', friend: '⛄ Snowman friend', bigheart: '❤️ Bigger heart', strong: '💪 Stronger weapon', tough: '🧱 Tougher elf', feast: '🎉 A feast!', spell: '🔮 A new spell' });

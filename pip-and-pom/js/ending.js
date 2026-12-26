@@ -13,13 +13,21 @@ import { add, candyCane } from '../../game/js/models.js';
 import { HEROES } from './config.js';
 import { heroModel, person, thing, chest } from './models.js';
 import { melt, Effects, Paint } from './build.js';
-import { sfx, music, say, hush } from './audio.js';
+import { again, FilmCats, Guests } from './filmcats.js';
+import { sfx, music, say, hush, loadVoices } from './audio.js';
 
 export const PARTY = 39, END = 46;
 const ramp = (t, a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 const mix = (a, b, k) => a + (b - a) * k;
 const CONFETTI = [0xff4b5c, 0xffc93c, 0x4be07a, 0x4da6ff, 0xc05cff, 0xffffff];
 // [start, camera from, camera to, look from, look to]
+// What he says, and what he is full of, changes every time you win again.
+const SAYS = {
+  beaten: [['No! Beaten! By little elves!', 'santa-1'], ['Oh no! Not you again!', 'santa-6'], ['Beaten! And I had a new plan and everything!', 'santa-7']],
+  back: [['I will return! When the snow falls again, I will rise again!', 'santa-3'], ['I will be back! With a much bigger hat!', 'santa-8'], ['I will be back! Right after my nap!', 'santa-9']],
+  stop: [['Wait. What are you doing? No! No! Not the candy canes!', 'santa-4'], ['Wait! Can we talk about this? Have a mince pie!', 'santa-10'], ['No! No! I have only just washed this coat!', 'santa-11']],
+};
+const BURST = [['box1', 'box2', 'box3', 'present'], ['bell', 'star', 'bauble', 'box2'], ['mint', 'heart', 'mint', 'box1'], ['snowball', 'hat', 'bigball', 'box3']];
 const SHOTS = [
   [0, [1.4, 4.2, 9.5], [0.5, 2.9, 7.6], [0, 1.6, 0], [0, 1.4, 0]],
   [3, [1.3, 1.5, 4.2], [0.7, 1.6, 3.5], [0, 1.9, 0], [0, 1.9, 0]],
@@ -37,19 +45,19 @@ const SHOTS = [
 ];
 
 export class Ending {
-  constructor(game, onEnd) {
-    this.game = game; this.onEnd = onEnd; this.t = 0; this.shake = 0; this.own = []; this.words = document.getElementById('film-text'); this.words.textContent = '';
+  constructor(game, onEnd, take = 0) {
+    this.game = game; this.onEnd = onEnd; this.take = take; this.t = 0; this.shake = 0; this.own = []; this.words = document.getElementById('film-text'); this.words.textContent = '';
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(40, 1, 0.1, 160); this.fx = new Effects(this.scene, [document.createElement('div')], () => []);
     this.buildStage();
     const S = this.santa = person('masterSanta'); this.paint = new Paint(S.root); this.scene.add(S.root); S.p.head.rotation.order = 'YXZ';
     this.eyes = [-1, 1].map(s => { const e = new T.Mesh(this.keep(new T.SphereGeometry(0.075, 12, 10)), this.keep(new T.MeshBasicMaterial({ color: 0xff2a1a }))); e.position.set(s * 0.115, 0.06, 0.29); S.p.head.add(e); return e; });
     this.elves = game.stats.map((s, i) => { const m = heroModel(i, HEROES[i].color, s.outfit); m.side = game.stats.length === 1 ? 0 : i ? 1 : -1; m.p.head.rotation.order = 'YXZ'; this.scene.add(m.root); return m; });
     this.hat = thing('hat'); this.hat.scale.setScalar(1.7); this.hat.visible = false; this.scene.add(this.hat);
-    this.gifts = Array.from({ length: 22 }, (_, i) => { const o = thing(['box1', 'box2', 'box3', 'present'][i % 4]), a = i * 2.4; o.visible = false; o.scale.setScalar(i % 3 ? 0.8 : 1.1); this.scene.add(o); return { o, x: Math.sin(a) * (3.4 + i % 5 * 0.7), z: Math.cos(a) * (3.4 + i % 5 * 0.7), up: 4 + i % 4, spin: i % 2 ? 7 : -6 }; });
+    this.gifts = Array.from({ length: 22 }, (_, i) => { const o = thing(again(BURST, take)[i % 4]), a = i * 2.4; o.visible = false; o.scale.setScalar(i % 3 ? 0.8 : 1.1); this.scene.add(o); return { o, x: Math.sin(a) * (3.4 + i % 5 * 0.7), z: Math.cos(a) * (3.4 + i % 5 * 0.7), up: 4 + i % 4, spin: i % 2 ? 7 : -6 }; });
     this.box = chest(true, true); this.box.root.visible = false; this.box.root.scale.setScalar(2);
     this.treats = Array.from({ length: 16 }, (_, i) => { const o = thing(['star', 'heart', 'bauble', 'mint', 'bell', 'present', 'key', 'hat'][i % 8]), a = (i / 15 - 0.5) * 3.4 + Math.sin(i * 9) * 0.1, far = 2.1 + i * 7 % 5 * 0.32; o.visible = false; o.scale.setScalar([0.85, 0.4, 0.85, 0.85, 0.85, 0.85, 0.85, 0.55][i % 8]); this.scene.add(o); return { o, x: Math.sin(a) * far, z: Math.cos(a) * far, late: i * 0.13, spin: i % 2 ? 9 : -8 }; });     // these fly out of the chest
     this.scene.add(this.box.root);
-    this.plan = this.events().sort((a, b) => a[0] - b[0]); this.pose();
+    this.cats = new FilmCats(this); this.guests = new Guests(this, take); this.plan = this.events().sort((a, b) => a[0] - b[0]); this.pose();
   }
   keep(x) { this.own.push(x); return x; }
 
@@ -75,14 +83,14 @@ export class Ending {
 
   // ------------------------------------------------------ sounds and sparks ---
   events() {
-    const talk = (at, long, words, file) => [[at, () => { say(file); this.words.textContent = words; this.talking = at + long; }], [at + long + 0.4, () => { this.words.textContent = ''; }]];
+    const talk = (at, long, words, file) => loadVoices([file]) || [[at, () => { say(file); this.words.textContent = words; this.talking = at + long; }], [at + long + 0.4, () => { this.words.textContent = ''; }]];
     const flash = at => [at, () => { this.bolt = 1; sfx('thunder'); this.shake = 0.25; }], S = () => this.santa.root.position, spark = (n, o) => this.fx.burst(S().x, S().y + 1.8, S().z, { n, spread: 0.7, life: 1.4, ...o });
     return [
       [0, () => { music(''); sfx('wind'); spark(50, { colors: CONFETTI, speed: 5, up: 5 }); }], [1.7, () => { sfx('thump'); this.shake = 0.3; }], [6, () => sfx('wind')], [8.1, () => { sfx('boom'); this.shake = 0.45; this.fx.burst(0, 0.2, -1.5, { n: 50, speed: 5, up: 2, spread: 1, size: 0.12 }); }], [9.1, () => sfx('good')],
-      ...talk(3.2, 3.5, 'No! Beaten! By little elves!', 'santa-1'), [10.2, () => sfx('intro')], flash(10.8),
+      ...talk(3.2, 3.5, ...again(SAYS.beaten, this.take)), [10.2, () => sfx('intro')], flash(10.8),
       ...talk(11.2, 5.3, 'Ho. Ho. Ho. You think this is the end?', 'santa-2'), [12.5, () => sfx('wind')], flash(16.1),
-      ...talk(16.4, 7.1, 'I will return! When the snow falls again, I will rise again!', 'santa-3'), [18, () => sfx('wind')], flash(21.4), flash(23),
-      [24, () => sfx('shield')], [25.3, () => sfx('item')], ...talk(27, 5, 'Wait. What are you doing? No! No! Not the candy canes!', 'santa-4'), ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => [25.9 + k * 0.55, () => sfx('land')]),
+      ...talk(16.4, 7.1, ...again(SAYS.back, this.take)), [18, () => sfx('wind')], flash(21.4), flash(23),
+      [24, () => sfx('shield')], [25.3, () => sfx('item')], ...talk(27, 5, ...again(SAYS.stop, this.take)), ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => [25.9 + k * 0.55, () => sfx('land')]),
       [32.5, () => sfx('dash')], [33.1, () => sfx('throw')],
       [34, () => { hush(); this.words.textContent = ''; sfx('hit'); sfx('boom'); this.game.whiteOut(); this.shake = 0.6; this.paint.flash(); spark(90, { colors: [0xffffff, 0xff3049, 0xffc93c], speed: 9, up: 6, size: 0.13 }); }], [34.4, () => sfx('squeal')],
       [35.9, () => { sfx('boom'); sfx('pop'); this.shake = 0.7; spark(240, { colors: CONFETTI, speed: 9, up: 9, size: 0.15, life: 2 }); }], [38.2, () => sfx('land')],
@@ -110,6 +118,7 @@ export class Ending {
       const ready = ramp(t, 25, 25.5) * (1 - back), lift = ramp(t, 32.8, 33.3), chop = ramp(t, 33.75, 34), up = glee ? -2.85 + Math.sin(t * 9 + i) * 0.25 : 0; q.armL.rotation.x = glee ? up : -0.4 * scared - go * step * 0.5 - lift * (1 - chop) * 2.4 * (1 - back); q.armR.rotation.x = glee ? up : mix(mix(-0.2 + go * step * 0.2, -1.1, ready), mix(-3, -0.7, chop), lift * (1 - back)); q.armL.rotation.z = 0.12 + (glee ? 0.25 : 0); q.armR.rotation.z = -0.12 - (glee ? 0.25 : 0); if (q.star) q.star.rotation.y = t * 2;
     });
 
+    this.cats.pose(t, this.elves, { scared: ramp(t, 10.8, 11.4) * (1 - ramp(t, 23.6, 24)), joy: party, back: 0.35 + 0.9 * party }); this.guests.pose(t, PARTY);
     const fall = ramp(t, 35.9, 38.2); this.hat.visible = t > 35.9; this.hat.position.set(Math.sin(fall * 11) * 1.2 * (1 - fall), 0.2 + (t < 36.5 ? (t - 35.9) * 5 + 2 : 5 * (1 - (t - 36.5) / 1.7)) * (t < 38.2 ? 1 : 0), Math.sin(fall * 7) * 0.5 * (1 - fall) - 2.4 * party); this.hat.rotation.set(0.1, t < 38.2 ? t * 2 : 0, Math.sin(fall * 11) * 0.5 * (1 - fall) + Math.sin(t * 14) * 0.25 * (1 - ramp(t, 38.2, 38.9)) * (t > 38.2 ? 1 : 0));
     this.gifts.forEach(g => { const k = Math.min(1, Math.max(0, (t - 35.9) / 1.3)); g.o.visible = k > 0; g.o.position.set(g.x * k, 1.8 * (1 - k) + g.up * 4 * k * (1 - k) + 0.05, g.z * k); g.o.rotation.set((1 - k) * g.spin, g.spin, 0); });
     const drop = Math.max(0, t - PARTY); this.box.root.visible = drop > 0; this.box.root.position.set(0, Math.max(0.08, 7 - drop * drop * 8.6), -0.6); this.box.p.lid.rotation.x = -1.9 * ramp(t, PARTY + 1.4, PARTY + 1.8);

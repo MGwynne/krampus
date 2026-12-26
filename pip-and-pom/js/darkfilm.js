@@ -14,11 +14,16 @@ import { heroModel, person, thing } from './models.js';
 import { vine, curl } from './creatures.js';
 import { melt, Effects, Paint, SWAY, swayTime } from './build.js';
 import { THEMES, paintRot } from './themes.js';
-import { sfx, music, say, hush } from './audio.js';
+import { again, FilmCats } from './filmcats.js';
+import { sfx, music, say, hush, loadVoices } from './audio.js';
 
 export const CHANGE = 14, FIGHT = 27.5;
 export const ramp = (t, a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a + (b - a) * k;
 const TEAL = 0x5cffd8, VIOLET = 0xb48cff, MOON = 0xf6ecc4, FIRE = 0xff7a2c;
+const SAYS = {                                                              // something else every time
+  hello: [['Surprise! It was me all along. Krampus!', 'krampus-2'], ['Surprise! Me again! Did you miss me?', 'krampus-8'], ['Ta da! It is always me! You never learn!', 'krampus-9']],
+  back: [['I always come back!', 'krampus-3'], ['This time I brought snacks!', 'krampus-10'], ['I really need a better hobby!', 'krampus-11']],
+};
 const SHOTS = [
   [0, [2.6, 2.6, 8.4], [1.4, 2.2, 6.6], [0, 1.7, 0], [0, 1.5, 0]],
   [3.4, [-1, 2.5, 4], [-0.5, 2.6, 3.3], [0, 2.5, 0], [0, 2.4, 0]],
@@ -31,17 +36,17 @@ const SHOTS = [
 ];
 
 export class DarkFilm {
-  constructor(game, onEnd) {
-    this.game = game; this.onEnd = onEnd; this.t = 0; this.shake = 0; this.bolt = 0; this.talking = 0; this.own = []; this.words = document.getElementById('film-text'); this.words.textContent = '';
+  constructor(game, onEnd, take = 0) {
+    this.game = game; this.onEnd = onEnd; this.take = take; this.t = 0; this.shake = 0; this.bolt = 0; this.talking = 0; this.own = []; this.words = document.getElementById('film-text'); this.words.textContent = '';
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(40, 1, 0.1, 160); this.fx = new Effects(this.scene, [document.createElement('div')], () => []); this.buildStage();
     this.elves = game.stats.map((s, i) => { const m = heroModel(i, HEROES[i].color, s.outfit); m.side = game.stats.length === 1 ? 0 : i ? 1 : -1; this.scene.add(m.root); return m; });
-    this.cast(); this.plan = this.events().sort((a, b) => a[0] - b[0]); this.pose();
+    this.cats = new FilmCats(this); this.cast(); this.plan = this.events().sort((a, b) => a[0] - b[0]); this.pose();
   }
   // Where the camera is, and when the film stops. finalfilm.js uses the same stage with its own.
   get shots() { return SHOTS; }
   get end() { return FIGHT; }
   cast() {
-    const W = this.whisper = person('nightwhisper'), K = this.krampus = person('krampus'); this.paints = [new Paint(W.root), new Paint(K.root)]; this.scene.add(W.root, K.root); K.root.visible = false;
+    const W = this.whisper = person('nightwhisper'), K = this.krampus = person('krampus'); this.paints = [new Paint(W.root), new Paint(K.root)]; this.scene.add(W.root, K.root); K.root.visible = false; const silly = again([null, 'bigstar', 'present', 'heart'], this.take); if (silly) { const o = thing(silly); o.position.set(0, silly === 'present' ? 0.3 : 0.62, 0); o.scale.setScalar(silly === 'heart' ? 0.8 : 1); K.p.head.add(o); }          // it was stuck to his head under the mask
     this.hat = thing('hat'); this.hat.scale.setScalar(1.25); this.hat.visible = false; this.scene.add(this.hat);
     this.shards = Array.from({ length: 12 }, (_, i) => { const m = new T.Mesh(this.keep(new T.SphereGeometry(0.12 + i % 3 * 0.05, 8, 6)), this.keep(new T.MeshBasicMaterial({ color: i % 4 ? MOON : VIOLET }))); m.visible = false; m.scale.z = 0.4; this.scene.add(m); const a = i * 0.524; return { m, x: Math.sin(a) * (2 + i % 3), y: 1 + i % 4, z: Math.cos(a) * (2 + i % 3) * 0.8 + 0.6 }; });
   }
@@ -61,13 +66,13 @@ export class DarkFilm {
     this.glow = new T.PointLight(VIOLET, 0, 16, 1.3); this.lamp = new T.PointLight(0xffc987, 9, 7, 1.4); s.add(this.sky, sun, rim, this.glow, this.lamp);
   }
   events() {
-    const talk = (at, long, words, file) => [[at, () => { say(file); this.words.textContent = words; this.talking = at + long; }], [at + long + 0.4, () => { this.words.textContent = ''; }]], flash = at => [at, () => { this.bolt = 1; sfx('thunder'); this.shake = 0.25; }], up = (y, o) => this.fx.burst(0, y, 0, { spread: 0.6, life: 1.3, ...o });
+    const talk = (at, long, words, file) => loadVoices([file]) || [[at, () => { say(file); this.words.textContent = words; this.talking = at + long; }], [at + long + 0.4, () => { this.words.textContent = ''; }]], flash = at => [at, () => { this.bolt = 1; sfx('thunder'); this.shake = 0.25; }], up = (y, o) => this.fx.burst(0, y, 0, { spread: 0.6, life: 1.3, ...o });
     return [
       [0, () => { music(''); sfx('wind'); }], [1.2, () => { sfx('thump'); this.shake = 0.25; }], [2.6, () => { sfx('ice'); up(2.6, { n: 14, colors: [MOON], speed: 3 }); }], ...talk(3.5, 3.1, 'You broke... my mask...', 'krampus-1'), [5.2, () => sfx('ice')],
       [7, () => { sfx('root'); sfx('whisper'); }], [8.4, () => sfx('wind')], flash(9.6), ...[10.6, 11.4, 12, 12.5, 12.9, 13.2, 13.5].map(a => [a, () => { sfx('thump'); this.paints[0].flash(); this.shake = 0.12 + (a - 10) * 0.05; up(3.3, { n: 14, colors: [VIOLET, FIRE, MOON], speed: 6 }); }]),
       [CHANGE, () => { sfx('boom'); sfx('roar'); this.game.whiteOut(); this.shake = 0.7; up(2.6, { n: 180, colors: [0x3a2a7a, VIOLET, FIRE, MOON, 0x3d2b38], speed: 9, up: 7, size: 0.15, life: 1.8 }); }], [15.3, () => { sfx('thump'); this.shake = 0.5; this.fx.burst(0, 0.1, 0, { n: 40, colors: [0x5a3f6b, FIRE], speed: 6, up: 2 }); }],
-      ...talk(16.9, 4.4, 'Surprise! It was me all along. Krampus!', 'krampus-2'), flash(18.6), [21.8, () => sfx('good')], [22.8, () => sfx('item')],
-      ...talk(23.7, 3.3, 'I always come back!', 'krampus-3'), flash(25.4), [FIGHT, () => this.onEnd()],
+      ...talk(16.9, 4.4, ...again(SAYS.hello, this.take)), flash(18.6), [21.8, () => sfx('good')], [22.8, () => sfx('item')],
+      ...talk(23.7, 3.3, ...again(SAYS.back, this.take)), flash(25.4), [FIGHT, () => this.onEnd()],
     ];
   }
   pose() {
@@ -83,7 +88,7 @@ export class DarkFilm {
       const { root: r, p: q, side } = e, scared = ramp(t, 9.4, 10) * (1 - ramp(t, 21.4, 21.9)), brave = ramp(t, 22.3, 22.8), back = ramp(t, CHANGE, 14.6) * (1 - ramp(t, 22, 23)); r.position.set(side * 0.95 + (side ? 0 : 0.4), Math.abs(Math.sin(t * 22)) * 0.04 * scared, 5 + back * 0.7); r.rotation.set(0, Math.PI - side * 0.15, 0);
       q.head.rotation.x = -0.32 * scared - 0.1; q.head.rotation.y = side * 0.7 * ramp(t, 21.6, 22) * (1 - ramp(t, 22.4, 22.7)); q.body.rotation.x = -0.14 * scared + 0.12 * brave; q.armL.rotation.x = -1.3 * scared - 0.3 * brave; q.armR.rotation.x = mix(-1.3 * scared, -2.5, brave); q.armL.rotation.z = 0.12; q.armR.rotation.z = -0.12; q.cape.rotation.x = 0.15 + scared * 0.5 + Math.sin(t * 6 + i) * 0.08; if (q.star) q.star.rotation.y = t * 2;
     });
-    this.glow.color.set(t < CHANGE ? VIOLET : FIRE); this.glow.intensity = up * 12 * (t < CHANGE ? 1 + twist : 0.9) + Math.sin(t * 13) * 2 * up; this.glow.position.set(0, 1.6, 2); this.lamp.position.set(0, 2, 5.6);
+    this.cats.pose(t, this.elves, { scared: ramp(t, 9.4, 10) * (1 - ramp(t, 21.4, 21.9)) }); this.glow.color.set(t < CHANGE ? VIOLET : FIRE); this.glow.intensity = up * 12 * (t < CHANGE ? 1 + twist : 0.9) + Math.sin(t * 13) * 2 * up; this.glow.position.set(0, 1.6, 2); this.lamp.position.set(0, 2, 5.6);
   }
   step(dt) {
     this.t += dt; swayTime.value += dt * (1 + 3 * ramp(this.t, 9, 13)); while (this.plan.length && this.plan[0][0] <= this.t) this.plan.shift()[1](); if (this.over) return;
