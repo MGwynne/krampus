@@ -93,6 +93,11 @@ const SOUNDS = {
   root: () => { noise(0.3, 0.28, 520); tone(70, 190, 0.22, 0.24, 'triangle'); },
   whisper: () => { for (let i = 0; i < 4; i++) noise(0.22, 0.07, 2600 + (i % 2) * 1300, 'bandpass', i * 0.17); tone(330, 311, 0.8, 0.025, 'sine'); },
   portal: () => { tone(90, 520, 1.1, 0.16, 'sine'); tone(95, 780, 1.1, 0.08, 'triangle'); noise(1, 0.12, 900, 'bandpass'); },
+  bzzt: () => { for (let i = 0; i < 5; i++) tone(90 + i % 3 * 340, 80 + i % 2 * 500, 0.05, 0.09, 'square', i * 0.05); noise(0.22, 0.1, 3400, 'highpass'); },
+  coin: () => notes([988, 1319], 0.08, 0.3, 0.12, 'square'),
+  charge: () => { tone(120, 900, 1, 0.07, 'sawtooth'); },
+  laser: () => { tone(1400, 120, 0.25, 0.14, 'sawtooth'); },
+  off: () => notes([784, 622, 415, 466], 0.24, 0.4, 0.14, 'triangle'),
   menu: () => tone(660, 720, 0.06, 0.07, 'triangle'),
   magic: () => { tone(300, 1200, 0.3, 0.12, 'sine'); tone(310, 900, 0.3, 0.08, 'sawtooth'); },
 };
@@ -130,6 +135,8 @@ const JOY = 'D5:2 C#5:1.5 B4:0.5 A4:3 G4 F#4:2 E4:2 D4:3 A4 B4:3 B4 C#5:3 C#5 D5
 // Not a carol: a slow, creeping tune made up for the Tanglewood.
 const CREEP = 'D4:1.5 F4:0.5 E4 A3 C4:1.5 Bb3:0.5 A3:2 D4 E4 F4 G#4 A4:3 -:1 Bb4:1.5 A4:0.5 F4 D4 E4:1.5 F4:0.5 C#4:2 D4 A3 F4 E4 D4:3 -:1';
 const SONGS = {
+  // Jingle Bells, but somebody has dropped it
+  glitch:  { tune: parse(JINGLE.replace(/B4/g, 'Bb4').replace(/E5/g, 'Eb5').replace(/A4/g, 'G#4')), bass: parse('G2:0.5 G3:0.5 G2:0.5 G3:0.5 G2:0.5 G3:0.5 F2:0.5 F3:0.5 Eb2:0.5 Eb3:0.5 Eb2:0.5 Eb3:0.5 D2:0.5 D3:0.5 D2:0.5 F#3:0.5'), beat: 0.24, wave: 'square' },
   dark:    { tune: parse(CREEP), bass: parse('D2:2 D3 A2 Bb2:2 A2:2 D2:2 F2 G#2 A2:4 G2:2 D2:2 A2:2 A2:2 D2:2 A2:2 D2:4'), beat: 0.42, wave: 'triangle' },
   title:   { tune: parse(JINGLE), bass: parse('G2 D3 G2 D3 G2 D3 G2 D3 C3 G3 G2 D3 A2 E3 D3 D3 G2 D3 G2 D3 G2 D3 G2 D3 C3 G3 G2 D3 D3 A2 G2 G2'.replace(/(\S+)/g, '$1:2')), beat: 0.27, wave: 'triangle' },
   dungeon: { tune: parse(HALLS), bass: parse('F2 C3 F3 C3 F2 C3 F3 C3 C3 F3 C3 E3 F2 C3 F2:2'), beat: 0.34, wave: 'triangle' },

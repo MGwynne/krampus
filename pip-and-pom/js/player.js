@@ -62,11 +62,12 @@ export class Player {
     if (this.down) { this.updateDown(dt, input); return; } this.role?.step?.(this, dt);
     const turn = this.dizzy > 0 ? -1 : 1, go = brain ? (brain.step(dt), brain.want?.map(n => n * turn)) : this.first ? steer(this, input.held, dt, turn) : null, dir = brain || this.first ? go : input.dir, v = go || (dir ? DIR[dir].map(n => n * turn) : [0, 0]), icy = game.world.icy(this.x, this.z);
     // On ice you speed up and stop slowly. Everywhere else it is instant.
-    const grip = icy ? (this.outfit === 'explorer' ? 11 : 3.2) : 60, k = Math.min(1, grip * dt); this.vx += (v[0] * this.speed - this.vx) * k; this.vz += (v[1] * this.speed - this.vz) * k;
+    const grip = icy ? (this.outfit === 'explorer' ? 11 : this.outfit === 'sock' ? 60 : 3.2) : 60, k = Math.min(1, grip * dt); this.vx += (v[0] * this.speed - this.vx) * k; this.vz += (v[1] * this.speed - this.vz) * k;
     if (dir && (brain || !this.first) && this.swing <= 0) this.angle = this.first ? turnTo(this.angle, Math.atan2(v[0], v[1]), dt * 6) : Math.atan2(v[0], v[1]);
     this.moving = !!dir;
     let dx = this.vx * dt, dz = this.vz * dt;
     if (this.dash > 0) { this.dash -= dt; const f = OUTFITS.reindeer.dashSpeed; dx = Math.sin(this.angle) * f * dt; dz = Math.cos(this.angle) * f * dt; for (const e of game.enemies) if (!e.isBoss && Math.hypot(e.x - this.x, e.z - this.z) < e.radius + 0.8 && !this.bumped.has(e)) { this.bumped.add(e); e.hurt(5, 'dash', this.x, this.z, 11); } game.fx.burst(this.x, 0.2, this.z, { n: 2, colors: [0xffffff, 0xffe27a], speed: 1, up: 1 }); }
+    const belt = game.world.belt(this.x, this.z); if (belt && !this.down) { dx += belt[0] * dt; dz += belt[1] * dt; }                      // a conveyor belt takes you along
     dx += this.pushX * dt; dz += this.pushZ * dt; this.pushX *= 0.84; this.pushZ *= 0.84;
     game.puzzle?.push?.(this, dx, dz, dt);
     game.world.move(this, dx, dz);
@@ -99,8 +100,17 @@ export class Player {
     const { game } = this, o = OUTFITS.krampus; sfx('spin'); sfx('growl'); game.fx.ring(this.x, this.z, o.range, 0xff5a1f, 0.35); for (let i = 0; i < 12; i++) { const a = i * 0.524; game.fx.burst(this.x + Math.sin(a) * o.range * 0.85, 0.7, this.z + Math.cos(a) * o.range * 0.85, { n: 3, colors: [0xc0c8d4, 0xff7a2f, 0x8a4fd1], speed: 1.6, up: 2 }); }
     for (const e of [...game.enemies]) if (e.state !== 'dying' && Math.hypot(e.x - this.x, e.z - this.z) < o.range + e.radius) e.hurt(this.s.sword * this.might * o.damage, 'item', this.x, this.z, 9);
   }
+  // The Glitch Suit: a copy of you jumps out. It runs from baddie to baddie for a while, and nobody can hurt it.
+  copy() {
+    const { game } = this, o = OUTFITS.glitch, { root, p } = heroModel(this.i, HEROES[this.i].color, 'glitch'), C = [0x39f3ff, 0xff3fd0, 0xffffff]; let x = this.x, z = this.z, wait = 0.15, n = 0; sfx('bzzt'); game.fx.burst(x, 0.8, z, { n: 24, colors: C, speed: 4 }); game.fx.text(x, 2.1, z, 'Copy!', 'xp');
+    game.fx.play(root, o.time, (k, dt) => {
+      if ((wait -= dt || 1 / 60) <= 0) { wait = 0.5; const e = game.enemies.filter(q => q.state !== 'dying' && q.state !== 'sleep' && q.room === this.room).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]; if (e) { const a = ++n * 2.1; game.fx.burst(x, 0.8, z, { n: 6, colors: C, speed: 2 }); x = e.x + Math.sin(a) * (e.radius + 0.55); z = e.z + Math.cos(a) * (e.radius + 0.55); root.rotation.y = a + Math.PI; e.hurt(this.s.sword * this.might * o.hit, 'item', x, z, 3); sfx('swing'); } }
+      root.position.set(x + (Math.random() < 0.12 ? (Math.random() - 0.5) * 0.4 : 0), 0, z); p.armR.rotation.x = -2.6 + (0.5 - wait) * 5; root.scale.setScalar(k > 0.92 ? Math.max(0.01, (1 - k) * 12) : 1);
+    });
+  }
   attack() {
     if (this.role) { this.role.attack(this); return; }
+    if (this.outfit === 'glitch' && (this.copies = (this.copies || 0) + 1) % OUTFITS.glitch.every === 0) this.copy();
     if (this.outfit === 'krampus' && (this.chains = (this.chains || 0) + 1) % OUTFITS.krampus.every === 0) this.chain();
     if (this.arms && !(this.tree > 0)) { useWeapon(this); return; }
     this.swingWait = PLAYER.swordWait; this.swing = 0.2; this.flip = !this.flip; sfx('swing');

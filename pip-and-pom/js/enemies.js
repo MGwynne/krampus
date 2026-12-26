@@ -11,8 +11,9 @@ import { dist, angleTo, turnTo, inside } from '../../game/js/actor.js';
 import { sfx } from './audio.js';
 
 const COLORS = { santa: [0xe2273b, 0xffffff], elf: [0x8a4fd1, 0xffc93c], snowman: [0xffffff, 0xbfe4ff], tree: [0x1f9a4c, 0xffc93c], gift: [0x8c4fd1, 0xffc93c], card: [0xfff6e0, 0xe2273b], thorn: [0x5c4658, 0xb3202f], puff: [0x3d1c30, 0xb3202f], dream: [0xc9bfa6, 0xb3202f] };
-const RADIUS = { santa: 0.42, elf: 0.38, snowman: 0.45, tree: 0.48, gift: 0.42, card: 0.4, thorn: 0.4, puff: 0.42, dream: 0.4 };
+const JUMPS = ['pounce', 'roll'], RADIUS = { santa: 0.42, elf: 0.38, snowman: 0.45, tree: 0.48, gift: 0.42, card: 0.4, thorn: 0.4, puff: 0.42, dream: 0.4 };
 
+export const KINDS = {};                                 // the ones that are not like the others: see glitch.js
 export class Enemy {
   constructor(game, type, x, z, room, cfg = MINIONS[type]) {
     const m = game.mode; cfg = { ...cfg, hp: Math.round(cfg.hp * m.hp), damage: Math.max(1, Math.round(cfg.damage * m.damage)), speed: cfg.speed * m.speed, windup: cfg.windup * m.windup, rest: cfg.rest * m.rest, xp: Math.round((cfg.xp || 0) * (m.xp || 1)) };      // easy, normal, hard or extreme
@@ -36,17 +37,20 @@ export class Enemy {
   think(dt, who) {
     const { cfg } = this;
     if (this.state === 'leap') {                                                          // in the air, from here to the marked spot
-      const k = Math.min(1, this.t / 0.38), l = this.leap; this.y = Math.sin(k * Math.PI) * 1.1; const x = l.x + (this.shape.x - l.x) * k, z = l.z + (this.shape.z - l.z) * k; if (!this.game.world.blocked(x, z, this.radius * 0.9)) { this.x = x; this.z = z; }
-      if (k === 1) { this.y = 0; this.game.strike(this.shape, cfg.damage, this); sfx('land'); this.game.fx.ring(this.x, this.z, cfg.blast, 0xffffff); this.game.fx.burst(this.x, 0.1, this.z, { n: 8, colors: this.colors, speed: 3, up: 2 }); this.set('rest'); } return;
+      const k = Math.min(1, this.t / 0.38), l = this.leap; this.y = cfg.brain === 'roll' ? 0 : Math.sin(k * Math.PI) * 1.1; const x = l.x + (l.to.x - l.x) * k, z = l.z + (l.to.z - l.z) * k; if (!this.game.world.blocked(x, z, this.radius * 0.9)) { this.x = x; this.z = z; }
+      if (k === 1) { this.y = 0; this.game.strike(this.shape, cfg.damage, this); sfx('land'); this.game.fx.ring(this.x, this.z, cfg.blast || 0.8, 0xffffff); this.game.fx.burst(this.x, 0.1, this.z, { n: 8, colors: this.colors, speed: 3, up: 2 }); this.set('rest'); } return;
     }
     if (this.state === 'rest') { if (this.t > cfg.rest) this.set('walk'); return; }
-    if (this.state === 'windup') { if (cfg.brain !== 'spin' && cfg.brain !== 'pounce' && who && this.t < this.time * 0.5 && cfg.brain === 'shoot') this.angle = turnTo(this.angle, angleTo(this, who), dt * 8); if (this.t >= this.time) { this.act(who); this.set(cfg.brain === 'pounce' ? 'leap' : 'rest'); } return; }
+    if (this.state === 'windup') { if (!JUMPS.includes(cfg.brain) && cfg.brain !== 'spin' && who && this.t < this.time * 0.5 && cfg.brain === 'shoot') this.angle = turnTo(this.angle, angleTo(this, who), dt * 8); if (this.t >= this.time) { this.act(who); this.set(JUMPS.includes(cfg.brain) ? 'leap' : 'rest'); } return; }
     if (!who) { this.moving = false; return; }
-    const d = dist(this, who), far = cfg.brain === 'pounce' ? cfg.leap * 0.85 : cfg.brain === 'swing' ? 0.95 + this.radius : cfg.brain === 'spin' ? cfg.blast * 0.75 : 5.2;
-    if (['swing', 'spin', 'pounce'].includes(cfg.brain)) { if (d > far) this.go(angleTo(this, who), cfg.speed, dt); else if (this.wait <= 0) this.windup(who); }
+    const d = dist(this, who), far = JUMPS.includes(cfg.brain) ? cfg.leap * 0.85 : cfg.brain === 'swing' ? 0.95 + this.radius : cfg.brain === 'spin' ? cfg.blast * 0.75 : 5.2;
+    if (['swing', 'spin', 'pounce', 'roll'].includes(cfg.brain)) { if (d > far) this.go(angleTo(this, who), cfg.speed, dt); else if (this.wait <= 0) this.windup(who); }
     else { if (d > far) this.go(angleTo(this, who), cfg.speed, dt); else if (d < 2.6) this.go(angleTo(who, this), cfg.speed, dt); else if (cfg.circles) this.go(angleTo(this, who) + 1.5, cfg.speed * 0.8, dt); else this.angle = turnTo(this.angle, angleTo(this, who), dt * 6); if (d < 7.5 && this.wait <= 0) this.windup(who); }
   }
   go(angle, speed, dt) {
+    if (this.cfg.lag) {                                                                       // a bad connection: it stands still, and then it is suddenly closer. It is a ghost, so it goes through everything but the outside walls
+      this.angle = angle; if ((this.late = (this.late || 0) + dt) < this.cfg.lag) return; this.late = 0; const puff = () => this.game.fx.burst(this.x, 0.8, this.z, { n: 8, colors: this.colors, speed: 2 }); puff(); const who = this.target, far = Math.min(speed * this.cfg.lag, who ? Math.max(0.3, dist(this, who) - 1) : 9) / 6; for (let i = 0; i < 6; i++) this.game.world.move(this, Math.sin(angle) * far, Math.cos(angle) * far, true); puff(); return;
+    }
     this.moving = true; this.angle = turnTo(this.angle, angle, dt * 8);
     if (this.sideTime > 0) { this.sideTime -= dt; angle += this.side * 1.4; }                 // go round something
     if (this.game.world.move(this, Math.sin(angle) * speed * dt, Math.cos(angle) * speed * dt) && !(this.sideTime > 0)) { this.side = Math.random() < 0.5 ? -1 : 1; this.sideTime = 0.6; }
@@ -56,14 +60,15 @@ export class Enemy {
     const { cfg } = this; this.set('windup'); this.time = cfg.windup; this.angle = angleTo(this, who); const reach = this.radius + 0.6;
     if (cfg.brain === 'swing') this.shape = { x: this.x + Math.sin(this.angle) * reach, z: this.z + Math.cos(this.angle) * reach, r: 0.75 * Math.max(0.8, this.size) };
     else if (cfg.brain === 'pounce') { const d = Math.min(dist(this, who), cfg.leap, this.game.world.reach(this.x, this.z, this.angle, this.radius, cfg.leap)); this.shape = { x: this.x + Math.sin(this.angle) * d, z: this.z + Math.cos(this.angle) * d, r: cfg.blast }; }
+    else if (cfg.brain === 'roll') { const d = this.game.world.reach(this.x, this.z, this.angle, this.radius, cfg.leap); this.shape = { x: this.x, z: this.z, angle: this.angle, length: d + this.radius, width: 1, to: { x: this.x + Math.sin(this.angle) * d, z: this.z + Math.cos(this.angle) * d } }; }
     else if (cfg.brain === 'spin') this.shape = { x: this.x, z: this.z, r: cfg.blast };
     else { this.shape = null; return; }
-    this.warning = this.game.fx.warn(this.shape, this.time); this.game.dangers.push({ s: this.shape, end: this.game.clock + this.time + (cfg.brain === 'pounce' ? 0.38 : 0), by: this });
+    this.warning = this.game.fx.warn(this.shape, this.time); this.game.dangers.push({ s: this.shape, end: this.game.clock + this.time + (JUMPS.includes(cfg.brain) ? 0.38 : 0), by: this });
   }
   cancel() { this.warning?.remove(); this.warning = null; this.game.dangers = this.game.dangers.filter(d => d.by !== this); this.y = 0; if (['windup', 'leap'].includes(this.state)) this.set('rest'); }
   act(who) {
     const { cfg, game } = this; this.warning = null; this.wait = 0.2;
-    if (cfg.brain === 'pounce') { this.leap = { x: this.x, z: this.z }; sfx(cfg.family === 'thorn' ? 'bark' : 'dash'); }
+    if (JUMPS.includes(cfg.brain)) { this.leap = { x: this.x, z: this.z, to: this.shape.to || this.shape }; sfx(cfg.family === 'thorn' ? 'bark' : 'dash'); }
     if (cfg.brain === 'swing') { game.strike(this.shape, cfg.damage, this); sfx('swing'); }
     if (cfg.brain === 'spin') { game.strike(this.shape, cfg.damage, this); sfx('spin'); this.spin = 1; game.fx.burst(this.x, 0.5, this.z, { n: 26, colors: [0x5fae35, 0x9bd35a], speed: 7, up: 2, size: 0.07 }); }
     if (cfg.brain === 'lob' && who) for (let i = 0; i <= game.mode.shots; i++) { const a = Math.random() * 6.283, miss = i ? 2 : 0; game.items.lob({ from: this, to: { x: who.x + Math.sin(a) * miss, z: who.z + Math.cos(a) * miss }, model: cfg.what, r: cfg.blast, damage: cfg.damage, snow: cfg.snow, ice: cfg.ice, time: 1.15 }); }
@@ -98,9 +103,9 @@ export class Enemy {
     p.body.rotation.x = wind ? -0.2 * wind : hit ? 0.35 : 0; p.body.rotation.z = this.moving ? s * 0.08 : 0; p.body.position.y = this.moving ? Math.abs(Math.cos(this.walk)) * 0.08 : 0;
     if (state === 'sleep') { p.body.rotation.x = 0.12 + s * 0.04; p.head.rotation.x = 0.25; if (p.armL) p.armL.rotation.x = p.armR.rotation.x = 0; } else p.head.rotation.x = 0;
     if (this.type === 'giftHop') { if (state === 'sleep') { p.head.rotation.x = 0; p.body.rotation.x = 0; p.body.position.y = -0.18; } else { p.head.rotation.x = -(wind ? 0.9 * wind : this.moving ? 0.25 + s * 0.2 : 0.2); p.body.position.y = this.moving ? Math.abs(s) * 0.22 : 0; } }      // asleep, it is only a present
-    if (p.legs && wind) { p.body.position.y = -0.12 * wind; if (p.jaw) p.jaw.rotation.x = 0.6 * wind; } if (p.tail) p.tail.rotation.z = Math.sin(this.walk * 1.5) * 0.3; if (['card', 'dream'].includes(this.cfg.family)) p.body.position.y = 0.12 + Math.sin(this.walk * 0.9) * 0.09;
+    if (p.legs && wind) { p.body.position.y = -0.12 * wind; if (p.jaw) p.jaw.rotation.x = 0.6 * wind; } if (p.tail) p.tail.rotation.z = Math.sin(this.walk * 1.5) * 0.3; if ((this.cfg.floats || ['card', 'dream'].includes(this.cfg.family))) p.body.position.y = 0.12 + Math.sin(this.walk * 0.9) * 0.09;
     if (this.spin > 0) { this.spin -= dt * 2.2; p.body.rotation.y = this.spin * 12; } else p.body.rotation.y = 0;
-    if (p.star) p.star.rotation.y += dt * (wind ? 14 : 1.5);
+    if (p.star) p.star.rotation.y += dt * (wind || state === 'leap' ? 14 : 1.5);
   }
 }
 export { inside };

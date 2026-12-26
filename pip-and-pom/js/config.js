@@ -30,7 +30,7 @@ export const xpFor = level => 100 + 150 * (level - 1) + 12 * Math.max(0, level -
 
 // The usual level on each floor, the first time you play. Play again with a higher level, and the baddies are stronger too:
 // see growth() in game/js/stronger.js. On a floor you have never finished you may be a few levels ahead before that starts.
-export const USUAL = [1, 2, 4, 6, 9, 11, 14, 17], SPARE = 5;
+export const USUAL = [1, 2, 4, 6, 9, 11, 14, 17, 19, 21, 23, 25, 27], SPARE = 5;
 
 export const ITEMS = {
   snowball: { name: 'Magic Snowball', text: 'Throw it at them!', icon: '❄️', wait: 3, damage: 22 },
@@ -92,11 +92,18 @@ export const OUTFITS = {
   moth: { name: 'Moon Moth', text: 'You are faster', icon: '🦋', speed: 1.15 },
   owl: { name: 'Night Owl', text: 'Nobody can make you dizzy', icon: '🦉' },
   krampus: { name: 'Krampus Suit', text: 'Everything hits harder! Your chain spins on every 4th swing', icon: '😈', sword: 1.5, power: 1.5, every: 4, range: 2.4, damage: 0.8 },
+  // Only in the glitch world
+  robot: { name: 'Robot Suit', text: 'Items and magic hit harder, and items are ready much sooner. Beep!', icon: '🤖', itemWait: 0.6, power: 1.3 },
+  sock: { name: 'Sock Champion', text: 'So cosy! Hearts help much more, and you never slip', icon: '🧦', heal: 1.8, speed: 1.05 },
+  jet: { name: 'Rocket Boots', text: 'Whoosh! Nobody is as fast as you', icon: '🚀', speed: 1.25 },
+  arcade: { name: 'High Score', text: 'You hit harder, and get more stars', icon: '🕹️', sword: 1.3, xp: 1.3 },
+  glitch: { name: 'Glitch Suit', text: 'Hits hard! Every 5th swing, a copy of you jumps out and fights too', icon: '👾', sword: 1.45, every: 5, time: 4, hit: 0.7 },
   santa: { name: 'Santa Suit', text: 'You get more stars', icon: '🎅', xp: 1.25 },          // from the real Santa: see sack.js
 };
 export const OUTFIT_ORDER = ['explorer', 'master', 'reindeer', 'snowman', 'ginger', 'guardian'];
 export const AGAIN_ORDER = ['toy', 'pirate', 'clock', 'frost', 'dragon', 'unicorn'];           // in the same chests as the ones above, after you have won
 export const DARK_ORDER = ['lantern', 'mushroom', 'bramble', 'moth', 'owl', 'krampus'];
+export const GLITCH_ORDER = ['robot', 'sock', 'jet', 'arcade', 'glitch'];
 export const GAME_ORDER = ['santa'];                                                           // won in the extra games
 
 // brain: swing = walk up and hit, lob = throw something that lands on a marked spot,
@@ -124,6 +131,17 @@ export const MINIONS = {
   thornhound: { family: 'thorn', brain: 'pounce', hp: 62, damage: 11, speed: 2.7, windup: 0.75, rest: 1.2, xp: 24, blast: 1.25, leap: 4.2, size: 1.35, splits: 'thornpup' },
   sporecap: { family: 'puff', brain: 'lob', hp: 46, damage: 9, speed: 1.1, windup: 0.7, rest: 2.2, xp: 20, what: 'spore', blast: 1.4 },
   dreamling: { family: 'dream', brain: 'shoot', hp: 48, damage: 8, speed: 2, windup: 0.9, rest: 1.9, xp: 24, what: 'moonbeam', shotSpeed: 5, circles: true, dizzy: true },
+  // the glitch world. roll = rushes along a marked line. lag = stands still, and is suddenly closer. Their looks are in glitch.js.
+  robotElf: { family: 'robot', brain: 'swing', hp: 95, damage: 14, speed: 2.5, windup: 0.7, rest: 1.1, xp: 26, radius: 0.4, colors: [0xb9c4d6, 0x39f3ff] },
+  sockBot: { family: 'robot', brain: 'lob', hp: 85, damage: 12, speed: 1.6, windup: 0.6, rest: 2.1, xp: 26, radius: 0.4, what: 'sock', blast: 1.3, colors: [0xe06a2a, 0xffffff] },
+  loader: { family: 'wheel', brain: 'roll', hp: 80, damage: 14, speed: 2, windup: 0.85, rest: 1.4, xp: 26, radius: 0.45, leap: 6, colors: [0x39f3ff, 0x2f9fd0] },
+  bug: { family: 'bug', brain: 'pounce', hp: 100, damage: 15, speed: 2.8, windup: 0.7, rest: 1.1, xp: 28, radius: 0.45, blast: 1.15, leap: 3.8, splits: 'miniBug', colors: [0x7a2fd0, 0x39f3ff] },
+  miniBug: { family: 'bug', brain: 'pounce', hp: 34, damage: 9, speed: 3.2, windup: 0.6, rest: 1, xp: 9, radius: 0.3, size: 0.6, blast: 0.85, leap: 3, colors: [0x7a2fd0, 0xff3fd0] },
+  popup: { family: 'popup', brain: 'shoot', hp: 95, damage: 12, speed: 1.9, windup: 0.8, rest: 1.9, xp: 28, radius: 0.5, what: 'errorbox', shotSpeed: 5.5, blocks: 0.4, colors: [0xdfe4f2, 0x2f6bff] },
+  lagGhost: { family: 'lag', brain: 'swing', hp: 95, damage: 16, speed: 2.4, windup: 0.75, rest: 1.1, xp: 30, radius: 0.42, lag: 0.8, floats: true, colors: [0x8a7bff, 0x39f3ff, 0xff3fd0] },
+  cursor: { family: 'cursor', brain: 'pounce', hp: 90, damage: 16, speed: 2.6, windup: 0.8, rest: 1.3, xp: 30, radius: 0.4, blast: 1.1, leap: 5.5, floats: true, colors: [0xffffff, 0x171230] },
+  invader: { family: 'invader', brain: 'shoot', hp: 85, damage: 12, speed: 2.4, windup: 0.75, rest: 1.6, xp: 30, radius: 0.45, what: 'pixel', shotSpeed: 6, fan: 2, circles: true, floats: true, colors: [0x4dffb0, 0xffffff] },
+  snake: { family: 'snake', brain: 'snake', hp: 480, damage: 15, speed: 2.4, windup: 1, rest: 1, xp: 90, radius: 0.5, colors: [0x4be07a, 0xe2273b] },
 };
 
 export const BOSSES = {
@@ -136,7 +154,12 @@ export const BOSSES = {
   mamaBramble: { name: 'Mama Bramble', hp: 520, xp: 250, radius: 1.15, speed: 1.5, damage: 14, phases: 2, change: ['Mama Bramble is furious!', 'She can dig under the ground!'] },
   nightwhisper: { name: 'The Nightwhisper', hp: 600, xp: 300, radius: 1.1, speed: 1.7, damage: 14, phases: 2, change: ['The Nightwhisper found a hat!', 'Ho ho... oh no.'], dizzy: true },
   krampus: { name: 'Krampus', hp: 560, xp: 400, radius: 1, speed: 2.2, damage: 15, phases: 2, change: ['Krampus is really cross!', 'The last bit. You can do it!'] },
+  foreman: { name: 'Robo-Foreman', hp: 1250, xp: 300, radius: 1, speed: 1.8, damage: 19, colors: [0xe09a1c, 0xb9c4d6] },
+  washer: { name: 'The Sock Machine', hp: 1450, xp: 330, radius: 1.05, speed: 1.6, damage: 19, colors: [0xf3f6fc, 0xe2273b] },
+  santa2: { name: 'Santa 2.0', hp: 1900, xp: 400, radius: 1.05, speed: 1.9, damage: 20, phases: 2, change: ['Santa 2.0 is now Santa 2.1!', 'New: rocket boots. Still no presents, only socks.'], colors: [0xe2273b, 0x39f3ff] },
+  kingPixel: { name: 'King Pixel', hp: 1750, xp: 420, radius: 1.15, speed: 2, damage: 20, colors: [0xff3fd0, 0xffc93c] },
+  gameOver: { name: 'GAME OVER', hp: 2700, xp: 600, radius: 1.05, speed: 1.9, damage: 21, phases: 3, change: ['LEVEL 2!', 'It says: "That was only the easy bit!"'], change2: ['CONTINUE? 3... 2... 1...', 'It put another coin in!'], colors: [0x39f3ff, 0xff3fd0] },
 };
 
 export const ROOM_CHEST_CHANCE = 0.45, HEART_DROP = { chance: 0.22, heal: 12 }, ROOM_CLEAR_HEAL = 15, STAR_XP = 30;
-export const TENDRILS = { every: 4.5, damage: 7, r: 0.95, warn: 1.3 }, STORM = { damage: 8, r: 1.1, warn: 1.2 }, DIZZY = 1.7;
+export const TENDRILS = { every: 4.5, damage: 7, r: 0.95, warn: 1.3 }, STORM = { damage: 8, r: 1.1, warn: 1.2 }, BLOCKS = { damage: 12, r: 1.2, warn: 1.3 }, DIZZY = 1.7;

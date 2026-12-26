@@ -85,9 +85,9 @@ const PUZZLES = {
   },
   // Floor 5: three stars are asleep in different rooms. Touch them to wake them.
   stars: class extends Puzzle {
-    setup() { this.stars = this.world.marksOf('*').map(m => { const s = { ...m, lit: false, obj: this.put(thing('dullstar'), m.x, m.z, 0.7) }; this.world.bumpers.push({ x: m.x, z: m.z, r: 0.35 }); this.game.addThing({ x: m.x, z: m.z, range: 1.6, label: () => s.lit ? '' : 'Wake up!', use: () => { s.lit = true; s.obj.visible = false; s.obj = this.put(thing('bigstar'), m.x, m.z, 0.7); sfx('solve'); this.game.fx.explosion(m.x, m.z, 1.2, [0xffe27a, 0xffffff, 0xffc93c]); const left = this.stars.filter(q => !q.lit).length; if (left) this.game.hud.toastAll(`A star woke up! ${left} more to find.`); else this.solve(); } }); return s; }); }
+    setup() { const look = this.cfg.look || ['dullstar', 'bigstar']; this.stars = this.world.marksOf('*').map(m => { const s = { ...m, lit: false, obj: this.put(thing(look[0]), m.x, m.z, 0.7) }; this.world.bumpers.push({ x: m.x, z: m.z, r: 0.35 }); this.game.addThing({ x: m.x, z: m.z, range: 1.6, label: () => s.lit ? '' : this.cfg.label || 'Wake up!', use: () => { s.lit = true; s.obj.visible = false; s.obj = this.put(thing(look[1]), m.x, m.z, 0.7); if (look[2]) this.game.fx.text(m.x, 2.4, m.z, look[2], 'xp'); sfx('solve'); this.game.fx.explosion(m.x, m.z, 1.2, [0xffe27a, 0xffffff, 0xffc93c]); const left = this.stars.filter(q => !q.lit).length; if (left) this.game.hud.toastAll(this.cfg.look ? `${left} more to find.` : `A star woke up! ${left} more to find.`); else this.solve(); } }); return s; }); }
     update(dt) { for (const s of this.stars) { s.obj.rotation.y += dt * (s.lit ? 2.5 : 0.5); s.obj.position.y = (s.lit ? 1.5 : 0.7) + Math.sin(this.world.time * 2 + s.x) * 0.1; } }
     next(p) { return this.stars.filter(s => !s.lit).sort((a, b) => (b.room === p.room) - (a.room === p.room))[0]; }
-    icons() { return this.stars.map(s => s.lit ? '⭐' : '💤').join(''); }
+    icons() { return this.stars.map(s => (this.cfg.icons || ['⭐', '💤'])[s.lit ? 0 : 1]).join(''); }
   },
 };

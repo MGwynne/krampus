@@ -25,7 +25,7 @@ function climbing(g, t, L, door, high, seed) {
   if (door) for (let i = 0; i < 5; i++) vine(g, Array.from({ length: 7 }, (_, j) => [-1.9 + j * 0.634, 2.05 + Math.sin(j / 6 * Math.PI) * (0.1 + i * 0.13) + (h() - 0.5) * 0.16, 0.08 + h() * 0.12]), 0.13, 0.07, lit(C[i % 4]), i % 2 ? 0 : 3);
   for (let i = 0; i < L * 1.2; i++) { const x = (h() * 2 - 1) * L, y = 0.5 + h() * (high - 0.8); if (door && Math.abs(x) < 1.7) continue; add(g, 'sph', [0.05 + h() * 0.06, 8], h() < 0.6 ? 0xd8344a : 0x5cffd8, [x, y, 0.1], { glow: 1 }); }
 }
-const FLOOR = 0, THING = 1, WALL = 2;
+const FLOOR = 0, THING = 1, WALL = 2, BELT = { '>': [1.7, 0], '<': [-1.7, 0], '^': [0, -1.7], u: [0, 1.7] };
 const mix = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
 
 export class World {
@@ -33,7 +33,7 @@ export class World {
     const [W, H] = this.size = def.size || ROOM; this.def = def; this.theme = THEMES[def.theme]; this.group = new T.Group(); this.time = 0;
     this.rooms = {}; this.doors = []; this.bumpers = []; this.patches = [];
     const list = Object.entries(def.rooms); this.cols = Math.max(...list.map(([, r]) => r.at[0])) * (W + 1) + W + 2; this.rows = Math.max(...list.map(([, r]) => r.at[1])) * (H + 1) + H + 2;
-    this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(WALL)); this.iceTiles = new Set();
+    this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(WALL)); this.iceTiles = new Set(); this.belts = new Map();
     list.forEach(([id, r], i) => this.buildRoom(id, r, seed + i));
     for (const [a, side, b, lock] of def.doors) this.buildDoor(this.rooms[a], side, this.rooms[b], !!lock);
     list.forEach(([id], i) => this.buildWalls(this.rooms[id], seed + i));
@@ -63,6 +63,12 @@ export class World {
     return { x, z };
   }
   icy(x, z) { return this.iceTiles.has(`${Math.round(x)},${Math.round(z)}`) || this.patches.some(p => Math.hypot(p.x - x, p.z - z) < p.r); }
+  belt(x, z) { return this.belts.get(`${Math.round(x)},${Math.round(z)}`); }
+  // A piece of a conveyor belt. They all share one picture, which slides along.
+  layBelt(room, x, z, [dx, dz]) {
+    if (!this.beltLook) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 64; g.fillStyle = '#39406a'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#59639c'; for (const y of [0, 32]) g.fillRect(0, y, 64, 3); g.fillStyle = '#ffc93c'; g.beginPath(); for (const [a, b] of [[32, 14], [52, 34], [52, 46], [32, 26], [12, 46], [12, 34]]) g.lineTo(a, b); g.fill(); g.fillStyle = '#c3cce6'; g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; this.beltLook = new T.MeshLambertMaterial({ map: t }); }
+    const m = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).rotateY(Math.atan2(-dx, -dz)), this.beltLook); m.position.set(x, 0.015, z); m.receiveShadow = true; this.group.add(m); room.parts.push(m);
+  }
   mark(ch) { for (const r of Object.values(this.rooms)) { const m = r.marks.find(q => q.ch === ch); if (m) return m; } return null; }
   marksOf(ch) { return Object.values(this.rooms).flatMap(r => r.marks.filter(m => m.ch === ch)); }
 
@@ -74,6 +80,7 @@ export class World {
       const x = x0 + c, z = z0 + r, h = mix(c, r, seed);
       this.grid[z][x] = 'oO'.includes(ch) ? THING : FLOOR;
       if (ch === '.') return;
+      if (BELT[ch]) { this.belts.set(`${x},${z}`, BELT[ch]); this.layBelt(room, x, z, BELT[ch]); return; }
       if (ch === '~') { this.iceTiles.add(`${x},${z}`); return; }
       if (!'oO,'.includes(ch)) { room.marks.push({ ch, x, z, room }); return; }
       const at = pivot(room.g, x, 0, z), list = own.length ? own : ch === 'o' ? t.low : t.tall;
@@ -183,6 +190,7 @@ export class World {
   update(dt) {
     this.time += dt; swayTime.value = this.time;
     for (const d of this.doors) { d.gate.position.y += ((d.open ? -1.8 : 0) - d.gate.position.y) * Math.min(1, dt * 7); d.gate.visible = d.gate.position.y > -1.6; d.glow.material.opacity = 0.45 + 0.25 * Math.sin(this.time * 4); }
+    if (this.beltLook) this.beltLook.map.offset.y -= dt * 1.7;
     for (const m of this.flicker || []) if ((m.wait -= dt) <= 0) { const R = m.room, w = pick([0.25, 0.5, 1, 2]), h = pick([0.12, 0.25, 0.5]); m.wait = 0.35 + Math.random() * 1.1; m.scale.set(w, 1, h); m.position.x = R.x0 + w / 2 + Math.random() * (R.x1 - R.x0 - w); m.position.z = R.z0 + Math.random() * (R.z1 - R.z0); m.material.opacity = 0.15 + Math.random() * 0.35; }
     const p = this.snow.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - dt * (0.5 + (i % 5) * 0.15); if (y < 0) y = 7; p.setY(i, y); } p.needsUpdate = true;
   }

@@ -18,6 +18,8 @@ export const CATS = [{ ...PET_1, id: 'cat', name: 'Mittens' }, { ...PET_1, id: '
 export const WANTS = {
   masterSanta: { voice: 'santa-5', lines: ['🎅 Ho ho! What a CUTE little cat!', '🎅 When I win, that cat is MINE!'] },
   krampus: { voice: 'krampus-7', lines: ['😈 Aww! A fluffy kitty!', '😈 I want it. It will sleep on my throne!'] },
+  santa2: { lines: ['🤖 SCANNING... RESULT: FLUFFY.', '🤖 I WILL REPLACE IT WITH A ROBOT CAT.'] },
+  gameOver: { lines: ['👾 IS THAT... A BONUS CAT?', '👾 PRESS X TO GIVE ME THE CAT.'] },
 };
 const SHOTS = { snowball: 'snowball', star: 'star', flame: 'flame' };
 

@@ -38,6 +38,11 @@ little, and cannot be hurt. Walk up to it and press USE to stroke it; the wardro
 start. Clear that room, then look at the top wall for a purple crack that flickers between two trees, and press USE.
 The clues: a whisper when floor 4 starts, fairy lights that turn purple, and dark roots that creep out once the room is clear.
 
+**Another spoiler:** once Krampus is beaten there are five more, the glitch world. Robots have taken over from the elves, Santa 2.0 thinks
+that everybody wants socks, and at the very end you fall into a broken video game and meet GAME OVER. The way in is on floor 2,
+in the room to the left of the start: clear it, then look for a floor tile near the bottom right that flickers and buzzes, and press USE twice.
+It is made for elves of about level 17 and up. Its characters are in `glitch.js`, and its films in `skits.js`.
+
 ### More games
 
 Winning the story opens extra games (`extras.js` has the list), on the title page under 🎁 More games. Each win opens the next step, however often you had won before:
@@ -61,7 +66,7 @@ To look at one without touching a saved game: `?game=castle&players=1&cat` (`hou
 The spec is `docs/PIP-AND-POM-SPEC.md`. Every number is in `pip-and-pom/js/config.js` and the maps are in
 `floors.js`. It borrows three.js, the fonts and a few models from `game/`, so keep the folders side by side.
 To look around without touching the save: `?floor=3`, `&players=1`, `&outfit=ginger`, `&mode=extreme`, `&friend`, `&again` (as if you have won before),
-`&cat`, `&magic`, `&level=15`, and `&boss` (start in the boss's room). The secret floors are 6, 7 and 8, and
+`&cat`, `&magic`, `&level=15`, and `&boss` (start in the boss's room). The secret floors are 6, 7 and 8, the glitch world is 9 to 13, and
 `?floor=8&stage=krampus` is the last battle. To watch only the ending film: `?ending` or `?ending&players=1`,
 `?ending=dark` for the film in the Tanglewood, and `?ending=krampus` for the last film of all.
 The voices of Master Santa and Krampus were made with `tools/make-voice.py` (espeak-ng), and are in `pip-and-pom/sound/`.

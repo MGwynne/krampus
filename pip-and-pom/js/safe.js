@@ -3,8 +3,8 @@
 // "Save to a file" puts everything from both games into one file, which any device can open. Here is also how much of the
 // game you have found (in %), and the cheat page, which sets the saved game to whatever you like.
 // ---------------------------------------------------------------------------
-import { MODES, MODE_ORDER, OUTFITS, OUTFIT_ORDER, AGAIN_ORDER, DARK_ORDER, GAME_ORDER, SPELLS, FRIEND, xpFor } from './config.js';
-import { FLOORS, MAIN } from './floors.js';
+import { MODES, MODE_ORDER, OUTFITS, OUTFIT_ORDER, AGAIN_ORDER, DARK_ORDER, GLITCH_ORDER, GAME_ORDER, SPELLS, FRIEND, xpFor } from './config.js';
+import { FLOORS, MAIN, GLITCH } from './floors.js';
 import { newStats } from './player.js';
 import { GAMES, STEPS, progress, keepProgress } from './extras.js';
 import { sfx } from './audio.js';
@@ -48,9 +48,9 @@ function download(say) {
 // Everything anybody has ever found on this device. A new game does not make it smaller.
 export function countFound(saves, beaten) {
   const f = progress.found ??= {}, add = (k, L) => { f[k] = [...new Set([...(f[k] || []), ...L])]; };
-  for (const s of saves) if (s) { f.floors = Math.max(f.floors || 0, s.won ? MAIN : s.best || 0); f.dark = Math.max(f.dark || 0, s.darkWon ? FLOORS.length - MAIN : (s.darkBest || 1) - 1); for (const q of s.stats) { add('outfits', q.outfits.filter(o => o !== 'plain' && OUTFITS[o])); add('spells', q.spells.filter(o => SPELLS[o])); add('weapons', q.weapons.filter(o => WEAPON.includes(o))); add('friends', [q.pet && 'cat', q.friend && 'snowman'].filter(Boolean)); } }
+  for (const s of saves) if (s) { f.floors = Math.max(f.floors || 0, s.won ? MAIN : s.best || 0); f.dark = Math.max(f.dark || 0, s.darkWon ? GLITCH - MAIN : (s.darkBest || 1) - 1); f.glitch = Math.max(f.glitch || 0, s.glitchWon ? FLOORS.length - GLITCH : (s.glitchBest || 1) - 1); for (const q of s.stats) { add('outfits', q.outfits.filter(o => o !== 'plain' && OUTFITS[o])); add('spells', q.spells.filter(o => SPELLS[o])); add('weapons', q.weapons.filter(o => WEAPON.includes(o))); add('friends', [q.pet && 'cat', q.friend && 'snowman'].filter(Boolean)); } }
   const n = k => (f[k] || []).length, secret = f.dark || progress.krampus;
-  return [['🚪', 'Floors', f.floors || 0, MAIN], [secret ? '🌀' : '❓', secret ? 'Secret floors' : 'Something secret', f.dark || 0, FLOORS.length - MAIN], ['👕', 'Costumes', n('outfits'), Object.keys(OUTFITS).length - 1], ['🔮', 'Spells', n('spells'), Object.keys(SPELLS).length], ['🪄', 'Weapons', n('weapons'), WEAPON.length], ['🐱', 'Friends', n('friends'), 2], ['🏆', 'Finished on', beaten.length, MODE_ORDER.length], ['🎁', 'More games', Object.keys(GAMES).filter(id => progress.done[id]).length, Object.keys(GAMES).length]];
+  return [['🚪', 'Floors', f.floors || 0, MAIN], [secret ? '🌀' : '❓', secret ? 'Secret floors' : 'Something secret', f.dark || 0, GLITCH - MAIN], [f.glitch || saves.some(q => q?.glitchFound) ? '👾' : '❓', f.glitch || saves.some(q => q?.glitchFound) ? 'Glitch floors' : 'Something else', f.glitch || 0, FLOORS.length - GLITCH], ['👕', 'Costumes', n('outfits'), Object.keys(OUTFITS).length - 1], ['🔮', 'Spells', n('spells'), Object.keys(SPELLS).length], ['🪄', 'Weapons', n('weapons'), WEAPON.length], ['🐱', 'Friends', n('friends'), 2], ['🏆', 'Finished on', beaten.length, MODE_ORDER.length], ['🎁', 'More games', Object.keys(GAMES).filter(id => progress.done[id]).length, Object.keys(GAMES).length]];
 }
 export const percent = L => { const all = L.reduce((t, [, , a, b]) => t + Math.min(1, a / b), 0) / L.length; return all >= 1 ? 100 : Math.min(99, Math.floor(all * 100)); };
 
@@ -64,15 +64,16 @@ export function showProgress(game, L) {
 }
 
 // ---------------------------------------------------------------- cheats ---
+export const ICONS = ['🌀', '🌿', '🌙', '🤖', '🧦', '🎅', '🕹️', '👾'];       // the secret floors
 const YES = [[false, 'No'], [true, 'Yes']], LEVELS = [1, 3, 5, 8, 10, 15, 20, 25, 30, 40];
-const main = OUTFIT_ORDER, sets = [[], main, [...main, ...AGAIN_ORDER], [...main, ...AGAIN_ORDER, ...DARK_ORDER, ...GAME_ORDER]], magics = [0, 1, 3, 5, Object.keys(SPELLS).length], closest = (L, n) => L.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
+const main = OUTFIT_ORDER, sets = [[], main, [...main, ...AGAIN_ORDER], [...main, ...AGAIN_ORDER, ...DARK_ORDER, ...GLITCH_ORDER, ...GAME_ORDER]], magics = [0, 1, 3, 5, Object.keys(SPELLS).length], closest = (L, n) => L.reduce((a, b) => (Math.abs(b - n) < Math.abs(a - n) ? b : a));
 function read(game, s) {
-  const q = s?.stats[0] || newStats(); return { wins: Math.min(5, s?.round ?? (s?.won ? 1 : 0)), floor: s?.floor || 0, level: LEVELS.includes(q.level) ? q.level : 'same', mode: game.modeName, costumes: sets.findLastIndex(L => L.every(o => q.outfits.includes(o))), magic: closest(magics, q.spells.length), weapons: WEAPON.every(w => q.weapons.includes(w)), cat: !!q.pet, snowman: q.friend || 0, krampus: !!s?.darkWon, steps: progress.steps, more: progress.krampus };
+  const q = s?.stats[0] || newStats(); return { wins: Math.min(5, s?.round ?? (s?.won ? 1 : 0)), floor: s?.floor || 0, level: LEVELS.includes(q.level) ? q.level : 'same', mode: game.modeName, costumes: sets.findLastIndex(L => L.every(o => q.outfits.includes(o))), magic: closest(magics, q.spells.length), weapons: WEAPON.every(w => q.weapons.includes(w)), cat: !!q.pet, snowman: q.friend || 0, krampus: !!s?.darkWon, glitch: !!s?.glitchWon, steps: progress.steps, more: progress.krampus };
 }
 const rows = (game, was) => [
-  ['wins', '🏆 Times you have won the story', [0, 1, 2, 3, 4, 5].map(n => [n, String(n)])], ['floor', '🚪 Continue on floor', FLOORS.map((f, i) => [i, i < MAIN ? String(i + 1) : ['🌀', '🌿', '🌙'][i - MAIN]])], ['level', '⭐ Level', [...(LEVELS.includes(was) ? [] : [['same', `${was} (now)`]]), ...LEVELS.map(n => [n, String(n)])]], ['mode', '🌶️ How hard', MODE_ORDER.map(m => [m, MODES[m].name])],
+  ['wins', '🏆 Times you have won the story', [0, 1, 2, 3, 4, 5].map(n => [n, String(n)])], ['floor', '🚪 Continue on floor', FLOORS.map((f, i) => [i, i < MAIN ? String(i + 1) : ICONS[i - MAIN]])], ['level', '⭐ Level', [...(LEVELS.includes(was) ? [] : [['same', `${was} (now)`]]), ...LEVELS.map(n => [n, String(n)])]], ['mode', '🌶️ How hard', MODE_ORDER.map(m => [m, MODES[m].name])],
   ['costumes', '👕 Costumes', [[0, 'None'], [1, 'First game'], [2, 'And replays'], [3, 'All of them']]], ['magic', '🔮 Spells', magics.map(n => [n, n === magics.at(-1) ? 'All' : String(n)])], ['weapons', '🪄 Every weapon', YES], ['cat', '🐱 The cat', YES], ['snowman', '⛄ Snowman friend', Array.from({ length: FRIEND.most + 1 }, (_, i) => [i, i ? '⛄'.repeat(i) : 'No'])],
-  ['krampus', '😈 Krampus beaten', YES], ['steps', '🎁 More games open', [[0, 'None'], ...Array.from({ length: STEPS }, (_, i) => [i + 1, Object.values(GAMES).filter(o => o.step <= i + 1).map(o => o.icon).join('')])]], ['more', '🎁 And these', [[false, 'No'], [true, Object.values(GAMES).filter(o => o.krampus).map(o => o.icon).join('')]]],
+  ['krampus', '😈 Krampus beaten', YES], ['glitch', '👾 Glitch world beaten', YES], ['steps', '🎁 More games open', [[0, 'None'], ...Array.from({ length: STEPS }, (_, i) => [i + 1, Object.values(GAMES).filter(o => o.step <= i + 1).map(o => o.icon).join('')])]], ['more', '🎁 And these', [[false, 'No'], [true, Object.values(GAMES).filter(o => o.krampus).map(o => o.icon).join('')]]],
 ];
 export function showCheats(game, s) {
   const c = read(game, s), was = s?.stats[0].level || 1, form = $('cheat-form'), draw = () => { form.replaceChildren(...rows(game, was).map(([key, label, opts]) => { const d = make('div', '', 'row'), L = make('div', '', 'opts'); d.dataset.key = key; for (const [v, text] of opts) L.append(button(text, () => { c[key] = v; if (key === 'krampus' && v) c.more = true; if (key === 'wins') c.steps = Math.min(STEPS, Math.max(c.steps, v)); draw(); }, 'opt' + (c[key] === v ? ' chosen' : ''))); d.append(make('b', label), L); return d; })); };
@@ -84,7 +85,7 @@ export function setState(game, s, c) {
     const old = q.level, level = c.level === 'same' ? old : c.level, n = { ...newStats(), ...q, level, outfits: ['plain', ...sets[c.costumes]], spells: learn, weapons: ['sword', ...(c.weapons ? WEAPON : [])], pet: c.cat, petAway: false, friend: c.snowman };
     if (level !== old) { const fresh = newStats(); n.xp = level > 1 ? xpFor(level - 1) : 0; n.sword = fresh.sword + level; n.maxHealth = fresh.maxHealth + (level - 1) * 6; n.tough = Math.floor(level / 8); n.power = 1 + level * 0.03; n.wait = Math.max(0.5, 1 - level * 0.015); n.mana = fresh.mana; if (level < 8) delete n.jingle; }
     if (!n.outfits.includes(n.outfit)) n.outfit = 'plain'; if (!n.weapons.includes(n.weapon)) n.weapon = 'sword'; if (!learn.includes(n.spell)) n.spell = learn[0] || null; n.health = n.maxHealth; return n;
-  }), dark = c.floor - MAIN + 1, best = c.wins ? MAIN - 1 : Math.max(Math.min(c.floor, MAIN - 1), dark > 0 ? s?.best || 0 : 0);
-  put(SAVES[game.count], JSON.stringify({ floor: c.floor, best, won: c.wins > 0, round: c.wins, darkBest: c.krampus ? FLOORS.length - MAIN : Math.max(0, dark), darkWon: c.krampus, found: c.krampus || dark > 0, easiest: MODE_ORDER.indexOf(c.mode), stage: '', stats }));
+  }), deep = c.floor - GLITCH + 1, dark = deep > 0 ? 0 : c.floor - MAIN + 1, best = c.wins ? MAIN - 1 : Math.max(Math.min(c.floor, MAIN - 1), dark > 0 || deep > 0 ? s?.best || 0 : 0);
+  put(SAVES[game.count], JSON.stringify({ floor: c.floor, best, won: c.wins > 0, round: c.wins, glitchBest: c.glitch ? FLOORS.length - GLITCH : Math.max(0, deep), glitchWon: c.glitch, glitchFound: c.glitch || deep > 0, darkBest: c.krampus ? GLITCH - MAIN : Math.max(0, dark), darkWon: c.krampus, found: c.krampus || dark > 0, easiest: MODE_ORDER.indexOf(c.mode), stage: '', stats }));
   if (c.mode === 'extreme' && !game.canPlay('extreme')) { game.beaten.push('hard'); put(BEATEN, game.beaten.join()); } game.setMode(c.mode); progress.steps = c.steps; progress.krampus = c.more; keepProgress(game);
 }

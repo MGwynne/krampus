@@ -3,8 +3,9 @@
 // (tendrils in the Tanglewood) or fall from the sky (icicles, on Extreme).
 // ---------------------------------------------------------------------------
 import * as T from '../../game/lib/three.module.js';
-import { TENDRILS, STORM, HEROES } from './config.js';
+import { TENDRILS, STORM, BLOCKS, HEROES } from './config.js';
 import { MAIN } from './floors.js';
+import { part } from './later.js';
 import { thing } from './models.js';
 import { creepingRoots } from './creatures.js';
 import { melt } from './build.js';
@@ -35,6 +36,20 @@ export function addDoor(game, m) {
   };
   return game.addThing(door);
 }
+// The way into the glitch world: a tile on floor 2 that is not quite right. It jumps about and buzzes, and for a moment
+// you can see through it. When the room is safe, elves who walk over it hear that it is hollow.
+export function addTile(game, m) {
+  const C = [0x39f3ff, 0xff3fd0, 0xffffff], quad = (w, h, color, y, opacity = 1) => { const q = new T.Mesh(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })); q.position.set(m.x, y, m.z); game.scene.add(q); game.extras.push(q); return q; };
+  const hole = quad(1, 1, 0x0a0620, 0.02), bits = Array.from({ length: 9 }, (_, i) => quad(1, 1, C[i % 3], 0.03 + i * 0.003, 0.85)), tile = { x: m.x, z: m.z, room: m.room, open: false, secret: true, tile: true, range: 1.3, t: 0, grow: 0 }; hole.visible = false;
+  tile.tick = dt => {
+    tile.t += dt; const beat = tile.t % 3.8, on = tile.open || beat < 0.5 || (beat > 0.7 && beat < 0.85), near = Math.min(...game.players.map(p => Math.hypot(p.x - m.x, p.z - m.z))); if (!tile.open && beat < dt && near < 5) sfx('bzzt'); if (tile.open) tile.grow = Math.min(1, tile.grow + dt * 1.6); const big = tile.open ? 1 + tile.grow * 1.1 : 1;
+    hole.visible = tile.open || (beat > 0.12 && beat < 0.24); hole.scale.set(big, 1, big); if ((tile.next = (tile.next || 0) - dt) < 0) { tile.next = 0.09; for (const b of bits) { b.visible = on && Math.random() < 0.75; b.scale.set(0.12 + Math.random() * 0.5, 1, 0.06 + Math.random() * 0.16); const edge = tile.open ? 0.5 : 0.35, a = Math.random() * 6.283, far = tile.open ? big * edge * (0.85 + Math.random() * 0.3) : Math.random() * edge; b.position.x = m.x + Math.sin(a) * far; b.position.z = m.z + Math.cos(a) * far; } }
+    if (tile.open && Math.random() < dt * 12) game.fx.burst(m.x, 0.2, m.z, { n: 1, colors: C, speed: 1, up: 5, grav: 1, life: 1 });
+  };
+  tile.label = () => !m.room.cleared ? '' : tile.open ? (tile.grow === 1 ? 'Jump in!' : '') : 'Is this broken?';
+  tile.use = () => { if (tile.open) { game.enterGlitch(); return; } tile.open = true; game.glitchFound = true; game.save(); sfx('bzzt'); sfx('portal'); game.fx.bump(0.3, m); game.fx.explosion(m.x, m.z, 1.6, C); game.hud.banner('The floor is broken!', 'Something down there says "BEEP".', 4); };
+  return game.addThing(tile);
+}
 function makeSwirl() {
   const g = new T.Group(), flat = (geo, color, z, opacity) => { const q = new T.Mesh(geo, new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, side: T.DoubleSide })); q.position.z = z; return q; };
   g.add(flat(new T.CircleGeometry(0.86, 32), 0x120c2c, 0, 1)); for (let k = 0; k < 3; k++) { const layer = new T.Group(); for (let i = 0; i < 3; i++) { const arc = flat(new T.RingGeometry(0.24 + k * 0.19, 0.33 + k * 0.19, 24, 1, i * 2.09, 1.4), [0x5a3fa8, 0xb48cff, 0x5cffd8][k], 0.02 + k * 0.01, 0.75); layer.add(arc); } g.add(layer); } g.scale.y = 1.25; return g;
@@ -45,14 +60,14 @@ export function addLanterns(game) { return game.players.map(p => { const l = new
 
 // Every few seconds something is about to come up (or down) next to each elf who is in a fight.
 export class Hazards {
-  constructor(game) { this.game = game; if (game.floor.mine) { this.kind = game.floor.danger === 'none' ? '' : game.floor.danger; this.every = this.wait = 4.5; return; } this.kind = game.floor.dark ? 'tendril' : game.mode.storm ? 'icicle' : ''; this.every = game.floor.dark ? TENDRILS.every / game.mode.boss : game.mode.storm; this.wait = this.every; }
+  constructor(game) { this.game = game; if (game.floor.mine) { this.kind = game.floor.danger === 'none' ? '' : game.floor.danger; this.every = this.wait = 4.5; return; } if (game.floor.glitch) { this.kind = game.floor.danger || ''; this.every = this.wait = 4.2 / game.mode.boss; return; } this.kind = game.floor.dark ? 'tendril' : game.mode.storm ? 'icicle' : ''; this.every = game.floor.dark ? TENDRILS.every / game.mode.boss : game.mode.storm; this.wait = this.every; }
   update(dt) {
     const { game } = this; if (!this.kind) return; const list = game.players.filter(p => !p.down && p.room.awake && !p.room.cleared && !p.room.boss); if (!list.length) return;
     if ((this.wait -= dt) > 0) return; this.wait = this.every * (0.8 + Math.random() * 0.5); for (const p of list) this.strike(p);
   }
   strike(p) {
-    const { game, kind } = this, cfg = kind === 'tendril' ? TENDRILS : STORM, a = Math.random() * 6.283, s = { x: p.x + Math.sin(a) * 0.5, z: p.z + Math.cos(a) * 0.5, r: cfg.r }; if (game.world.blocked(s.x, s.z, 0.3)) return;
-    game.fx.warn(s, cfg.warn, kind === 'tendril' ? 0x9a4dff : 0xff2b2b); game.dangers.push({ s, end: game.clock + cfg.warn }); if (kind === 'icicle') { const o = thing('icicle'); game.fx.play(o, cfg.warn, k => o.position.set(s.x, 9 - 8.4 * k * k, s.z)); }
+    const { game, kind } = this, cfg = kind === 'tendril' ? TENDRILS : kind === 'blocks' ? BLOCKS : STORM, a = Math.random() * 6.283, s = { x: p.x + Math.sin(a) * 0.5, z: p.z + Math.cos(a) * 0.5, r: cfg.r }; if (game.world.blocked(s.x, s.z, 0.3)) return;
+    game.fx.warn(s, cfg.warn, kind === 'tendril' ? 0x9a4dff : 0xff2b2b); game.dangers.push({ s, end: game.clock + cfg.warn }); if (kind === 'blocks') { part('glitch').fallBlock(game, s, cfg.warn, () => { game.strike(s, Math.round(cfg.damage * game.mode.damage), s); return true; }); return; } if (kind === 'icicle') { const o = thing('icicle'); game.fx.play(o, cfg.warn, k => o.position.set(s.x, 9 - 8.4 * k * k, s.z)); }
     game.after(cfg.warn, () => { if (game.state !== 'playing') return; game.strike(s, Math.round(cfg.damage * game.mode.damage), s); if (kind === 'tendril') { popUp(game, s, 1.1); sfx('root'); } else { sfx('ice'); game.fx.burst(s.x, 0.3, s.z, { n: 22, colors: [0xffffff, 0x9fe0ff], speed: 5 }); } });
   }
 }

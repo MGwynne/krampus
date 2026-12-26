@@ -9,6 +9,7 @@ import { dist, angleTo, turnTo, pick } from '../../game/js/actor.js';
 import { popUp } from './dark.js';
 import { sfx } from './audio.js';
 
+export const PHASE = {};                                 // what else happens when a boss gets angry: see glitch.js
 const COLORS = { megaElf: [0x2fae55, 0xffc93c], smallSanta: [0xe2273b, 0xffffff], snowman: [0xffffff, 0x9fe0ff], reindeer: [0xa8693a, 0xffdf8a], masterSanta: [0xe2273b, 0xffc93c], gnarlwick: [0x3b2a4a, 0xb3202f], mamaBramble: [0x5c4658, 0x8a2440], nightwhisper: [0x241a34, 0xcfc3a0], krampus: [0x3d2b38, 0xc81e2e] };
 
 export class Boss extends Enemy {
@@ -16,10 +17,11 @@ export class Boss extends Enemy {
     super(game, type, x, z, room, own ? { family: 'mine', rest: 1, windup: 1, ...own } : { ...BOSSES[type], hp: Math.round(BOSSES[type].hp * (game.solo ? SOLO.bossHealth : 1)), family: 'santa', rest: 1 });
     this.isBoss = true; this.colors = this.cfg.colors || COLORS[type]; this.tall = 3; this.size = own ? this.size : 1; this.phase = 1; this.pace = game.mode.boss; this.speed = this.pace; this.act2 = ''; this.name = this.cfg.name; this.wind = 0; this.dig = 0; if (type === 'nightwhisper') this.p.hat.visible = false;      // the hat comes later
   }
+  get next() { return 1 - this.phase / (this.cfg.phases || 1); }                      // how much health is left when it gets angry: half, or two thirds and then one third
   start() { this.set('fight'); this.script = this.play(); this.pause = 1.4; }
   think(dt) {
     if (this.state !== 'fight') return;
-    if (this.phase < (this.cfg.phases || 1) && this.hp <= this.maxHp / 2) { this.nextPhase(); return; }
+    if (this.phase < (this.cfg.phases || 1) && this.hp <= this.maxHp * this.next) { this.nextPhase(); return; }
     this.every?.(dt); this.pause -= dt; let guard = 0;
     while (this.pause <= 0 && guard++ < 50) { const n = this.script.next(); if (n.done) { this.script = this.play(); this.pause = 0.3; } else this.pause = n.value; }
   }
@@ -56,7 +58,7 @@ export class Boss extends Enemy {
   doze(s) { if (this.state !== 'fight' || this.act2 === 'magic') return; super.doze(s); this.script = this.play(); this.pause = 0.4; this.act2 = ''; }
 
   nextPhase() {
-    this.cancel(); this.phase++; this.hp = Math.min(this.hp, Math.round(this.maxHp / 2)); this.invincible = true; this.set('change'); this.act2 = 'magic'; sfx('magic'); sfx('intro'); this.game.hud.banner(...this.cfg.change); if (this.type === 'nightwhisper') { this.p.hat.visible = true; sfx('bells'); } this.game.fx.bump(0.3, this); this.game.items.clear();
+    this.cancel(); this.hp = Math.min(this.hp, Math.round(this.maxHp * this.next)); this.phase++; this.invincible = true; this.set('change'); this.act2 = 'magic'; sfx('magic'); sfx('intro'); this.game.hud.banner(...((this.phase === 3 && this.cfg.change2) || this.cfg.change)); PHASE[this.type]?.(this); if (this.type === 'nightwhisper') { this.p.hat.visible = true; sfx('bells'); } this.game.fx.bump(0.3, this); this.game.items.clear();
     if (this.type === 'masterSanta') { this.aura = thing('bigstar'); this.game.scene.add(this.aura); } this.game.after(2.2, () => { if (this.state !== 'change') return; this.invincible = false; this.speed = (this.cfg.fury || 1.2) * this.pace; this.set('fight'); this.script = this.play(); this.pause = 0.5; this.act2 = ''; });
   }
   // Every boss says goodbye in its own way. Then the chest appears.
@@ -89,8 +91,8 @@ export class Boss extends Enemy {
 const LEAN2 = -0.16;
 
 // ------------------------------------------------------------------ moves ---
-const stomp = r => function* (b) { yield* b.hit({ x: b.x, z: b.z, r }, 1.1, b.cfg.damage, 'stomp'); sfx('thump'); b.game.fx.bump(0.3, b); b.game.fx.ring(b.x, b.z, r, 0xffffff, 0.4); };
-const swing = (d, r, time = 0.95) => function* (b) { yield* b.face(0.15); yield* b.hit(b.front(d, r), time); sfx('thump'); b.game.fx.bump(0.18, b); };
+export const stomp = r => function* (b) { yield* b.hit({ x: b.x, z: b.z, r }, 1.1, b.cfg.damage, 'stomp'); sfx('thump'); b.game.fx.bump(0.3, b); b.game.fx.ring(b.x, b.z, r, 0xffffff, 0.4); };
+export const swing = (d, r, time = 0.95) => function* (b) { yield* b.face(0.15); yield* b.hit(b.front(d, r), time); sfx('thump'); b.game.fx.bump(0.18, b); };
 const burst = (r, colors) => function* (b) { yield* b.hit({ x: b.x, z: b.z, r }, 1.1, b.cfg.damage, b.p.armL ? 'magic' : 'swing'); sfx('ice'); b.game.fx.explosion(b.x, b.z, r, colors); };
 // ------------------------------------------------------- the Tanglewood ---
 // A line of tendrils runs along the ground towards each elf, one after another.
@@ -104,9 +106,10 @@ function erupt(b, at, r, time) {
   game.after(time, () => { if (b.state !== 'fight' || b.phase !== phase || game.state !== 'playing') return; game.strike(s, b.cfg.damage, b); popUp(game, s, r); sfx('root'); });
 }
 // Puppies come to help, never more than "most" at once.
-const call = (types, most) => function* (b) {
+const call = (types, most) => helpers(types, most, [0x5cffd8, 0x5a3f6b, 0xb48cff]);
+export const helpers = (types, most, colors) => function* (b) {
   const n = most - (b.game.enemies.length - 1); if (n <= 0) return; b.act2 = 'howl'; sfx('howl'); yield 0.9; const r = b.room;
-  for (let i = 0; i < Math.min(n, 2); i++) { const at = b.game.world.freeSpot(i % 2 ? r.x1 - 2 : r.x0 + 2, r.z + (Math.random() - 0.5) * 5, 0.5), e = b.game.addEnemy(pick(types), at.x, at.z, r); e.hp = e.maxHp = Math.min(e.hp, 26); e.cfg.splits = null; e.set('rest'); b.game.fx.explosion(at.x, at.z, 1, [0x5cffd8, 0x5a3f6b, 0xb48cff]); }
+  for (let i = 0; i < Math.min(n, 2); i++) { const at = b.game.world.freeSpot(i % 2 ? r.x1 - 2 : r.x0 + 2, r.z + (Math.random() - 0.5) * 5, 0.5), e = b.game.addEnemy(pick(types), at.x, at.z, r); e.hp = e.maxHp = Math.min(e.hp, 26); e.cfg.splits = null; e.set('rest'); b.game.fx.explosion(at.x, at.z, 1, colors); }
 };
 // Down into the ground, along underneath, and up again under an elf. Follow the wobbling floor!
 const burrow = times => function* (b) {
@@ -118,19 +121,19 @@ const burrow = times => function* (b) {
   }
 };
 // It fades, and is suddenly somewhere else.
-function* blink(b) { const r = b.room, at = b.game.world.freeSpot(r.x + (Math.random() - 0.5) * 8, r.z + (Math.random() - 0.5) * 4, 1.1); b.act2 = 'magic'; sfx('whisper'); b.game.fx.explosion(b.x, b.z, 1.2, [0x3a2a7a, 0xb48cff, 0xf6ecc4]); b.x = at.x; b.z = at.z; b.stayHome(); b.game.fx.explosion(b.x, b.z, 1.2, [0x3a2a7a, 0xb48cff, 0xf6ecc4]); yield 0.5; }
+export function* blink(b) { const r = b.room, at = b.game.world.freeSpot(r.x + (Math.random() - 0.5) * 8, r.z + (Math.random() - 0.5) * 4, 1.1); b.act2 = 'magic'; sfx('whisper'); b.game.fx.explosion(b.x, b.z, 1.2, [0x3a2a7a, 0xb48cff, 0xf6ecc4]); b.x = at.x; b.z = at.z; b.stayHome(); b.game.fx.explosion(b.x, b.z, 1.2, [0x3a2a7a, 0xb48cff, 0xf6ecc4]); yield 0.5; }
 // Moonbeams all round, with a gap to stand in. They make you dizzy.
-const moons = (n, rounds = 1) => function* (b) { for (let k = 0; k < rounds; k++) { b.act2 = 'magic'; yield* b.face(0.6); const gap = Math.floor(Math.random() * n); sfx('magic'); for (let i = 0; i < n; i++) if (i !== gap) b.game.items.shoot({ from: b, angle: b.angle + i / n * 6.283, speed: 4, model: 'moonbeam', damage: Math.round(b.cfg.damage * 0.7), dizzy: true }); yield 0.5; } };
-const charge = (length, width, speed, warn) => function* (b) { yield* b.face(0.25); yield* b.charge(length, width, speed, warn, b.cfg.damage); };
+export const moons = (n, rounds = 1, { model = 'moonbeam', dizzy = true } = {}) => function* (b) { for (let k = 0; k < rounds; k++) { b.act2 = 'magic'; yield* b.face(0.6); const gap = Math.floor(Math.random() * n); sfx('magic'); for (let i = 0; i < n; i++) if (i !== gap) b.game.items.shoot({ from: b, angle: b.angle + i / n * 6.283, speed: 4, model, damage: Math.round(b.cfg.damage * 0.7), dizzy }); yield 0.5; } };
+export const charge = (length, width, speed, warn) => function* (b) { yield* b.face(0.25); yield* b.charge(length, width, speed, warn, b.cfg.damage); };
 // Krampus jumps right across the room.
-function* pounce(b) {
+export function* pounce(b) {
   const who = b.elves[0]; if (!who) return; const to = b.clamp(who.x, who.z), from = { x: b.x, z: b.z }, s = { ...to, r: 1.9 }, time = 1.2 / b.speed; b.angle = angleTo(b, who); b.act2 = 'stomp'; b.warnings = [b.game.fx.warn(s, time)]; b.game.dangers.push({ s, end: b.game.clock + time, by: b }); let t = 0; b.leaping = true; sfx('dash');
   b.every = dt => { t += dt; const k = Math.max(0, Math.min(1, (t / time - 0.4) / 0.6)); b.x = from.x + (to.x - from.x) * k; b.z = from.z + (to.z - from.z) * k; b.y = Math.sin(k * Math.PI) * 3; b.stayHome(); }; yield time; b.every = null; b.y = 0; b.leaping = false; b.act2 = 'stomp!'; b.warnings = []; b.game.strike(s, b.cfg.damage, b); sfx('thump'); b.game.fx.bump(0.35, b); b.game.fx.ring(b.x, b.z, 1.9, 0xff7a2c, 0.4); yield 0.3;
 }
 function* chains(b) { yield* b.hit({ x: b.x, z: b.z, r: 2.7 }, 1.05, b.cfg.damage, 'spin'); sfx('spin'); sfx('bells'); b.game.fx.ring(b.x, b.z, 2.7, 0xa9b2c2, 0.4); }
 
 const present = (n, opts) => b => b.lobs('present', n, 1.25, opts);
-const MOVES = {
+export const MOVES = {
   megaElf: [[swing(1.8, 1.45), stomp(2.7), b => b.lobs('bauble', 3, 1.15), swing(1.8, 1.45)]],
   smallSanta: [[present(3, { gap: 0.3 }), function* spin(b) { yield* b.face(0.1); yield* b.charge(4.5, 2.4, 6, 0.85, b.cfg.damage, 'spin'); }, burst(2.6, [0xffffff, 0x9fe0ff, 0xffffff]), function* (b) { yield* b.face(0.3); sfx('throw'); b.act2 = 'throw!'; for (let i = -1; i <= 1; i++) b.game.items.shoot({ from: b, angle: b.angle + i * 0.45, speed: 5.5, model: 'snowball', damage: Math.round(b.cfg.damage * 0.7), snow: true }); yield 0.4; }]],
   snowman: [[b => b.lobs('bigball', 2, 1.6, { gap: 0.25 }), function* roll(b) { yield* b.face(0.2); let last = 0; b.trail = () => { if ((last += 1) % 14 === 0) b.game.items.icePatch(b.x, b.z, 1.1, 6); }; yield* b.charge(12, 2.4, 7.5, 1.2, b.cfg.damage, 'roll'); b.trail = null; b.rollAngle = 0; }, b => b.lobs('bigball', 4, 1.45, { gap: 0.4, ice: 4 }), stomp(2.8)]],
@@ -172,7 +175,7 @@ function* starRing(b) { b.act2 = 'magic'; yield* b.face(0.7); for (let i = 0; i 
 // --------------------------------------------------------------- goodbyes ---
 const fling = (b, name, vx, up) => { const o = thing(name); o.scale.setScalar(1.3); b.game.fx.play(o, 2, k => { o.position.set(b.x + vx * k, 2.4 + up * k - 9 * k * k * 0.9, b.z + k); o.position.y = Math.max(0.3, o.position.y); o.rotation.z = k * 9; }); };
 const once = (b, key, fn) => { b.did ??= {}; if (!b.did[key]) { b.did[key] = 1; fn(); } };
-const GOODBYE = {
+export const GOODBYE = {
   // bosses from the Workshop: wobble, spin, and shoot up like a rocket
   mine(b, k) { const { root } = b; if (k < 0.45) { root.rotation.z = Math.sin(k * 60) * 0.22; b.game.fx.burst(b.x, 1.2, b.z, { n: 1, colors: b.colors, speed: 4, up: 4 }); } else { once(b, 'up', () => sfx('dash')); const q = (k - 0.45) / 0.55; root.rotation.z = 0; root.rotation.y += 0.45; root.position.y = q * q * 5; root.scale.setScalar(Math.max(0.01, b.size * (1 - q * q))); } },
   // wobbles, drops the hammer, and goes down like a balloon
