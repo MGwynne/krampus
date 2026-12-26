@@ -8,7 +8,7 @@ import { weaponColor } from './makers.js';
 import { MADE_OF, WEAPONS } from './parts.js';
 import { dist } from '../../game/js/actor.js';
 import { popUp } from './dark.js';
-import { strikeWith } from './elements.js';
+import { gap, strikeWith } from './elements.js';
 import { sfx } from './audio.js';
 
 // The numbers an elf starts with, from its design.
@@ -28,7 +28,7 @@ export function useWeapon(player) {
   game.fx.slash(player.x, player.z, player.angle, player.flip); if (d.weapon !== 'dagger') game.fx.ring(x, z, wide, color, 0.22);
   if (d.weapon === 'hammer') { sfx('thump'); game.fx.bump(0.06, player); }
   // A long weapon also hits what is close by, all along its length.
-  for (const e of [...game.enemies]) { const near = [1, 0.5].some(k => Math.hypot(e.x - player.x - Math.sin(player.angle) * far * k, e.z - player.z - Math.cos(player.angle) * far * k) < wide * (k < 1 ? 0.7 : 1) + e.radius); if (near && e.state !== 'dying') { e.hurt(damage, 'sword', player.x, player.z, w.push); hit(e); } }
+  for (const e of [...game.enemies]) { const near = [1, 0.5].some(k => gap(e, player.x + Math.sin(player.angle) * far * k, player.z + Math.cos(player.angle) * far * k) < wide * (k < 1 ? 0.7 : 1) + e.radius); if (near && e.state !== 'dying') { e.hurt(damage, 'sword', player.x, player.z, w.push); hit(e); } }
 }
 
 // The magic of a weapon, or of a pet.

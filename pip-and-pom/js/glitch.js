@@ -75,17 +75,20 @@ const TILES = [['####'], ['##', '##'], ['.#.', '###'], ['#..', '###'], ['.##', '
 TILES.forEach((t, i) => { SMALL['block' + i] = () => { const g = G(), c = [CYAN, GOLD, VIOLET, 0xff8a1f, 0x4be07a][i]; t.forEach((row, j) => [...row].forEach((q, k) => { if (q !== '#') return; const x = (k - (row.length - 1) / 2) * 0.62, y = (t.length - 1 - j) * 0.62 + 0.31; add(g, 'raw', [0.6, 0.6, 0.6], c, [x, y, 0]); add(g, 'raw', [0.4, 0.4, 0.62], WHITE, [x, y, 0], { glow: 0.2 }); add(g, 'raw', [0.34, 0.34, 0.64], c, [x, y, 0]); })); return g; }; });
 
 // ---------------------------------------------------------------- the snake ---
-// It walks from tile to tile, like in the old game, and its tail follows. Eating an apple makes it longer. Every hit makes it shorter.
+// It walks from tile to tile, like in the old game, and its tail follows. Eating an apple makes it a bit longer, unless you squash
+// the apple first. You can hit it anywhere, head or tail, and every hit makes it shorter.
 class Snake extends Enemy {
   constructor(...a) { super(...a); this.tail = []; this.parts = []; this.wait = 0; this.dir = [1, 0]; this.goal = null; this.x = Math.round(this.x); this.z = Math.round(this.z); this.from = this.to = { x: this.x, z: this.z }; }
+  gap(x, z) { return Math.min(...[this, ...this.tail].map(t => Math.hypot(t.x - x, t.z - z))); }
   get long() { return 2 + Math.round(6 * this.hp / this.maxHp); }
   think(dt) {
     const { game: g, cfg } = this, w = g.world, who = this.target; this.wait -= dt; const time = 0.3 / (cfg.speed / 2.4), k = Math.max(0, Math.min(1, 1 - this.wait / time)); this.x = this.from.x + (this.to.x - this.from.x) * k; this.z = this.from.z + (this.to.z - this.from.z) * k;
-    if (!this.apple && who) { const R = this.room, at = w.freeSpot(R.x0 + 1 + Math.random() * 12, R.z0 + 1 + Math.random() * 8, 0.4); this.apple = { x: Math.round(at.x), z: Math.round(at.z), o: PLACE(g, 'apple', at.x, at.z) }; }
+    if (this.apple && g.players.some(p => !p.down && Math.hypot(p.x - this.apple.x, p.z - this.apple.z) < 0.7)) { g.fx.burst(this.apple.x, 0.3, this.apple.z, { n: 16, colors: [RED, 0x7af0a0, WHITE], speed: 3 }); g.fx.text(this.apple.x, 1.2, this.apple.z, 'Squish!', 'xp'); sfx('pop'); g.scene.remove(this.apple.o); this.apple = null; this.hungry = 4; }
+    this.hungry = (this.hungry || 0) - dt; if (!this.apple && who && this.hungry <= 0) { const R = this.room, at = w.freeSpot(R.x0 + 1 + Math.random() * 12, R.z0 + 1 + Math.random() * 8, 0.4); this.apple = { x: Math.round(at.x), z: Math.round(at.z), o: PLACE(g, 'apple', at.x, at.z) }; }
     if (this.wait <= 0 && who) {
       const at = { ...this.to }, food = this.apple && Math.random() < 0.55 ? this.apple : who, free = ([a, b]) => { const x = at.x + a, z = at.z + b, R = this.room; return x >= R.x0 && x <= R.x1 && z >= R.z0 && z <= R.z1 && !w.blocked(x, z, 0.4) && !this.tail.slice(0, -1).some(t => t.x === x && t.z === z); };
       const ways = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(d => free(d) && !(d[0] === -this.dir[0] && d[1] === -this.dir[1])).sort((a, b) => Math.hypot(at.x + a[0] - food.x, at.z + a[1] - food.z) - Math.hypot(at.x + b[0] - food.x, at.z + b[1] - food.z)); this.tail.unshift(at); this.tail.length = Math.min(this.tail.length, this.long); if (!ways.length) { this.tail = []; this.wait = 0.5; this.dir = [-this.dir[0], -this.dir[1]]; g.fx.text(this.x, 1.7, this.z, 'Oops!', 'ice'); this.from = this.to; return; }
-      this.dir = ways[0]; this.from = at; this.to = { x: at.x + this.dir[0], z: at.z + this.dir[1] }; this.wait = time; this.angle = Math.atan2(...this.dir); if (this.apple && Math.hypot(this.to.x - this.apple.x, this.to.z - this.apple.z) < 1) { g.scene.remove(this.apple.o); this.apple = null; this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.08); sfx('coin'); g.fx.text(this.x, 1.8, this.z, 'Chomp!', 'xp'); }
+      this.dir = ways[0]; this.from = at; this.to = { x: at.x + this.dir[0], z: at.z + this.dir[1] }; this.wait = time; this.angle = Math.atan2(...this.dir); if (this.apple && Math.hypot(this.to.x - this.apple.x, this.to.z - this.apple.z) < 1) { g.scene.remove(this.apple.o); this.apple = null; this.hungry = 2; this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.04); sfx('coin'); g.fx.text(this.x, 1.8, this.z, 'Chomp!', 'xp'); }
     }
     for (const p of g.players) if (!p.down && [this, ...this.tail].some(t => Math.hypot(t.x - p.x, t.z - p.z) < 0.72)) p.hurt(cfg.damage, this.x, this.z);
   }

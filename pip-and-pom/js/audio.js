@@ -99,6 +99,7 @@ const SOUNDS = {
   laser: () => { tone(1400, 120, 0.25, 0.14, 'sawtooth'); },
   zap: () => { tone(1400, 220, 0.14, 0.1, 'sawtooth'); tone(900, 1700, 0.08, 0.06, 'square'); },
   off: () => notes([784, 622, 415, 466], 0.24, 0.4, 0.14, 'triangle'),
+  click: () => { tone(2400, 1200, 0.03, 0.1, 'square'); setTimeout(() => tone(1500, 700, 0.05, 0.08, 'square'), 70); },
   menu: () => tone(660, 720, 0.06, 0.07, 'triangle'),
   magic: () => { tone(300, 1200, 0.3, 0.12, 'sine'); tone(310, 900, 0.3, 0.08, 'sawtooth'); },
 };

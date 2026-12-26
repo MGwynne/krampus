@@ -7,11 +7,11 @@
 // ---------------------------------------------------------------------------
 import { padWays } from '../../game/js/input.js';
 
-export const ACTIONS = ['up', 'down', 'left', 'right', 'attack', 'item', 'use', 'wardrobe', 'friend', 'view', 'jingle', 'spell', 'swap'];
-export const LABELS = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', attack: 'Sword', item: 'Special item', use: 'Use / open / help', wardrobe: 'Wardrobe', friend: 'Call your snowman', view: 'Change the view', jingle: 'Jingle Boom', spell: 'Magic', swap: 'Next spell' };
+export const ACTIONS = ['up', 'down', 'left', 'right', 'attack', 'item', 'use', 'wardrobe', 'friend', 'view', 'jingle', 'spell', 'swap', 'photo'];
+export const LABELS = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', attack: 'Sword', item: 'Special item', use: 'Use / open / help', wardrobe: 'Wardrobe', friend: 'Call your snowman', view: 'Change the view', jingle: 'Jingle Boom', spell: 'Magic', swap: 'Next spell', photo: 'Camera' };
 const FIRST = [
-  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], attack: ['KeyF'], item: ['KeyG'], use: ['KeyE'], wardrobe: ['KeyQ'], friend: ['KeyR'], view: ['KeyV'], jingle: ['KeyT'], spell: ['KeyC'], swap: ['KeyX'] },
-  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], attack: ['Enter', 'NumpadEnter'], item: ['ShiftRight', 'Comma'], use: ['Slash'], wardrobe: ['Period'], friend: ['KeyL', 'Quote'], view: ['KeyK'], jingle: ['Semicolon'], spell: ['KeyO'], swap: ['KeyI'] },
+  { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], attack: ['KeyF'], item: ['KeyG'], use: ['KeyE'], wardrobe: ['KeyQ'], friend: ['KeyR'], view: ['KeyV'], jingle: ['KeyT'], spell: ['KeyC'], swap: ['KeyX'], photo: ['KeyZ'] },
+  { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], attack: ['Enter', 'NumpadEnter'], item: ['ShiftRight', 'Comma'], use: ['Slash'], wardrobe: ['Period'], friend: ['KeyL', 'Quote'], view: ['KeyK'], jingle: ['Semicolon'], spell: ['KeyO'], swap: ['KeyI'], photo: ['KeyJ'] },
 ];
 const SAVE = 'pip-and-pom-keys', MOVES = ACTIONS.slice(0, 4), PADS = { 0: 'attack', 1: 'item', 2: 'use', 3: 'wardrobe', 4: 'friend', 6: 'jingle', 8: 'view', 11: 'view', 5: 'spell', 10: 'swap', 7: 'attack', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 const NAMES = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftRight: 'Right Shift', ShiftLeft: 'Left Shift', Slash: '/', Period: '.', Comma: ',', Space: 'Space', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=', Enter: 'Enter' };
@@ -28,7 +28,7 @@ class Hands {                                    // what one player is holding a
 export class Input {
   constructor() {
     this.hands = [new Hands(), new Hands()]; this.onAny = () => {}; this.onPress = () => {}; this.onKey = () => {}; this.padHeld = [new Set(), new Set()]; this.catching = null; this.keys = structuredClone(FIRST);
-    try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s?.length === 2) { const used = s.flatMap(k => Object.values(k).flat()); s.forEach((k, i) => { for (const a of ['friend', 'view', 'jingle', 'spell', 'swap']) k[a] ??= FIRST[i][a].filter(c => !used.includes(c)); }); }      // keys saved before there was a snowman, a second view, or a Jingle Boom
+    try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s?.length === 2) { const used = s.flatMap(k => Object.values(k).flat()); s.forEach((k, i) => { for (const a of ['friend', 'view', 'jingle', 'spell', 'swap', 'photo']) k[a] ??= FIRST[i][a].filter(c => !used.includes(c)); }); }      // keys saved before there was a snowman, a second view, or a Jingle Boom
       if (s?.length === 2 && s.every(k => ACTIONS.every(a => Array.isArray(k[a]) && k[a].every(c => typeof c === 'string')))) this.keys = s; } catch { /* private mode */ }
     const typing = e => e.target.matches?.('input[type=text]');                          // writing a name in the Workshop
     addEventListener('keydown', e => {

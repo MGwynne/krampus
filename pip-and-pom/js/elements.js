@@ -8,6 +8,8 @@ import { dist } from '../../game/js/actor.js';
 import { sfx } from './audio.js';
 
 const FIRE = [0xff7a2c, 0xffc93c, 0xe2273b], SNOW = [0xffffff, 0xbfe9ff, 0x7fd0ff], WIND = [0xe8f6f0, 0xbfe0d8, 0xffffff], BOLT = [0xffe14a, 0xffffff, 0x9fd8ff];
+// How far is it from here to a baddie? The snake counts all along its tail.
+export const gap = (e, x, z) => (e.gap ? e.gap(x, z) : Math.hypot(e.x - x, e.z - z));
 const others = (e, far) => e.game.enemies.filter(q => q !== e && q.room === e.room && !['dying', 'sleep'].includes(q.state) && dist(q, e) < far + q.radius).sort((a, b) => dist(a, e) - dist(b, e));
 
 export function wiggle(p, t) {

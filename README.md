@@ -65,6 +65,11 @@ In Hacker Elves every computer has a small program with mistakes in it, and you 
 Each has its own file, and little films before and after it (`skits.js`). The films, and the three big ones of the story, change every time you see them, and your cat is in them. The title page comes up first; then `later.js` downloads the Workshop, films, games and voices in the background (or at once, if you open one).
 To look at one without touching a saved game: `?game=castle&players=1&cat` (`house`, `duel`, `sleigh`, `tower`, `mask`, `hack`, `baddie`, `catapult`, `castle`, `sack`). `&take=2` shows the films as they are the third time, also with `?ending`.
 
+### The camera and the monster book
+
+The chest of the first boss you beat has a camera in it. Look through your elf's eyes, face a baddie, and press Z (Pip), J (Pom) or 📷. Up to three stars for a good picture. The monster book (`photos.js`, on the title page and the pause page) keeps the best one of everybody, with a silly fact; whoever is missing is a shadow, with a hint.
+All 47 pictures together are about half a megabyte. They are in "Save to a file". To try it: `?floor=1&camera`.
+
 ### Santa's castle
 
 Find everything, all 100%, and your house turns into Santa's castle (`santahome.js`). It has a throne room with Santa back on his throne, a costume hall, a treasure room, a cosy room, and a boxing ring where you can fight any baddie or boss: a fair fight, a stronger one, three at once, or its ghost. Nothing that happens in the ring changes the saved game, except the list of who you have beaten.

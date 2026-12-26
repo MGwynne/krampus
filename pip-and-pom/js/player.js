@@ -12,7 +12,7 @@ import { Paint } from './build.js';
 import { turnTo } from '../../game/js/actor.js';
 import { steer } from '../../game/js/eyes.js';
 import { JINGLE, hasJingle, jingle } from '../../game/js/stronger.js';
-import { aura, strikeWith, wiggle } from './elements.js';
+import { aura, gap, strikeWith, wiggle } from './elements.js';
 import { part } from './later.js';
 import { sfx } from './audio.js';
 import * as T from '../../game/lib/three.module.js';
@@ -82,6 +82,7 @@ export class Player {
     if (input.take('swap')) this.nextSpell();
     if (input.take('friend')) this.callFriend();
     if (input.take('jingle')) this.jingle();
+    if (input.take('photo')) game.photo(this);
     if (input.take('use')) { if (this.near) this.near.use(this); else if (this.petNear) this.petNear.pat(this); else if (this.role) this.role.use?.(this); else if (this.outfit === 'reindeer' && this.dashWait <= 0) this.startDash(); }
     const other = this.mate; if (other?.down && this.near == null && input.down('use') && Math.hypot(other.x - this.x, other.z - this.z) < REVIVE.range) { this.helping = other; other.beingHelped = dt; }
     if (input.take('wardrobe')) game.openWardrobe(this);
@@ -119,7 +120,7 @@ export class Player {
     const { game } = this, big = this.tree > 0 && ITEMS.treesword, o = OUTFITS[this.outfit], long = o.reach || 1, reach = (big ? big.reach : PLAYER.swordReach) * long, wide = (big ? big.radius : PLAYER.swordRadius) * long, fire = this.outfit === 'dragon' && (this.swings = (this.swings || 0) + 1) % o.every === 0, x = this.x + Math.sin(this.angle) * reach, z = this.z + Math.cos(this.angle) * reach; game.fx.slash(this.x, this.z, this.angle, this.flip);
     const damage = this.s.sword * this.might * (fire ? o.damage : 1) * (big ? big.damage * this.power : 1); if (big) { game.fx.ring(x, z, wide, 0x4be07a, 0.25); game.fx.burst(x, 0.7, z, { n: 10, colors: [0x2a9d5a, 0x5fd08a, 0xffc93c, 0xe2273b], speed: 5, up: 3 }); }
     if (fire) { game.fx.ring(x, z, wide, 0xff7a2f, 0.25); game.fx.burst(x, 0.7, z, { n: 14, colors: [0xff7a2f, 0xffc93c, 0xe2273b], speed: 4, up: 3 }); }
-    for (const e of [...game.enemies]) if (Math.hypot(e.x - x, e.z - z) < wide + e.radius) { e.hurt(damage, 'sword', this.x, this.z, big ? 8 : 5); strikeWith(this, e, damage); if (this.outfit === 'frost' && (this.chill = (this.chill || 0) + 1) % o.every === 0 && e.state !== 'dying') { e.freeze(e.isBoss ? 0.5 : o.time); sfx('ice'); } }
+    for (const e of [...game.enemies]) if (gap(e, x, z) < wide + e.radius) { e.hurt(damage, 'sword', this.x, this.z, big ? 8 : 5); strikeWith(this, e, damage); if (this.outfit === 'frost' && (this.chill = (this.chill || 0) + 1) % o.every === 0 && e.state !== 'dying') { e.freeze(e.isBoss ? 0.5 : o.time); sfx('ice'); } }
   }
   hurt(damage, fromX, fromZ, { snow = false, dizzy = false } = {}) {
     const { game } = this; if (this.role?.hurt) return this.role.hurt(this, damage, fromX, fromZ); if (this.outfit === 'owl') dizzy = false; if (this.down || this.safe > 0 || game.state !== 'playing') return false;
@@ -138,7 +139,7 @@ export class Player {
   fall() { this.s.health = 0; this.down = true; this.downTime = 0; this.revive = 0; this.flame = this.flame && 'kept'; this.shield = this.tree = this.dizzy = this.dash = this.pushX = this.pushZ = this.vx = this.vz = 0; sfx('down'); if (this.game.haunted) { this.paint.veil('elf'); this.game.fx.text(this.x, 2.2, this.z, 'Boo?', 'ice'); } if (this.mate) this.game.hud.toast(1 - this.i, `${this.name} needs a hug! Hold USE next to ${this.name}.`, 5); else if (this.game.getUps > 0) { this.game.getUps--; this.napping = true; this.game.hud.toast(0, 'Oof! Have a little rest...', 3); } this.game.checkAllDown(); }
   // Knocked down: sit with stars going round until somebody helps, or until rested.
   updateDown(dt, input) {
-    this.downTime += dt; input.take('attack'); input.take('use'); input.take('item'); input.take('wardrobe'); input.take('friend'); input.take('jingle'); input.take('spell'); input.take('swap');
+    this.downTime += dt; input.take('attack'); input.take('use'); input.take('item'); input.take('wardrobe'); input.take('friend'); input.take('jingle'); input.take('spell'); input.take('swap'); input.take('photo');
     if (this.beingHelped) { this.revive += dt / REVIVE.hold; this.beingHelped = 0; } else this.revive = this.napping ? this.downTime / SOLO.after : Math.max(0, this.revive - dt);
     // In ghost mode you are a little ghost until somebody helps you, so you can float over to your friend.
     if (this.game.haunted && !this.brain) { const d = this.first ? steer(this, input.held, dt, 1) : input.dir && DIR[input.dir]; this.moving = !!d; if (d) { if (!this.first) this.angle = Math.atan2(d[0], d[1]); this.game.world.move(this, d[0] * PLAYER.speed * 0.7 * dt, d[1] * PLAYER.speed * 0.7 * dt); } }
