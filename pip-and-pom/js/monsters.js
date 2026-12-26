@@ -44,17 +44,21 @@ export class Monster extends Enemy {
     if (this.flee > 0) { this.flee -= dt; this.go(angleTo(who, this), this.base.speed * 1.15, dt); return true; }
     if (d.move === 'circle' && this.wait > 0 && dist(this, who) < 3.6) { this.go(angleTo(this, who) + (dist(this, who) < 2.2 ? 2 : 1.4), this.base.speed, dt); return true; }
     if (d.move === 'blink' && (this.blinkWait -= dt) <= 0) {
-      const r = this.room, a = Math.random() * 6.283, at = game.world.freeSpot(Math.max(r.x0, Math.min(r.x1, who.x + Math.sin(a) * 2.6)), Math.max(r.z0, Math.min(r.z1, who.z + Math.cos(a) * 2.6)), this.radius); this.blinkWait = 3 + Math.random() * 1.5; this.wait = Math.max(this.wait, 0.4);
-      game.fx.explosion(this.x, this.z, 0.8, [0x8a4fd1, 0xb48cff, 0xffffff]); this.x = at.x; this.z = at.z; this.stayHome(); game.fx.explosion(this.x, this.z, 0.8, [0x8a4fd1, 0xb48cff, 0xffffff]); sfx('pop'); return true;
+      this.blinkWait = 3 + Math.random() * 1.5; this.wait = Math.max(this.wait, 0.4); this.blink(who); return true;
     }
     return false;
   }
+  blink(who) {
+      const { game } = this, r = this.room, a = Math.random() * 6.283, at = game.world.freeSpot(Math.max(r.x0, Math.min(r.x1, who.x + Math.sin(a) * 2.6)), Math.max(r.z0, Math.min(r.z1, who.z + Math.cos(a) * 2.6)), this.radius); 
+      game.fx.explosion(this.x, this.z, 0.8, [0x8a4fd1, 0xb48cff, 0xffffff]); this.x = at.x; this.z = at.z; this.stayHome(); game.fx.explosion(this.x, this.z, 0.8, [0x8a4fd1, 0xb48cff, 0xffffff]); sfx('pop');
+  }
   go(angle, speed, dt) {
-    if (this.design.move === 'zigzag') angle += Math.sin(this.walk * 0.5) * 0.95;
-    if (this.design.move === 'hop') { this.hop = ((this.hop || 0) + dt) % 0.65; const k = this.hop / 0.42; if (k >= 1) return; this.y = Math.sin(k * Math.PI) * 0.5; speed *= 1.6; }
+    const move = this.brain ? this.brain.style : this.design.move;
+    if (move === 'zigzag') angle += Math.sin(this.walk * 0.5) * 0.95;
+    if (move === 'hop') { this.hop = ((this.hop || 0) + dt) % 0.65; const k = this.hop / 0.42; if (k >= 1) return; this.y = Math.sin(k * Math.PI) * 0.5; speed *= 1.6; }
     super.go(angle, speed, dt);
   }
-  act(who) { super.act(who); this.seen = 0.8; if (this.cfg.brain === 'root' && who) this.grab(who); if (this.design.move === 'circle') this.wait = 0.8 + Math.random() * 1.6; if (this.design.move === 'shy') this.flee = 1.5; }
+  act(who) { super.act(who); this.seen = 0.8; if (this.cfg.brain === 'root' && who) this.grab(who); if (this.brain) return; if (this.design.move === 'circle') this.wait = 0.8 + Math.random() * 1.6; if (this.design.move === 'shy') this.flee = 1.5; }
   // Roots come up where you are standing now. Move!
   grab(who) { const { game } = this, s = { x: who.x, z: who.z, r: this.cfg.blast }, damage = this.cfg.damage; game.fx.warn(s, 0.95, 0x9a4dff); game.dangers.push({ s, end: game.clock + 0.95 }); game.after(0.95, () => { if (game.state !== 'playing') return; game.strike(s, damage, s); popUp(game, s, s.r); sfx('root'); }); }
   hurt(damage, how, fromX, fromZ, push = 5) {

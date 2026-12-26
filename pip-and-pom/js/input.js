@@ -37,14 +37,16 @@ export class Input {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const hit = this.find(e.code); if (hit) { e.preventDefault(); if (!e.repeat) this.press(...hit); } else if (!e.repeat && this.onKey(e.code)) e.preventDefault();
     });
-    addEventListener('keyup', e => { const hit = this.find(e.code); if (hit) this.hands[this.solo ? 0 : hit[0]].release(hit[1]); });
+    addEventListener('keyup', e => { const hit = this.find(e.code); if (hit) this.hands[this.only ?? hit[0]].release(hit[1]); });
     addEventListener('blur', () => this.letGo()); addEventListener('pointerdown', () => this.onAny(), true); addEventListener('pointerup', () => this.onAny(), true);
     this.stopZoom();
   }
+  // One person playing? Then every key, thumb and controller belongs to them. "only" says which elf they are.
+  only = null; get solo() { return this.only !== null; } set solo(on) { this.only = on ? 0 : null; }
   of(i) { return this.hands[i]; }
   letGo() { this.hands.forEach(h => { h.held = []; h.pressed.clear(); }); }
   // Playing alone, both sets of keys move the same elf, so use whichever feels nicer.
-  press(i, a) { if (this.solo) i = 0; this.hands[i].press(a); this.onPress(i, a); }
+  press(i, a) { i = this.only ?? i; this.hands[i].press(a); this.onPress(i, a); }
   find(code) { for (const i of [0, 1]) for (const a of ACTIONS) if (this.keys[i][a].includes(code)) return [i, a]; return null; }
   bind(i, action, code) { for (const k of this.keys) for (const a of ACTIONS) k[a] = k[a].filter(c => c !== code); this.keys[i][action] = [code]; this.save(); }
   reset() { this.keys = structuredClone(FIRST); this.save(); }
@@ -56,11 +58,11 @@ export class Input {
     let pads = []; try { pads = [...(navigator.getGamepads?.() || [])].filter(p => p?.connected).slice(0, 2); } catch { return; }
     pads.forEach((pad, i) => {
       const now = new Set(); for (const [b, a] of Object.entries(PADS)) if (pad.buttons[b]?.pressed) now.add(a);
-      const [x = 0, y = 0] = pad.axes; if (Math.hypot(x, y) > 0.45) padWays(x, y, this.hands[this.solo ? 0 : i].both).forEach(d => now.add(d)); if (this.hands[this.solo ? 0 : i].both && Math.abs(pad.axes[2] || 0) > 0.4) now.add(pad.axes[2] > 0 ? 'right' : 'left');
-      const was = this.padHeld[i]; for (const a of now) if (!was.has(a)) { this.onAny(); this.press(i, a); } for (const a of was) if (!now.has(a)) this.hands[this.solo ? 0 : i].release(a); this.padHeld[i] = now;
+      const [x = 0, y = 0] = pad.axes; if (Math.hypot(x, y) > 0.45) padWays(x, y, this.hands[this.only ?? i].both).forEach(d => now.add(d)); if (this.hands[this.only ?? i].both && Math.abs(pad.axes[2] || 0) > 0.4) now.add(pad.axes[2] > 0 ? 'right' : 'left');
+      const was = this.padHeld[i]; for (const a of now) if (!was.has(a)) { this.onAny(); this.press(i, a); } for (const a of was) if (!now.has(a)) this.hands[this.only ?? i].release(a); this.padHeld[i] = now;
       if (pad.buttons[9]?.pressed && !pad.start) this.startHeld ? 0 : (this.startHeld = true, this.onKey('Escape')); if (i === 0 && !pad.buttons[9]?.pressed) this.startHeld = false;
     });
-    this.padHeld.forEach((was, i) => { if (i >= pads.length && was.size) { was.forEach(a => this.hands[this.solo ? 0 : i].release(a)); was.clear(); } });
+    this.padHeld.forEach((was, i) => { if (i >= pads.length && was.size) { was.forEach(a => this.hands[this.only ?? i].release(a)); was.clear(); } });
   }
   // Touch: each half has a thumb pad and four buttons.
   bindTouch(i, pad, buttons) {

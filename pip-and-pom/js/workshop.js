@@ -10,7 +10,7 @@ import * as T from '../../game/lib/three.module.js';
 import { HERO, MONSTER, BOSS, LEVEL, ROOM, BOSS_ROOM, ROOM_1, LAYOUTS, THINGS, LIMITS, HERO_1, MONSTER_1, BOSS_1, LEVEL_1, STARTER, HOW_HARD, clean, surprise, someName, chillies, pick } from './parts.js';
 import { heroDesign, monsterDesign } from './makers.js';
 import { oneRoom, spots } from './custom.js';
-import { cleanCode } from './brain.js';
+import { cleanCode, cleanMine, openMine } from './brain.js';
 import { codePage } from './coder.js';
 import { World } from './world.js';
 import { chest } from './models.js';
@@ -26,14 +26,14 @@ const make = (tag, cls = '', text = '') => { const e = document.createElement(ta
 const newId = L => { let n = 1; while (L.some(q => q.id === 'n' + n)) n++; return 'n' + n; };
 const cleanRoom = (r, monsters) => ({ ...clean(ROOM, r, ROOM_1), monsters: Object.fromEntries(Object.entries(r?.monsters || {}).filter(([id, n]) => monsters.some(m => m.id === id) && n > 0).map(([id, n]) => [id, Math.min(LIMITS.inRoom, Math.round(n))])) });
 // A design, with its code if it has any.
-const whole = (key, d, or) => { const out = clean(TABS[key].form, d, or), code = key !== 'levels' && cleanCode(d?.code, TABS[key].kind, out); return code ? { ...out, code } : out; };
+const whole = (key, d, or, mine) => { const out = clean(TABS[key].form, d, or), code = key !== 'levels' && cleanCode(d?.code, TABS[key].kind, out, mine); return code ? { ...out, code } : out; };
 // Check everything that was saved, so an old or broken save can never stop the game.
 export function tidy(s) {
-  s ||= STARTER;
-  const list = (key, or) => { const L = Array.isArray(s?.[key]) && s[key].length ? s[key] : STARTER[key]; return L.slice(0, TABS[key].most || 2).map((d, i) => ({ id: 'x' + i, ...whole(key, d, or) })); };
-  const heroes = [0, 1].map(i => whole('heroes', s?.heroes?.[i], STARTER.heroes[i])), monsters = list('monsters', MONSTER_1), bosses = list('bosses', BOSS_1), from = Array.isArray(s?.levels) && s.levels.length ? s.levels : STARTER.levels;
+  s ||= STARTER; const blocks = cleanMine(s.blocks);
+  const list = (key, or) => { const L = Array.isArray(s?.[key]) && s[key].length ? s[key] : STARTER[key]; return L.slice(0, TABS[key].most || 2).map((d, i) => ({ id: 'x' + i, ...whole(key, d, or, blocks) })); };
+  const heroes = [0, 1].map(i => whole('heroes', s?.heroes?.[i], STARTER.heroes[i], blocks)), monsters = list('monsters', MONSTER_1), bosses = list('bosses', BOSS_1), from = Array.isArray(s?.levels) && s.levels.length ? s.levels : STARTER.levels;
   const levels = list('levels', LEVEL_1).map((l, i) => ({ ...l, boss: bosses.some(b => b.id === from[i].boss) ? from[i].boss : bosses[0].id, rooms: (Array.isArray(from[i].rooms) && from[i].rooms.length ? from[i].rooms : [{}]).slice(0, LIMITS.rooms).map(r => cleanRoom(r, monsters)), bossRoom: clean(BOSS_ROOM, from[i].bossRoom, ROOM_1) }));
-  return { name: gameName(s.name), ...(/^g\w+$/.test(s.gid) ? { gid: s.gid } : {}), heroes, monsters, bosses, levels };
+  return { name: gameName(s.name), ...(/^g\w+$/.test(s.gid) ? { gid: s.gid } : {}), heroes, monsters, bosses, levels, blocks };
 }
 
 export class Workshop {
@@ -47,10 +47,11 @@ export class Workshop {
     tap('shop-name-ok', () => this.named()); tap('shop-name-no', () => $('shop-name').classList.add('hidden')); tap('shop-name-any', () => { $('shop-name-text').value = someName('level').slice(0, 24); }); $('shop-name-text').onkeydown = e => { if (e.key === 'Enter') this.named(); if (e.key === 'Escape') $('shop-name').classList.add('hidden'); };
   }
   get list() { return this.designs[this.tab]; }
+  get kindNow() { return TABS[this.tab]; }
   get design() { return this.tab === 'games' ? this.designs : this.list[this.at[this.tab]]; }
   // What you are working on is written down after every change. A game that has been saved is kept up to date a moment later.
   save() { try { localStorage.setItem(SAVE, JSON.stringify(this.designs)); } catch { this.say('This device is full! Save your game to a file.'); } if (this.designs.gid) { clearTimeout(this.soon); this.soon = setTimeout(() => this.store(), 400); } }
-  open() { $('shop-name').classList.add('hidden'); this.show(); this.game.screen('workshop'); this.game.focus(this.game.buttons().findIndex(b => b.id === 'shop-play')); }
+  open() { $('shop-help').classList.add('hidden'); $('shop-name').classList.add('hidden'); this.show(); this.game.screen('workshop'); this.game.focus(this.game.buttons().findIndex(b => b.id === 'shop-play')); }
   playAll(run = null) { this.save(); this.store(); const D = copy(this.designs), at = run?.at || 0; this.game.playMine({ level: D.levels[at], designs: D, run: { at, of: D.levels.length }, stats: run?.stats, pending: run?.pending }); }
   play() { this.save(); this.store(); this.game.playMine({ level: copy(this.designs.levels[this.at.levels]), designs: copy(this.designs) }); }
 
@@ -63,7 +64,7 @@ export class Workshop {
     $('shop-tabs').replaceChildren(this.button('⬅️ Title', 'leave', () => { this.save(); game.title(); }), ...Object.entries(TABS).map(([k, t]) => this.button(`${t.icon} ${t.name}`, k === this.tab ? 'chosen' : '', () => { this.back = null; this.tab = k; this.show(true); })), this.button('💾 Save', 'keep', () => this.ask()));
     $('shop-all').hidden = this.designs.levels.length < 2; $('workshop').classList.remove('coding'); if (this.tab === 'games') { this.showGames(form, top ? 0 : was); return; }
     const face = q => { if (this.tab === 'levels') return []; const i = make('img'); i.alt = ''; i.src = this.face(q); return [i]; };
-    $('shop-list').replaceChildren(...this.list.map((q, i) => { const b = this.button('', 'who' + (i === this.at[this.tab] ? ' chosen' : ''), () => { this.at[this.tab] = i; this.show(true); }); b.append(...face(q), make('span', '', tab.kind === 'level' ? `${i + 1}. ${q.name}` : q.name)); return b; }), ...(tab.most && this.list.length < tab.most ? [this.button('➕ New', 'who', () => this.add(tab.kind === 'level' ? this.someLevel() : surprise(tab.form, tab.base, tab.kind)))] : []));
+    $('shop-list').replaceChildren(...this.list.map((q, i) => { const b = this.button('', 'who' + (i === this.at[this.tab] ? ' chosen' : ''), () => { this.at[this.tab] = i; this.show(true); }); b.append(...face(q), make('span', '', tab.kind === 'level' ? `${i + 1}. ${q.name}` : q.name + (q.code?.on ? ' 🤖' : ''))); return b; }), ...(tab.most && this.list.length < tab.most ? [this.button('➕ New', 'who', () => this.add(tab.kind === 'level' ? this.someLevel() : surprise(tab.form, tab.base, tab.kind)))] : []));
     const tools = [this.button('🎲 Surprise me!', 'go', () => this.surprise())]; if (this.back && tab.kind !== 'level') tools.unshift(this.button('⬅️ Back to the level', '', () => { const q = this.back; this.back = null; this.tab = 'levels'; this.page.levels = q.page; this.room = q.room; this.show(true); })); if (tab.most && this.list.length < tab.most) tools.push(this.button('📄 Copy', '', () => this.add({ ...copy(d), name: (d.name + ' 2').slice(0, 18) }))); if (tab.most && this.list.length > 1) tools.push(this.button('🗑️', 'bin', b => { if (!b.sure) { b.sure = true; b.textContent = '🗑️ Really?'; return; } this.remove(); })); tools.push(this.button('💾 Save to file', '', () => this.download()), this.button('📂 Open', '', () => $('shop-file').click())); $('shop-tools').replaceChildren(...tools);
     const pages = tab.form.filter(f => f.title).map(f => f.title); if (tab.kind === 'level') pages.push('Rooms', 'Final boss'); else pages.push('🧩 Code'); const page = Math.min(this.page[this.tab], pages.length - 1); $('shop-pages').replaceChildren(...pages.map((p, i) => this.button(p, i === page ? 'chosen' : '', () => { this.page[this.tab] = i; this.show(true); })));
     const start = tab.form.findIndex(f => f.title === pages[page]), rest = start < 0 ? [] : tab.form.slice(start + 1), end = rest.findIndex(f => f.title); form.replaceChildren(...(start < 0 ? tab.kind !== 'level' ? codePage(this, d, tab.kind) : pages[page] === 'Rooms' ? this.rooms(d) : this.bosses(d) : (end < 0 ? rest : rest.slice(0, end)).map(f => this.field(f, d)))); this.where = tab.kind === 'level' && start < 0 ? pages[page] : ''; if (this.where) this.changed(); form.scrollTop = top ? 0 : was;
@@ -150,7 +151,7 @@ export class Workshop {
 
   // ------------------------------------------------------------- saving to a file ---
   // A level takes its monsters and its boss with it. A game takes everything.
-  pack() { if (this.tab === 'games') { const { gid, ...design } = this.designs; return { game: 'Pip & Pom Workshop', version: 1, kind: 'game', design }; } const d = this.design, D = this.designs, { kind } = TABS[this.tab]; return { game: 'Pip & Pom Workshop', version: 1, kind, design: d, ...(kind === 'level' ? { monsters: D.monsters.filter(m => d.rooms.some(r => r.monsters[m.id] > 0)), bosses: D.bosses.filter(b => b.id === d.boss) } : {}) }; }
+  pack() { if (this.tab === 'games') { const { gid, ...design } = this.designs; return { game: 'Pip & Pom Workshop', version: 1, kind: 'game', design }; } const D = this.designs, alone = q => (q.code ? { ...q, code: { ...q.code, does: openMine(q.code.does, D.blocks) } } : q), d = alone(this.design), { kind } = TABS[this.tab]; return { game: 'Pip & Pom Workshop', version: 1, kind, design: d, ...(kind === 'level' ? { monsters: D.monsters.filter(m => d.rooms.some(r => r.monsters[m.id] > 0)).map(alone), bosses: D.bosses.filter(b => b.id === d.boss).map(alone) } : {}) }; }
   download() {
     const name = `${this.design.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'design'}.${TABS[this.tab].kind}.json`, file = new File([JSON.stringify(this.pack(), null, 1)], name, { type: 'application/json' });
     if (navigator.standalone && navigator.canShare?.({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }      // opened from the home screen of an iPad, there are no downloads, but there is "Save to Files"

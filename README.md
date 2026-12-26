@@ -49,7 +49,9 @@ order of the levels, and starts new ones. "All levels" plays them one after anot
 here or on another device.
 
 Elves, monsters and bosses can run on code: the 🧩 Code page snaps blocks together by tapping (`brain.js` is the blocks and what
-they do, `coder.js` is how they look). During a game nothing shows until you press 🧩 or B. Then you see the blocks of one of
+they do, `coder.js` is how they look, `help.js` is the words behind ❓). A monster or boss shows what it does by itself in blocks,
+as a place to start. You can make your own blocks and use them anywhere in the game. With two players and one elf on code, the
+other player gets the whole screen and a robot friend 🤖. During a game nothing shows until you press 🧩 or B. Then you see the blocks of one of
 them, with the running block lit up; tap a monster, or use the arrows, to pick another.
 
 The choices are lists in `pip-and-pom/js/parts.js`: add a line there and it turns up in the Workshop. `makers.js` draws the
