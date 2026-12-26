@@ -240,5 +240,12 @@ function mouth(H, d, z, wide, jaw) {
 // ------------------------------------------------------------ handing out ---
 const key = (d, keys) => keys.map(k => d[k]).join(), HERO_KEYS = ['hat', 'face', 'coat', 'pattern', 'back', 'color', 'color2', 'skin', 'weapon', 'made', 'power'], LOOK_KEYS = ['body', 'head', 'eyes', 'mouth', 'top', 'arms', 'legs', 'back', 'skin', 'color', 'color2'];
 export const heroDesign = (d, scarf) => copyOf(`my-hero:${scarf}:${key(d, HERO_KEYS)}`, () => hero(d, scarf));
-export const monsterDesign = (d, scale = 1) => copyOf(`my-monster:${scale}:${key(d, LOOK_KEYS)}`, () => { const m = monster(d); if (scale !== 1) { sized(m, scale); const o = { head: m.p.crown }; santaHat(o, 0.02, 1.25, RED); m.p.hat = o.hat; } return m; });      // only bosses have the hat (it is hidden until they find it)
-export const bodyWidth = d => Math.max(BODY[d.body].w, BODY[d.body].d * 0.8) + 0.04;
+const builtMonster = (d, scale = 1) => copyOf(`my-monster:${scale}:${key(d, LOOK_KEYS)}`, () => { const m = monster(d); if (scale !== 1) { sized(m, scale); const o = { head: m.p.crown }; santaHat(o, 0.02, 1.25, RED); m.p.hat = o.hat; } return m; });      // only bosses have the hat (it is hidden until they find it)
+// A monster made out of your own drawing (drawn.js): nothing but the moving parts, with a sheet of cardboard in the middle.
+let paper = null; export const drawnBy = o => { paper = o; };
+const PLAIN = { body: 'round', head: 'none', eyes: 'none', mouth: 'smile', top: 'none', arms: 'none', legs: 'float', back: 'none', skin: 'plain', color: 0xffffff, color2: 0xffffff };
+function drawnMonster(d, scale) {
+  const b = paper?.size(d.drawing); if (!b) return null; const m = copyOf(`my-paper:${scale}:${d.drawing}`, () => { const n = monster(PLAIN), old = []; n.root.traverse(o => { if (o.isMesh) old.push(o); }); old.forEach(o => o.removeFromParent()); if (scale !== 1) { sized(n, scale); const o = { head: pivot(n.p.body, 0, b.h, 0) }; santaHat(o, 0.02, 1.25, RED); n.p.hat = o.hat; } return n; }); m.p.body.add(paper.sheet(d.drawing)); return m;
+}
+export const monsterDesign = (d, scale = 1) => (d.drawing && drawnMonster(d, scale)) || builtMonster(d, scale);
+export const bodyWidth = d => (d.drawing && paper?.size(d.drawing) ? Math.min(0.55, paper.size(d.drawing).w / 2) : 0) || Math.max(BODY[d.body].w, BODY[d.body].d * 0.8) + 0.04;

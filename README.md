@@ -95,6 +95,10 @@ The robot lab (also 📊 in Robot Wars) lets two robots, or two versions of the 
 
 `stats.js` writes things down, `control.js` is the page and `charts.js` draws. It only counts from the day you first have it. Everything stays on the device, and goes along in "Save to a file". It cannot grow past about half a megabyte: when a list is full, its oldest rows are added up, so tries, wins, minutes and best times stay right and only the separate dots of long ago go. Every device keeps its own part, so opening a file never counts anything twice.
 
+### Your own drawings
+
+Workshop, 🖍️ Draw (`drawpage.js`, `drawn.js`): draw a monster on white paper with thick pens, take a photo, and the game cuts it out like a paper doll. Fight it straight away, make it a monster or a boss for your levels, or hang it on the wall of your house and of the castle. Your own ones come to the boxing ring too. The photo never leaves the device: only the small cut-out (about 15 kB, at most 12 of them) is kept, in this browser and in "Save to a file". A monster that you save to a file takes its drawing along.
+
 ### Santa's castle
 
 Find everything, all 100%, and your house turns into Santa's castle (`santahome.js`). It has a throne room with Santa back on his throne, a costume hall, a treasure room, a cosy room, and a boxing ring where you can fight any baddie or boss: a fair fight, a stronger one, three at once, or its ghost. Nothing that happens in the ring changes the saved game, except the list of who you have beaten.

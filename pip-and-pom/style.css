@@ -113,7 +113,7 @@ body.stopped::after { content: ''; position: absolute; inset: 0; z-index: 1; poi
 /* sections that fold up, in the Workshop */
 .shelf { margin: 0 0 8px; } .shelf .opts { margin-top: 6px; } .shelf .opts[hidden] { display: none; } #workshop .shelf-top { display: block; width: 100%; text-align: left; padding: 8px 12px; border-radius: 12px; border: 3px solid #d8d2ea; background: #f4f0ff; font-weight: 700; font-size: 15px; color: var(--ink); }
 /* seven tabs have to fit next to the round buttons */
-@media (min-aspect-ratio: 1/1) and (max-width: 1130px) { #workshop #shop-tabs button { padding: 6px 8px; font-size: 14px; } #shop-tabs { gap: 4px; } }
+@media (min-aspect-ratio: 1/1) and (max-width: 1130px) { #workshop #shop-tabs button { padding: 6px 6px; font-size: 13px; } #shop-tabs { gap: 3px; } }
 /* the games you win by finishing the story */
 #games .panel { width: min(860px, 94vw); max-width: none; } #games-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; padding: 6px; } .game { display: grid; justify-items: center; align-content: center; gap: 2px; padding: 10px 8px; border-radius: 18px; background: #fff; border: 4px solid transparent; } .game span { font-size: 40px; line-height: 1.1; } .game b { font-size: 18px; } .game small { font-size: 14px; line-height: 1.2; } .game.locked { background: #d9d3ea; opacity: .75; } .extra .only-mine:not(.btn-team):not(#btn-change) { display: inline-block; }
 @media (max-height: 500px) { .game { padding: 4px 6px; } .game span { font-size: 26px; } .game b { font-size: 15px; } .game small { font-size: 12px; } } @media (max-width: 560px) { #games-list { grid-template-columns: 1fr 1fr; } }
@@ -175,3 +175,4 @@ body.watching :is(.stats, .slots) { visibility: hidden; } .robot-bars.alone { gr
 .chooser.talk > p { max-width: 640px; }
 @media (max-height: 500px), (max-width: 560px) { .talk.long .card small:not(:empty) { display: block; } .talk.long .many .card { min-height: 0; padding: 4px; } .talk.long .many .card span { font-size: 22px; } }
 @media (max-height: 500px) { body:has(.chooser.talk:not(.hidden)) #corner { display: none; } .talk.long { gap: 3px; } .talk.long .how { display: none; } .talk.long .many .card { width: 23%; max-width: 160px; } .chooser.talk .en { margin-top: 0; } }
+.cut-view { display: block; width: min(100%, 300px); aspect-ratio: 1; margin: 6px auto; border-radius: 18px; } .cut-small { height: 74px; border-radius: 10px; border: 2px solid #e4def5; } #shop-form .opt.big { font-size: 19px; padding: 12px 18px; } #shop-form .opt:disabled { opacity: 0.4; }
