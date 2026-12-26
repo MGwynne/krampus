@@ -38,6 +38,8 @@ export const keepProgress = game => { if (game.sandbox) return; try { localStora
 // How many times you have seen a film, so that the next time is a bit different.
 export const takeOf = (game, id, least = 0) => { const n = game.take ?? Math.max(least, progress.seen[id] || 0); progress.seen[id] = n + 1; keepProgress(game); return n; };
 export const isOpen = id => { const o = GAMES[id]; return o.krampus ? progress.krampus : progress.steps >= o.step; };
+// The Advent calendar (advent.js) is there in December, and the first one is in 2027. After the 24th you can still open what is left.
+export const calendar = (d = new Date()) => { const y = d.getFullYear(), on = d.getMonth() === 11 && y >= 2027; return { on, year: Math.max(2027, y), day: on ? Math.min(24, d.getDate()) : 0 }; };
 // The story is finished once more. Says what is new.
 export function winStep(game, dark) {
   const had = Object.keys(GAMES).filter(isOpen); if (dark) progress.krampus = true; else progress.steps = Math.min(STEPS, progress.steps + 1); keepProgress(game);

@@ -10,6 +10,7 @@ import { heroModel, thing } from './models.js';
 import { melt } from './build.js';
 import { percent } from './safe.js';
 import { gallery } from './drawn.js';
+import { adventTree, newest } from './advent.js';
 import { sfx, music } from './audio.js';
 
 const SONGS = ['title', 'dungeon', 'boss', 'victory', 'dark', 'glitch', 'ghost', 'spain'], PRIZE = { duel: 'snowball', brothers: 'pillow', eve: 'nightcap', sleigh: 'bell', tower: 'arch', mask: 'mask', baddie: 'giant', sack: 'present', castle: 'bigball', hack: 'computer' };
@@ -17,7 +18,7 @@ export class House extends Extra {
   wardrobe = true;
   start() {
     const { game: g } = this, map = plainRoom(21, 19, { layout: 'open', amount: 0 }, 4); for (const row of map) for (let c = 0; c < row.length; c++) if (row[c] !== '.') row[c] = '.'; map[0][0] = map[0][20] = map[18][0] = map[18][20] = 'O'; map[11][10] = '@'; for (const [x, z] of [[6, 11], [14, 11], [10, 15]]) map[z][x] = ',';
-    this.floor({ name: 'Your house', theme: 'workshop', size: [21, 19], rooms: { boss: { at: [0, 0], map: written(map) } } }, this.mine(), { song: 'title' }); this.settle(); const R = this.room = g.world.rooms.boss; this.costumes(R); this.trophies(R, R.z0 + 10); gallery(this, [-2, 2, -4, 4, -6, 6].map(x => [R.x + x, R.z0 + 13.4])); this.jukebox(R.x - 3, R.z1 - 0.6); this.bed(R.x + 3.4, R.z1 - 1.2); this.mat(R.x, R.z1);
+    this.floor({ name: 'Your house', theme: 'workshop', size: [21, 19], rooms: { boss: { at: [0, 0], map: written(map) } } }, this.mine(), { song: 'title' }); this.settle(); const R = this.room = g.world.rooms.boss; this.costumes(R); this.trophies(R, R.z0 + 10); gallery(this, [-2, 2, -4, 4, -6, 6].map(x => [R.x + x, R.z0 + 13.4])); this.jukebox(R.x - 3, R.z1 - 0.6); this.bed(R.x + 3.4, R.z1 - 1.2); this.mat(R.x, R.z1); this.tree(R.x + 6.4, R.z1 - 1);
     g.hud.banner('Your house', 'Welcome home!'); if (!progress.done.house) { progress.done.house = true; this.best(1); } g.after(2.6, () => g.hud.toastAll('Walk up to a costume to try it on. It stays on in the story!', 5));
   }
   // Each of these puts one part of the house in its place. Santa's castle (santahome.js) has them too, in more rooms.
@@ -44,6 +45,10 @@ export class House extends Extra {
   bed(x, z) {
     const { game: g } = this;
     const bed = new T.Group(); add(bed, 'box', [1.5, 0.45, 2.2, 0.1], 0x8a5a34, [0, 0.25, 0]); add(bed, 'box', [1.4, 0.25, 1.5, 0.1], 0x3d9be8, [0, 0.55, 0.3]); add(bed, 'box', [1, 0.2, 0.5, 0.09], 0xffffff, [0, 0.58, -0.75]); add(bed, 'box', [1.5, 1.1, 0.15, 0.06], 0x8a5a34, [0, 0.6, -1.1]); this.put(bed, x, z, 0.9); g.addThing({ x, z, range: 1.9, label: () => '🛏️ Have a little nap', use: p => { g.fx.text(p.x, 2, p.z, 'Zzz...', 'ice'); sfx('bells'); p.heal(999); g.fx.play(null, 1.4, k => { p.high = Math.sin(k * 3.14) * 0.4; }, () => { p.high = 0; p.cheer = 1; }); } });
+  }
+  // The tree from the Advent calendar, if you have opened any doors.
+  tree(x, z) {
+    const { game: g } = this, L = newest(); if (!L.length) return; this.put(adventTree(L), x, z, 0.8); g.addThing({ x, z, range: 1.9, label: () => `🎄 Your Advent tree: ${L.length} of 24`, use: p => { p.cheer = 1; sfx('bells'); g.fx.burst(x, 2, z, { n: 24, colors: [0xffc93c, 0xffffff, 0xe2273b], up: 4 }); } });
   }
   mat(x, z) {
     const { game: g } = this;
