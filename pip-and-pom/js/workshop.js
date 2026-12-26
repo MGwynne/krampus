@@ -10,6 +10,8 @@ import * as T from '../../game/lib/three.module.js';
 import { HERO, MONSTER, BOSS, LEVEL, ROOM, BOSS_ROOM, ROOM_1, LAYOUTS, THINGS, LIMITS, HERO_1, MONSTER_1, BOSS_1, LEVEL_1, STARTER, HOW_HARD, clean, surprise, someName, chillies, pick } from './parts.js';
 import { heroDesign, monsterDesign } from './makers.js';
 import { oneRoom, spots } from './custom.js';
+import { cleanCode } from './brain.js';
+import { codePage } from './coder.js';
 import { World } from './world.js';
 import { chest } from './models.js';
 import { bossScale, wobble } from './monsters.js';
@@ -23,11 +25,13 @@ const gameName = v => (typeof v === 'string' && v.trim().slice(0, 24)) || 'My ga
 const make = (tag, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const newId = L => { let n = 1; while (L.some(q => q.id === 'n' + n)) n++; return 'n' + n; };
 const cleanRoom = (r, monsters) => ({ ...clean(ROOM, r, ROOM_1), monsters: Object.fromEntries(Object.entries(r?.monsters || {}).filter(([id, n]) => monsters.some(m => m.id === id) && n > 0).map(([id, n]) => [id, Math.min(LIMITS.inRoom, Math.round(n))])) });
+// A design, with its code if it has any.
+const whole = (key, d, or) => { const out = clean(TABS[key].form, d, or), code = key !== 'levels' && cleanCode(d?.code, TABS[key].kind, out); return code ? { ...out, code } : out; };
 // Check everything that was saved, so an old or broken save can never stop the game.
 export function tidy(s) {
   s ||= STARTER;
-  const list = (key, or) => { const L = Array.isArray(s?.[key]) && s[key].length ? s[key] : STARTER[key]; return L.slice(0, TABS[key].most || 2).map((d, i) => ({ id: 'x' + i, ...clean(TABS[key].form, d, or) })); };
-  const heroes = [0, 1].map(i => clean(HERO, s?.heroes?.[i], STARTER.heroes[i])), monsters = list('monsters', MONSTER_1), bosses = list('bosses', BOSS_1), from = Array.isArray(s?.levels) && s.levels.length ? s.levels : STARTER.levels;
+  const list = (key, or) => { const L = Array.isArray(s?.[key]) && s[key].length ? s[key] : STARTER[key]; return L.slice(0, TABS[key].most || 2).map((d, i) => ({ id: 'x' + i, ...whole(key, d, or) })); };
+  const heroes = [0, 1].map(i => whole('heroes', s?.heroes?.[i], STARTER.heroes[i])), monsters = list('monsters', MONSTER_1), bosses = list('bosses', BOSS_1), from = Array.isArray(s?.levels) && s.levels.length ? s.levels : STARTER.levels;
   const levels = list('levels', LEVEL_1).map((l, i) => ({ ...l, boss: bosses.some(b => b.id === from[i].boss) ? from[i].boss : bosses[0].id, rooms: (Array.isArray(from[i].rooms) && from[i].rooms.length ? from[i].rooms : [{}]).slice(0, LIMITS.rooms).map(r => cleanRoom(r, monsters)), bossRoom: clean(BOSS_ROOM, from[i].bossRoom, ROOM_1) }));
   return { name: gameName(s.name), ...(/^g\w+$/.test(s.gid) ? { gid: s.gid } : {}), heroes, monsters, bosses, levels };
 }
@@ -57,12 +61,13 @@ export class Workshop {
   show(top = false) {
     const { game } = this, tab = TABS[this.tab], d = this.design, form = $('shop-form'), was = form.scrollTop, at = game.at;
     $('shop-tabs').replaceChildren(this.button('⬅️ Title', 'leave', () => { this.save(); game.title(); }), ...Object.entries(TABS).map(([k, t]) => this.button(`${t.icon} ${t.name}`, k === this.tab ? 'chosen' : '', () => { this.back = null; this.tab = k; this.show(true); })), this.button('💾 Save', 'keep', () => this.ask()));
-    $('shop-all').hidden = this.designs.levels.length < 2; if (this.tab === 'games') { this.showGames(form, top ? 0 : was); return; }
+    $('shop-all').hidden = this.designs.levels.length < 2; $('workshop').classList.remove('coding'); if (this.tab === 'games') { this.showGames(form, top ? 0 : was); return; }
     const face = q => { if (this.tab === 'levels') return []; const i = make('img'); i.alt = ''; i.src = this.face(q); return [i]; };
     $('shop-list').replaceChildren(...this.list.map((q, i) => { const b = this.button('', 'who' + (i === this.at[this.tab] ? ' chosen' : ''), () => { this.at[this.tab] = i; this.show(true); }); b.append(...face(q), make('span', '', tab.kind === 'level' ? `${i + 1}. ${q.name}` : q.name)); return b; }), ...(tab.most && this.list.length < tab.most ? [this.button('➕ New', 'who', () => this.add(tab.kind === 'level' ? this.someLevel() : surprise(tab.form, tab.base, tab.kind)))] : []));
     const tools = [this.button('🎲 Surprise me!', 'go', () => this.surprise())]; if (this.back && tab.kind !== 'level') tools.unshift(this.button('⬅️ Back to the level', '', () => { const q = this.back; this.back = null; this.tab = 'levels'; this.page.levels = q.page; this.room = q.room; this.show(true); })); if (tab.most && this.list.length < tab.most) tools.push(this.button('📄 Copy', '', () => this.add({ ...copy(d), name: (d.name + ' 2').slice(0, 18) }))); if (tab.most && this.list.length > 1) tools.push(this.button('🗑️', 'bin', b => { if (!b.sure) { b.sure = true; b.textContent = '🗑️ Really?'; return; } this.remove(); })); tools.push(this.button('💾 Save to file', '', () => this.download()), this.button('📂 Open', '', () => $('shop-file').click())); $('shop-tools').replaceChildren(...tools);
-    const pages = tab.form.filter(f => f.title).map(f => f.title); if (tab.kind === 'level') pages.push('Rooms', 'Final boss'); const page = Math.min(this.page[this.tab], pages.length - 1); $('shop-pages').replaceChildren(...pages.map((p, i) => this.button(p, i === page ? 'chosen' : '', () => { this.page[this.tab] = i; this.show(true); })));
-    const start = tab.form.findIndex(f => f.title === pages[page]), rest = start < 0 ? [] : tab.form.slice(start + 1), end = rest.findIndex(f => f.title); form.replaceChildren(...(start < 0 ? pages[page] === 'Rooms' ? this.rooms(d) : this.bosses(d) : (end < 0 ? rest : rest.slice(0, end)).map(f => this.field(f, d)))); this.where = tab.kind === 'level' && start < 0 ? pages[page] : ''; if (this.where) this.changed(); form.scrollTop = top ? 0 : was;
+    const pages = tab.form.filter(f => f.title).map(f => f.title); if (tab.kind === 'level') pages.push('Rooms', 'Final boss'); else pages.push('🧩 Code'); const page = Math.min(this.page[this.tab], pages.length - 1); $('shop-pages').replaceChildren(...pages.map((p, i) => this.button(p, i === page ? 'chosen' : '', () => { this.page[this.tab] = i; this.show(true); })));
+    const start = tab.form.findIndex(f => f.title === pages[page]), rest = start < 0 ? [] : tab.form.slice(start + 1), end = rest.findIndex(f => f.title); form.replaceChildren(...(start < 0 ? tab.kind !== 'level' ? codePage(this, d, tab.kind) : pages[page] === 'Rooms' ? this.rooms(d) : this.bosses(d) : (end < 0 ? rest : rest.slice(0, end)).map(f => this.field(f, d)))); this.where = tab.kind === 'level' && start < 0 ? pages[page] : ''; if (this.where) this.changed(); form.scrollTop = top ? 0 : was;
+    $('workshop').classList.toggle('coding', pages[page] === '🧩 Code');
     for (const n of [1, 2]) $('shop-' + n).classList.toggle('chosen', n === game.count); if (!this.where) this.changed(); if (game.open === 'workshop') game.focus(Math.min(at ?? 0, game.buttons().length - 1));
   }
   // Something changed: save it, build the model again, and work out the chillies.
@@ -113,7 +118,7 @@ export class Workshop {
     form.replaceChildren(this.field({ key: 'name', label: 'The name of this game', type: 'name' }, D), ...(run ? [go] : []), box); form.scrollTop = scroll; for (const n of [1, 2]) $('shop-' + n).classList.toggle('chosen', n === game.count); this.changed(); if (game.open === 'workshop') game.focus(Math.min(at ?? 0, game.buttons().length - 1));
   }
   // How far you got in the whole game. It only counts while the elves are still the same.
-  runKey() { return JSON.stringify([this.designs.gid || '', this.game.count, this.designs.heroes]); }
+  runKey() { return JSON.stringify([this.designs.gid || '', this.game.count, this.designs.heroes.map(h => ({ ...h, code: 0 }))]); }
   runFrom() { const r = read(RUN); return r && r.key === this.runKey() && r.at > 0 && r.at < this.designs.levels.length && r.stats?.length === this.game.count ? r : null; }
   keepRun(r) { try { if (r) localStorage.setItem(RUN, JSON.stringify({ ...r, key: this.runKey() })); else localStorage.removeItem(RUN); } catch { /* private mode */ } }
 
@@ -155,7 +160,7 @@ export class Workshop {
   unpack(f) {
     if (f?.kind === 'game' && f.game === 'Pip & Pom Workshop' && Array.isArray(f.design?.levels)) { this.stash(); const n = tidy({ ...f.design, gid: 'g' + Date.now().toString(36) + 'f' }); this.designs = n; n.name = this.onlyName(n.name); this.tab = 'games'; this.use(n, `${n.name} is ready! 🎮`); return; }
     const D = this.designs, [key, tab] = Object.entries(TABS).find(([, t]) => t.kind === f?.kind && t.kind !== 'game') || []; if (!key || f.game !== 'Pip & Pom Workshop' || typeof f.design !== 'object' || !f.design) throw 0; const same = (a, b) => JSON.stringify({ ...a, id: 0 }) === JSON.stringify({ ...b, id: 0 });
-    if (key === 'heroes') { D.heroes[this.tab === 'heroes' ? this.at.heroes : 0] = clean(HERO, f.design, HERO_1); this.tab = 'heroes'; }
+    if (key === 'heroes') { D.heroes[this.tab === 'heroes' ? this.at.heroes : 0] = whole('heroes', f.design, HERO_1); this.tab = 'heroes'; }
     else {
       const packs = key === 'levels' ? tidy({ monsters: f.monsters, bosses: f.bosses, levels: [f.design] }) : tidy({ [key]: [f.design] }), map = {}, plan = []; let room = { monsters: LIMITS.monsters - D.monsters.length, bosses: LIMITS.bosses - D.bosses.length, levels: LIMITS.levels - D.levels.length };
       // Monsters you already have are used again, and not added twice. Nothing is added unless everything fits.
@@ -168,7 +173,7 @@ export class Workshop {
   say(text) { const e = $('shop-say'); e.textContent = text; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   // A little photo for the buttons. Only taken again when the design looks different.
   face(d, boss = this.tab === 'bosses') {
-    const { name, health, strength, speed, tough, move, attacks, talents, item, gift, friend, angry, id, ...looks } = d, key = `${boss}${this.designs.heroes.indexOf(d)}${JSON.stringify(looks)}`; if (this.faces.has(key)) return this.faces.get(key);
+    const { name, health, strength, speed, tough, move, attacks, talents, item, gift, friend, angry, id, code, drops, ...looks } = d, key = `${boss}${this.designs.heroes.indexOf(d)}${JSON.stringify(looks)}`; if (this.faces.has(key)) return this.faces.get(key);
     const S = 96, r = this.game.renderer, m = this.model(d, boss), scene = new T.Scene(); scene.background = new T.Color(0xe8f3fc); scene.add(new T.HemisphereLight(0xffffff, 0xb09ad9, 2.2), new T.DirectionalLight(0xfff6e0, 2.2), m.root); scene.children[1].position.set(-3, 6, 7); m.root.updateMatrixWorld(true);
     const b = new T.Box3().setFromObject(m.root), c = b.getCenter(new T.Vector3()), cam = new T.PerspectiveCamera(24, 1, 0.1, 60); cam.position.set(c.x, c.y + 0.3, c.z + Math.max(b.max.y - b.min.y, b.max.x - b.min.x) * 2.75); cam.lookAt(c);
     const big = r.domElement, q = r.getPixelRatio(), small = make('canvas'); small.width = small.height = S; r.setScissorTest(true); r.setViewport(0, 0, S, S); r.setScissor(0, 0, S, S); r.render(scene, cam); small.getContext('2d').drawImage(big, 0, big.height - S * q, S * q, S * q, 0, 0, S, S); const url = small.toDataURL(); if (this.faces.size > 300) this.faces.delete(this.faces.keys().next().value); this.faces.set(key, url); return url;

@@ -48,6 +48,10 @@ order of the levels, and starts new ones. "All levels" plays them one after anot
 "Save to file" saves one design, or in "My games" the whole game; a level takes its monsters and its boss with it. 📂 opens a file,
 here or on another device.
 
+Elves, monsters and bosses can run on code: the 🧩 Code page snaps blocks together by tapping (`brain.js` is the blocks and what
+they do, `coder.js` is how they look). During a game nothing shows until you press 🧩 or B. Then you see the blocks of one of
+them, with the running block lit up; tap a monster, or use the arrows, to pick another.
+
 The choices are lists in `pip-and-pom/js/parts.js`: add a line there and it turns up in the Workshop. `makers.js` draws the
 parts, `weapons.js` and `monsters.js` say how they behave, `custom.js` draws the rooms, and `workshop.js` is the screens.
 

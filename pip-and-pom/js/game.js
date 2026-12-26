@@ -30,6 +30,7 @@ import { addDoor, addLanterns, Hazards } from './dark.js';
 import { LOOT } from './parts.js';
 import { Eyes, drawMap } from '../../game/js/eyes.js';
 import { Workshop } from './workshop.js';
+import { LiveCode } from './coder.js';
 import { Monster, MyBoss, isDesign } from './monsters.js';
 import { makeFloor, spots, noPuzzle } from './custom.js';
 import { heroStats } from './weapons.js';
@@ -51,7 +52,7 @@ export class Game {
     this.eyes = [0, 1].map(() => new Eyes(this.scene)); this.eyesOn = [0, 1].map(i => recall(VIEW + i, '') === 'eyes'); this.players = []; this.enemies = []; this.things = []; this.pickups = []; this.timers = []; this.extras = []; this.dangers = []; this.friends = []; this.lanterns = []; this.goalOf = [null, null]; this.clock = 0; this.stage = ''; this.beaten = recall(BEATEN, '').split(',').filter(m => MODES[m]); this.modeName = recall(MODE, 'normal'); if (!this.canPlay(this.modeName)) this.modeName = 'normal'; this.state = 'title'; this.size = { w: 1, h: 1 }; this.quality = Math.min(devicePixelRatio || 1, 2);
     this.count = 2; try { if (localStorage.getItem(COUNT) === '1') this.count = 1; } catch { /* private mode */ }
     this.input = new Input(); this.hud = new HUD(this); this.items = new Items(this); this.fx = new Effects(this.scene, this.hud.halves.map(q => q.floats), () => this.players);
-    this.workshop = new Workshop(this); this.bindMenus(); addEventListener('resize', () => this.resize()); this.input.solo = this.solo; document.body.classList.toggle('solo', this.solo); this.resize(); this.title();
+    this.live = new LiveCode(this); this.workshop = new Workshop(this); this.bindMenus(); addEventListener('resize', () => this.resize()); this.input.solo = this.solo; document.body.classList.toggle('solo', this.solo); this.resize(); this.title();
   }
   // A level from the Workshop is as hard as you make it, so the modes do nothing there.
   get mode() { return this.mine ? { ...MODES.normal, getUps: this.mine.level.getUps } : this.over ? this.stronger() : MODES[this.modeName]; }
@@ -116,7 +117,7 @@ export class Game {
   // A level from the Workshop. It never touches the saved game.
   // When you play all the levels, the elves take what they won into the next one (mine.stats).
   playMine(mine) {
-    this.mine = mine; this.stage = ''; this.stats = mine.stats?.length === this.count ? JSON.parse(JSON.stringify(mine.stats)) : mine.designs.heroes.slice(0, this.count).map(heroStats); this.stats.forEach(s => { s.health = s.maxHealth; }); this.pending = [...(mine.pending || [0, 0])]; this.getUps = mine.level.getUps; this.build(-1, makeFloor(mine.level, mine.designs)); this.state = 'playing'; this.screen(null); document.body.classList.add('in-game'); this.input.letGo();
+    this.mine = mine; this.stage = ''; this.stats = mine.stats?.length === this.count ? JSON.parse(JSON.stringify(mine.stats)) : mine.designs.heroes.slice(0, this.count).map(heroStats); this.stats.forEach((s, i) => { s.health = s.maxHealth; if (mine.stats) s.design = { ...s.design, code: mine.designs.heroes[i].code }; }); this.live.reset(); this.coded = [...this.stats.map(s => s.design), ...mine.designs.monsters.filter(m => mine.level.rooms.some(r => r.monsters[m.id] > 0)), mine.designs.bosses.find(b => b.id === mine.level.boss)].some(d => d?.code?.on); this.pending = [...(mine.pending || [0, 0])]; this.getUps = mine.level.getUps; this.build(-1, makeFloor(mine.level, mine.designs)); this.state = 'playing'; this.screen(null); document.body.classList.add('in-game'); this.input.letGo();
     this.hazards = new Hazards(this); this.puzzle = noPuzzle; this.music = this.floor.dark ? 'dark' : 'dungeon'; const { rooms } = this.world, X = this.world.mark('X'); this.boss = new MyBoss(this, this.floor.boss, X.x, X.z, X.room); this.enemies.push(this.boss); this.scene.add(this.boss.root);
     for (const [id, def] of Object.entries(this.floor.rooms)) { const room = rooms[id]; spots(this.world, room, def.monsters.length, def).forEach((s, k) => this.addEnemy(def.monsters[k], s.x, s.z, room)); room.prize = def.prize; const h = room.marks.find(m => m.ch === 'h'); if (def.chest === 'trick') this.addChest(h, [], false, false, () => { this.after(0.3, () => { const e = this.addEnemy('giftHop', h.x, h.z + 0.6, room); e.set('walk'); sfx('bark'); this.hud.toastAll('It was a trick! Look out!'); }); }); else if (LOOT[def.chest]) this.addChest(h, LOOT[def.chest]); }
     for (const r of Object.values(rooms)) if (!this.enemies.some(e => e.room === r)) { this.clearRoom(r, true); this.givePrize(r); }
@@ -265,7 +266,7 @@ export class Game {
     on('btn-resume', () => this.pause(false)); const leave = () => { if (this.mine) this.openWorkshop(); else this.title(); }; on('btn-restart', () => this.again()); on('btn-title', leave); on('btn-retry', () => this.again()); on('btn-again', leave); on('btn-replay', () => this.again()); on('btn-next', () => this.nextMine()); on('btn-change', leave); on('btn-workshop', () => this.openWorkshop()); on('btn-skip', () => this.ending?.skip());
     on('btn-view', () => { const on = !this.eyesOn.slice(0, this.count).some(Boolean); for (let i = 0; i < this.count; i++) if (this.eyesOn[i] !== on) this.switchView(i); }); on('btn-pause', () => this.pause(this.state === 'playing')); on('btn-mute', () => { $('btn-mute').textContent = toggleMute() ? '🔇' : '🔊'; }); $('btn-mute').textContent = muted ? '🔇' : '🔊';
     const touch = v => { document.body.classList.toggle('touch', v); $('btn-touch').classList.toggle('on', v); }; on('btn-touch', () => touch(!document.body.classList.contains('touch'))); if (matchMedia('(hover: none) and (pointer: coarse)').matches) touch(true);
-    this.input.onAny = unlock; this.input.onKey = c => { if (c === 'Escape' || c === 'KeyP') { if (this.state === 'ending') this.ending.skip(); else if (this.open === 'controls') this.screen(this.back || 'title'); else if (this.open === 'workshop') this.title(); else if (this.state === 'playing' || this.state === 'paused') this.pause(this.state === 'playing'); return true; } if (c === 'KeyM') { $('btn-mute').click(); return true; } if (this.open && c === 'Space') { this.buttons()[this.at]?.click(); return true; } return false; };
+    this.input.onAny = unlock; this.input.onKey = c => { if (c === 'Escape' || c === 'KeyP') { if (this.state === 'ending') this.ending.skip(); else if (this.open === 'controls') this.screen(this.back || 'title'); else if (this.open === 'workshop') this.title(); else if (this.state === 'playing' || this.state === 'paused') this.pause(this.state === 'playing'); return true; } if (c === 'KeyB' && this.mine && this.coded && !this.open) { this.live.toggle(); return true; } if (c === 'KeyM') { $('btn-mute').click(); return true; } if (this.open && c === 'Space') { this.buttons()[this.at]?.click(); return true; } return false; };
     this.input.onPress = (i, a) => { document.body.classList.add('keys'); if (this.open) { const B = this.buttons(), n = B.length; if (['up', 'left'].includes(a)) this.focus((this.at + n - 1) % n); if (['down', 'right'].includes(a)) this.focus((this.at + 1) % n); if (a === 'attack' && n) B[this.at].click(); else if (this.open === 'workshop') this.buttons()[this.at]?.scrollIntoView({ block: 'nearest' }); this.input.of(i).pressed.clear(); } else if (this.hud.menus[i]) { this.hud.press(i, a); this.input.of(i).pressed.clear(); } else if (a === 'view') { this.input.of(i).pressed.clear(); if (this.state === 'playing') this.switchView(i); } };
     addEventListener('blur', () => { if (this.state === 'playing' && !this.manual) this.pause(true); });
   }
@@ -293,7 +294,7 @@ export class Game {
   resize() { const w = innerWidth, h = innerHeight; this.size = { w, h }; this.renderer.setPixelRatio(this.quality); this.renderer.setSize(w, h, false); }
   // Draw the same world twice: left half through Pip's camera, right half through Pom's.
   draw(dt) {
-    this.applyView();
+    this.applyView(); this.live.update();
     const { w, h } = this.size, r = this.renderer, title = this.state === 'title', views = title ? 1 : this.count, vw = views === 1 ? w : Math.floor(w / 2); r.setScissorTest(true);
     if (this.ending) { this.ending.draw(r, w, h); return; } if (this.state === 'workshop') { this.workshop.draw(r, w, h, dt); return; }
     for (let i = 0; i < views; i++) {
@@ -309,7 +310,7 @@ export class Game {
     if (!title) this.hud.update(dt);
   }
   label(i, cam, width, h, first) {
-      const v = new T.Vector3(), toScreen = (x, y, z) => { v.set(x, y, z).project(cam); const behind = v.z > 1, q = { x: (v.x + 1) / 2 * width, y: (1 - v.y) / 2 * h }; q.seen = !behind && q.x > -20 && q.x < width + 20 && q.y > 0 && q.y < h; return q; }; this.fx.placeText(i, toScreen); this.hud.place(i, toScreen, width, h, first);
+      const v = new T.Vector3(), toScreen = (x, y, z) => { v.set(x, y, z).project(cam); const behind = v.z > 1, q = { x: (v.x + 1) / 2 * width, y: (1 - v.y) / 2 * h }; q.seen = !behind && q.x > -20 && q.x < width + 20 && q.y > 0 && q.y < h; return q; }; this.fx.placeText(i, toScreen); this.live.view(i, toScreen, i ? this.size.w - width : 0, width); this.hud.place(i, toScreen, width, h, first);
   }
 }
 
