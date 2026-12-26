@@ -6,16 +6,24 @@ import * as T from '../../game/lib/three.module.js';
 import { TENDRILS, STORM, HEROES } from './config.js';
 import { MAIN } from './floors.js';
 import { thing } from './models.js';
+import { creepingRoots } from './creatures.js';
+import { melt } from './build.js';
 import { sfx } from './audio.js';
 
-// The clue: two little roots poke out of the snow by the wall. Every few seconds a purple crack flickers
-// there, and it whispers when an elf comes close. No arrow points at it. Look closer and it opens.
+// The clues: two little roots poke out of the snow by the wall. Every few seconds a purple crack flickers
+// there, the fairy lights above it turn purple, and it whispers when an elf comes close. When the room is
+// safe, dark roots creep out across the snow. No arrow points at it. Look closer and it opens.
 export function addDoor(game, m) {
   const put = (name, z, y = 0) => { const o = thing(name); o.position.set(m.x, y, z); game.scene.add(o); game.extras.push(o); return o; };
   const sprout = put('sprout', m.z - 0.3), crack = put('crack', m.z - 0.38, 0.1), door = { x: m.x, z: m.z, room: m.room, open: false, secret: true, range: 1.45, t: 0 }; let ring = null, swirl = null;
+  // These sit over the real fairy lights, and only show while they flicker.
+  const bulbs = []; for (let x = m.x - 2; x <= m.x + 2; x++) for (const k of [-0.25, 0.25]) { const b = new T.Mesh(new T.SphereGeometry(0.115, 10, 8), new T.MeshBasicMaterial({ color: 0xb04dff })); b.position.set(x + k, 0.62 - Math.abs(k) * (x % 2 ? 0.3 : 0), m.z - 0.46); b.visible = false; game.scene.add(b); game.extras.push(b); bulbs.push(b); }
+  const trail = creepingRoots(6).map(({ x, z, g }) => { const o = melt(g); o.position.set(m.x + x, 0, m.z - 0.2 + z); o.visible = false; game.scene.add(o); game.extras.push(o); return o; }); let grown = 0;
   door.tick = dt => {
     door.t += dt; const beat = door.t % 4.6, near = Math.min(...game.players.map(p => Math.hypot(p.x - m.x, p.z - m.z)));
     crack.visible = !door.open && (beat < 0.12 || (beat > 0.25 && beat < 0.7) || (beat > 0.8 && beat < 0.9)); sprout.rotation.z = Math.sin(door.t * 2) * 0.12;
+    bulbs.forEach((b, i) => { b.visible = !door.open && beat < 1.5; if (b.visible) b.material.color.set(Math.sin(door.t * 31 + i * 2.6) > -0.2 ? 0xb04dff : 0x2a1440); });
+    if (m.room.cleared && grown < 6) { if (!grown && near < 14) sfx('root'); grown = Math.min(6, grown + dt * 1.3); trail.forEach((o, i) => { const k = Math.max(0, Math.min(1, grown - i)); o.visible = k > 0; o.scale.setScalar(Math.max(0.01, k)); }); }
     if (!door.open && beat < dt && near < 5) sfx('whisper');
     if (door.open) { door.grow = Math.min(1, door.grow + dt * 1.4); ring.scale.setScalar(Math.max(0.01, door.grow)); swirl.children.forEach((s, i) => { s.rotation.z += dt * (1.2 + i * 0.7) * (i % 2 ? -1 : 1); }); if (Math.random() < dt * 9) game.fx.burst(m.x, 1.2, m.z + 0.1, { n: 1, colors: [0xb48cff, 0x5cffd8], speed: 1.6, up: 2, grav: 0.5, spread: 0.7, life: 1.2 }); }
   };

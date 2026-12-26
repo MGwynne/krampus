@@ -18,6 +18,17 @@ export function vine(g, pts, r0, r1, color, thorns = 0, o = {}) {
   }
   return g;
 }
+// Roots that creep away from a wall and split as they go: a list of pieces, each growing out of the one before.
+export function creepingRoots(pieces) {
+  let seed = 77, x = 0, z = 0, a = 0.5, turn = 0; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647, step = 4, line = [[0, 0.04, 0]];
+  const walk = (X, Z, A, n, long) => { const pts = [[X, 0.03, Z]]; let t = 0; for (let i = 0; i < n; i++) { t = t * 0.6 + (r() - 0.5) * 0.9; A += t; X += Math.sin(A) * long; Z += Math.cos(A) * long; pts.push([X, 0.02 + r() * 0.05, Z]); } return pts; };
+  for (let i = 0; i < pieces * step + 1; i++) { turn = turn * 0.6 + (r() - 0.5) * 0.8 + (0.45 - a) * 0.25; a += turn; const long = 0.13 + r() * 0.07; x += Math.sin(a) * long; z += Math.cos(a) * long; line.push([x, 0.03 + r() * 0.05, z]); }
+  return Array.from({ length: pieces }, (_, k) => {
+    const g = new T.Group(), [X, , Z] = line[k * step], fat = i => 0.085 * (1 - i / (pieces * step + 6)), from = line.slice(k * step, k * step + step + 1).map(([px, y, pz]) => [px - X, y, pz - Z]); vine(g, from, fat(k * step), fat(k * step + step), WOOD2);
+    for (let q = 0; q < 2 + k % 2; q++) { const [bx, , bz] = from[Math.floor(r() * step)], side = r() < 0.5 ? -1 : 1, twig = walk(bx, bz, 0.45 + side * (0.5 + r() * 0.9), 4 + Math.floor(r() * 6), 0.1 + r() * 0.07); vine(g, twig, fat(k * step) * (0.45 + r() * 0.25), 0.01, [WOOD, 0x6b2a4a, WOOD2][Math.floor(r() * 3)]); }
+    return { x: X, z: Z, g };
+  });
+}
 // A curl from (x, y, z): it grows up, leans over by (dx, dz) and rolls up at the tip.
 export const curl = (x, y, z, dx, dz, h, n = 9) => Array.from({ length: n + 1 }, (_, i) => { const k = i / n, a = Math.max(0, k - 0.55) * 7; return [x + dx * k + Math.sin(a) * dx * 0.35, y + h * Math.sin(k * 1.9) + (1 - Math.cos(a)) * h * -0.12, z + dz * k + Math.sin(a) * dz * 0.35]; });
 const glow = (g, r, c, pos, o = {}) => add(g, 'sph', [r, 10], c, pos, { glow: 1, ...o });

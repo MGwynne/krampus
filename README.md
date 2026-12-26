@@ -22,6 +22,7 @@ The snowman friend is learned from a level-up card (from level 3), or from The S
 
 **Spoiler:** there are three secret floors, called the Tanglewood. The way in is on floor 4, in the room to the left of the
 start. Clear that room, then look at the top wall for a purple crack that flickers between two trees, and press USE.
+The clues: a whisper when floor 4 starts, fairy lights that turn purple, and dark roots that creep out once the room is clear.
 
 The spec is `docs/PIP-AND-POM-SPEC.md`. Every number is in `pip-and-pom/js/config.js` and the maps are in
 `floors.js`. It borrows three.js, the fonts and a few models from `game/`, so keep the folders side by side.
