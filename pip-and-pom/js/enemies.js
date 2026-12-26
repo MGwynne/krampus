@@ -28,6 +28,7 @@ export class Enemy {
   update(dt) {
     this.paint.update(dt);
     if (this.cold > 0) { this.cold -= dt; if (this.warning || this.state === 'leap') this.cancel(); if (this.cold <= 0) this.paint.freeze(false); this.slide(dt); return; }
+    if (this.nap > 0) { this.nap -= dt; if (this.warning || this.state === 'leap') this.cancel(); if (Math.random() < dt * 1.4) this.game.fx.text(this.x, this.tall || 1.7, this.z, 'z', 'ice'); this.slide(dt); return; }                 // fast asleep, from a spell
     this.t += dt; this.wait -= dt; this.blockWait -= dt; this.blocking -= dt; this.moving = false;
     const who = this.target; if (this.state !== 'sleep') this.think(dt, who);
     this.slide(dt); this.stayHome(); this.pose(dt);
@@ -72,11 +73,12 @@ export class Enemy {
     if (this.state === 'dying' || this.invincible) return;
     if (this.state === 'sleep') this.game.wake(this.room);
     if (how === 'sword' && this.cfg.blocks && this.state === 'walk' && this.blockWait <= 0 && this.cold <= 0 && Math.random() < this.cfg.blocks) { this.blockWait = 2.5; this.blocking = 0.5; sfx('block'); this.game.fx.text(this.x, 1.7, this.z, 'Clonk!', 'ice'); return; }
-    damage = Math.round(damage); this.hp -= damage; this.paint.flash(); sfx('hit'); this.game.fx.text(this.x, this.tall || 1.6, this.z, damage, 'dmg'); this.game.fx.burst(this.x, 0.8, this.z, { n: 7, colors: this.colors, speed: 3 });
+    this.nap = 0; damage = Math.round(damage); this.hp -= damage; this.paint.flash(); sfx('hit'); this.game.fx.text(this.x, this.tall || 1.6, this.z, damage, 'dmg'); this.game.fx.burst(this.x, 0.8, this.z, { n: 7, colors: this.colors, speed: 3 });
     if (!this.isBoss) { const a = Math.atan2(this.x - fromX, this.z - fromZ); this.pushX = Math.sin(a) * push; this.pushZ = Math.cos(a) * push; }
     if (this.hp <= 0) this.defeat();
   }
   freeze(seconds) { if (this.state === 'dying' || this.state === 'sleep') return; this.cold = seconds; this.cancel(); this.paint.freeze(true); this.game.fx.text(this.x, 1.9, this.z, 'Brrr!', 'ice'); }
+  doze(seconds) { if (this.state === 'dying' || this.state === 'sleep') return; this.nap = seconds; this.cancel(); this.game.fx.text(this.x, 1.9, this.z, 'Zzz...', 'ice'); }
   slide(dt) { if (Math.hypot(this.pushX, this.pushZ) < 0.2) return; this.game.world.move(this, this.pushX * dt, this.pushZ * dt); this.pushX *= 0.84; this.pushZ *= 0.84; this.stayHome(); this.root.position.set(this.x, this.y, this.z); }
   stayHome() { const { room: r, radius: q } = this; this.x = Math.max(r.x0 - 0.5 + q, Math.min(r.x1 + 0.5 - q, this.x)); this.z = Math.max(r.z0 - 0.5 + q, Math.min(r.z1 + 0.5 - q, this.z)); }
   defeat() {

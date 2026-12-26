@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // hud.js: everything written on top of the picture. Each player has a whole set of their own.
 // ---------------------------------------------------------------------------
-import { HEROES, ITEMS, OUTFITS, UPGRADES, xpFor } from './config.js';
+import { HEROES, ITEMS, OUTFITS, SPELLS, UPGRADES, xpFor } from './config.js';
 import { WEAPONS } from './parts.js';
 import { sfx } from './audio.js';
 
@@ -12,14 +12,14 @@ export class HUD {
     this.game = game; this.halves = HEROES.map((h, i) => {
       const root = document.getElementById('half' + i); root.style.setProperty('--me', h.css);
       const $ = (cls, html) => el(cls, html, root), q = { root, floats: $('floats'), flash: $('flash') };
-      const bar = $('stats', `<div class="badge"><small>${h.name}</small><b></b></div><div class="bars"><div class="bar hp"><i></i><span></span></div><div class="bar xp"><i></i><span></span></div></div><div class="slot item"><em></em><u></u></div><div class="slot outfit"><em></em><u></u></div><div class="slot friend"><em>⛄</em><u></u></div><div class="slot jingle"><em>🔔</em><u></u></div>`), f = s => bar.querySelector(s);
-      Object.assign(q, { level: f('.badge b'), hp: f('.hp i'), hpText: f('.hp span'), xp: f('.xp i'), xpText: f('.xp span'), item: f('.item'), outfit: f('.outfit'), friend: f('.friend'), jingle: f('.jingle'), goal: $('goal'), boss: $('boss', '<b></b><div class="bar"><i></i><s></s></div>'), mate: $('chip mate', `<span>➤</span><em>${HEROES[1 - i].name}</em>`), way: $('chip way', '<span>➤</span>'), prompt: $('prompt', '<kbd></kbd><em></em>'), help: $('help', '<em></em><div class="bar"><i></i></div>'), toast: $('toast'), bot: $('bot-pill'), map: root.appendChild(Object.assign(document.createElement('canvas'), { className: 'map', width: 200, height: 200 })), touch: $('touch', '<div class="pad"><b></b></div><button class="round view" data-action="view">👁</button><button class="round wardrobe" data-action="wardrobe">👕</button><button class="round use" data-action="use">✋</button><button class="round item" data-action="item">✨</button><button class="round friend" data-action="friend">⛄</button><button class="round jingle" data-action="jingle">🔔</button><button class="round attack" data-action="attack">🍭</button>'), panel: $('chooser hidden') });
+      const bar = $('stats', `<div class="badge"><small>${h.name}</small><b></b></div><div class="bars"><div class="bar hp"><i></i><span></span></div><div class="bar xp"><i></i><span></span></div><div class="bar mp"><i></i><span></span></div></div><div class="slot item"><em></em><u></u></div><div class="slot outfit"><em></em><u></u></div><div class="slot friend"><em>⛄</em><u></u></div><div class="slot jingle"><em>🔔</em><u></u></div>`), f = s => bar.querySelector(s);
+      Object.assign(q, { level: f('.badge b'), hp: f('.hp i'), hpText: f('.hp span'), xp: f('.xp i'), xpText: f('.xp span'), mp: f('.mp i'), mpText: f('.mp span'), item: f('.item'), outfit: f('.outfit'), friend: f('.friend'), jingle: f('.jingle'), goal: $('goal'), boss: $('boss', '<b></b><div class="bar"><i></i><s></s></div>'), mate: $('chip mate', `<span>➤</span><em>${HEROES[1 - i].name}</em>`), way: $('chip way', '<span>➤</span>'), prompt: $('prompt', '<kbd></kbd><em></em>'), help: $('help', '<em></em><div class="bar"><i></i></div>'), toast: $('toast'), bot: $('bot-pill'), map: root.appendChild(Object.assign(document.createElement('canvas'), { className: 'map', width: 200, height: 200 })), touch: $('touch', '<div class="pad"><b></b></div><button class="round view" data-action="view">👁</button><button class="round wardrobe" data-action="wardrobe">👕</button><button class="round use" data-action="use">✋</button><button class="round item" data-action="item">✨</button><button class="round friend" data-action="friend">⛄</button><button class="round jingle" data-action="jingle">🔔</button><button class="round spell" data-action="spell">🔮</button><button class="round swap" data-action="swap">🔁</button><button class="round attack" data-action="attack">🍭</button>'), panel: $('chooser hidden') });
       game.input.bindTouch(i, q.touch.querySelector('.pad'), q.touch.querySelectorAll('button')); q.toastTime = 0; return q;
     });
     this.bannerBox = document.getElementById('banner'); this.bannerTime = 0; this.menus = [null, null];
   }
   // In a level from the Workshop, the elves have their own names and weapons.
-  names() { const L = this.game.players; this.halves.forEach((q, i) => { const p = L[i]; if (!p) return; q.root.querySelector('.badge small').textContent = p.name.slice(0, 7); q.root.classList.toggle('robot', !!p.brain); q.bot.textContent = `🤖 ${p.name} runs on code`; q.mate.lastChild.textContent = (p.mate?.name || '').slice(0, 6); q.touch.querySelector('.attack').textContent = WEAPONS[p.s.design?.weapon]?.icon || '🍭'; }); }
+  names() { const L = this.game.players; this.halves.forEach((q, i) => { const p = L[i]; if (!p) return; q.root.querySelector('.badge small').textContent = p.name.slice(0, 7); q.root.classList.toggle('robot', !!p.brain); q.bot.textContent = `🤖 ${p.name} runs on code`; q.mate.lastChild.textContent = (p.mate?.name || '').slice(0, 6); q.touch.querySelector('.attack').textContent = WEAPONS[p.arms?.weapon]?.icon || '🍭'; }); }
   // Pressing keys does nothing for an elf on code, so point at the reason.
   botPressed(i) { const b = this.halves[i].bot; b.classList.remove('look'); void b.offsetWidth; b.classList.add('look'); }
   toast(i, text, time = 3.2) { const q = this.halves[i]; q.toast.textContent = text; q.toastTime = time; q.toast.classList.add('on'); }
@@ -42,17 +42,18 @@ export class HUD {
   press(i, a) {                                       // a key was pressed while this player is choosing
     const m = this.menus[i], n = m.cards.length; if (a === 'attack' || (a === 'use' && !m.onClose)) return this.pick(i);
     if (a === 'wardrobe' && m.onClose) { this.close(i); m.onClose(); return; }
-    const d = { left: -1, right: 1, up: n > 3 ? -3 : -1, down: n > 3 ? 3 : 1 }[a]; if (d) { const to = m.at + d; m.at = Math.abs(d) === 1 ? (to + n) % n : to >= 0 && to < n ? to : m.at; sfx('menu'); this.mark(i); }
+    const B = [...this.halves[i].panel.querySelectorAll('.card')], row = n > 3 ? Math.max(1, B.filter(b => b.offsetTop === B[0].offsetTop).length) : 1, d = { left: -1, right: 1, up: -row, down: row }[a]; if (d) { const to = m.at + d; m.at = Math.abs(d) === 1 ? (to + n) % n : to >= 0 && to < n ? to : m.at; sfx('menu'); this.mark(i); }
   }
 
   // ---------------------------------------------------------- every frame ---
   update(dt) {
-    const { game } = this; if ((this.bannerTime -= dt) <= 0) this.bannerBox.classList.remove('on');
+    const { game } = this; document.body.classList.toggle('stopped', game.stopped > 0); if ((this.bannerTime -= dt) <= 0) this.bannerBox.classList.remove('on');
     const boss = game.boss, set = (e, k, v) => { if (e.dataset[k] !== String(v)) { e.dataset[k] = v; return true; } return false; };
     this.halves.forEach((q, i) => {
       const p = game.players[i]; if (!p) return; const s = p.s; if ((q.toastTime -= dt) <= 0) q.toast.classList.remove('on');
       q.level.textContent = s.level; q.hp.style.width = `${100 * s.health / p.maxHealth}%`; q.hpText.textContent = `❤ ${Math.ceil(s.health)} / ${p.maxHealth}`; q.hp.classList.toggle('low', s.health < p.maxHealth * 0.3);
       const from = s.level > 1 ? xpFor(s.level - 1) : 0; q.xp.style.width = `${100 * (s.xp - from) / (xpFor(s.level) - from)}%`; q.xpText.textContent = `⭐ ${s.xp} / ${xpFor(s.level)}`;
+      const sp = SPELLS[s.spell]; q.root.classList.toggle('has-magic', !!sp); q.root.classList.toggle('has-spells', s.spells.length > 1); if (sp) { q.mp.style.width = `${100 * p.mana / p.maxMana}%`; q.mpText.textContent = `${sp.icon} ${Math.floor(p.mana)} / ${p.maxMana}`; const b = q.touch.querySelector('.spell'); b.classList.toggle('ready', p.mana >= sp.mana); q.mp.parentNode.classList.toggle('ready', p.mana >= sp.mana); if (set(b, 'id', s.spell)) b.textContent = sp.icon; }
       const it = ITEMS[s.item]; if (set(q.item, 'id', s.item)) { q.item.firstChild.textContent = it?.icon || '–'; q.item.title = it?.name || ''; } q.item.classList.toggle('ready', !!it && p.itemWait <= 0); q.item.style.setProperty('--wait', p.itemWait > 0 ? p.itemWait / p.itemTotal : 0); q.item.lastChild.textContent = p.itemWait > 0 ? Math.ceil(p.itemWait) : '';
       const o = OUTFITS[s.outfit]; if (set(q.outfit, 'id', s.outfit)) { q.outfit.firstChild.textContent = o.icon; q.outfit.title = `${o.name}: ${o.text}`; }
       const wait = s.outfit === 'guardian' ? (p.guard ? 0 : p.guardWait) : s.outfit === 'reindeer' ? p.dashWait : s.outfit === 'snowman' ? p.snowWait : 0; q.outfit.style.setProperty('--wait', wait > 0 ? wait / o.wait : 0); q.outfit.classList.toggle('ready', !!o.wait && wait <= 0);

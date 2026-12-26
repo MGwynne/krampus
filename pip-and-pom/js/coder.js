@@ -3,7 +3,7 @@
 //   codePage   the "Code" page in the Workshop, where you put blocks together by tapping
 //   LiveCode   during a game: shows the blocks, and lights up the one that is running. Off until you press 🧩.
 // ---------------------------------------------------------------------------
-import { BLOCKS, COMPARE, HAS, MODES, MOST_MINE, MOST_VARS, PARTS, READY, SAVED, SEE, SUMS, blockName, canAdd, choices, cleanCode, cleanList, cleanMine, cleanVars, fill, isAsk, newBlock, nowCode, palette } from './brain.js';
+import { BLOCKS, COMPARE, HAS, SPELL, MODES, MOST_MINE, MOST_VARS, PARTS, READY, SAVED, SEE, SUMS, blockName, canAdd, choices, cleanCode, cleanList, cleanMine, cleanVars, fill, isAsk, newBlock, nowCode, palette } from './brain.js';
 import { CHALLENGES, HELP } from './help.js';
 import { toScript } from './script.js';
 import { sfx } from './audio.js';
@@ -25,22 +25,22 @@ function slot(o, key, of, ctx) {
     if (typeof v !== 'object') return pill(String(v)); if (v.n === 'var') return pill(`📦 ${who.vars?.find(q => q.id === v.k)?.name ?? '?'}`); if (v.n === 'see') return pill(`👁 ${SEE[v.k].text}`); if (v.n === 'arg') return pill('🔢 the number');
     return v.n === 'rnd' ? group('🎲', inner('a'), 'to', inner('b')) : group(inner('a'), next(SUMS, 'o'), inner('b'));
   }
-  if (isAsk(of) && typeof v === 'object') return v.c === 'cmp' ? group(inner('a', NUM), next(COMPARE, 'o'), inner('b', NUM)) : v.c === 'not' ? group('not', inner('a')) : v.c === 'mode' ? group('mode is', next(MODES, 'm')) : v.c === 'has' ? group('my item is', slot(v, 'i', HAS, ctx)) : v.c === 'is' ? group('my target is', next(SAVED, 's')) : group(inner('a'), v.c, inner('b'));
-  if (of === HAS) return pill(HAS[v].text);
+  if (isAsk(of) && typeof v === 'object') return v.c === 'cmp' ? group(inner('a', NUM), next(COMPARE, 'o'), inner('b', NUM)) : v.c === 'not' ? group('not', inner('a')) : v.c === 'mode' ? group('mode is', next(MODES, 'm')) : v.c === 'can' ? group('I have the mana for', slot(v, 's', SPELL, ctx)) : v.c === 'has' ? group('my item is', slot(v, 'i', HAS, ctx)) : v.c === 'is' ? group('my target is', next(SAVED, 's')) : group(inner('a'), v.c, inner('b'));
+  if (of === HAS || of === SPELL) return pill(of[v].text);
   const C = choices(of === 'vars' || !o.b ? { b: of === 'vars' ? 'set' : 'if' } : o, of === 'vars' ? 'v' : o.b ? key : 'c', who); return pill(C[v] ?? C.any ?? '?');
 }
 const NUM = { num: true, def: 1, quick: [0, 1, 2, 5, 10, 50], by: 1 };
 // Everything that you can put there.
 function chooser(o, key, of, { who, tap }) {
   const box = make('div', 'pill-list'), v = o[key], set = q => { o[key] = q; tap.at.pill = null; tap.changed(); }, add = (text, fn, on = false) => { const b = make('button', 'pill' + (on ? ' on' : ''), text); b.onclick = e => { e.stopPropagation(); fn(); }; box.append(b); };
-  if (of === HAS) { for (const [k, q] of Object.entries(HAS)) add(q.text, () => set(k), k === v); return box; }
+  if (of === HAS || of === SPELL) { for (const [k, q] of Object.entries(of)) add(q.text, () => set(k), k === v); return box; }
   if (of === 'text') { const i = make('input'); i.type = 'text'; i.className = 'var-name'; i.maxLength = 18; i.value = v; i.setAttribute('aria-label', 'The name of this folder'); i.onclick = e => e.stopPropagation(); i.onchange = () => set(blockName(i.value, 'my idea')); i.onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape') i.blur(); }; box.append(i); add('OK', () => set(blockName(i.value, 'my idea'))); return box; }
   if (of.num) {
     const n = typeof v === 'number' ? v : of.def, step = k => { o[key] = Math.max(-999, Math.min(999, Math.round((n + k) * 10) / 10)); tap.changed(); }; add('➖', () => step(-of.by)); add(String(n), () => set(n), typeof v === 'number'); add('➕', () => step(of.by)); for (const q of of.quick) if (q !== n) add(String(q), () => set(q));
     if (who.arg) add('🔢 the number', () => set({ n: 'arg' })); if (tap.adv) { for (const q of who.vars || []) add(`📦 ${q.name}`, () => set({ n: 'var', k: q.id }), v?.k === q.id); for (const [k, q] of Object.entries(SEE)) if (!q.who || who.kind === 'my' || q.who.includes(who.kind)) add(`👁 ${q.text}`, () => set({ n: 'see', k }), v?.k === k); add('🎲 a random number', () => set({ n: 'rnd', a: 1, b: 6 })); add('🧮 a sum', () => set({ n: 'math', o: '+', a: v, b: 1 })); }
     return box;
   }
-  const C = choices(of === 'vars' ? { b: 'set' } : isAsk(of) ? { b: 'if' } : o, of === 'vars' ? 'v' : isAsk(of) ? 'c' : key, who); for (const [k, text] of Object.entries(C)) add(text, () => set(k), k === v); if (isAsk(of) && ['hero', 'my'].includes(who.kind)) add('🎒 my item is ...', () => set({ c: 'has', i: 'none' }), v?.c === 'has');
+  const C = choices(of === 'vars' ? { b: 'set' } : isAsk(of) ? { b: 'if' } : o, of === 'vars' ? 'v' : isAsk(of) ? 'c' : key, who); for (const [k, text] of Object.entries(C)) add(text, () => set(k), k === v); if (isAsk(of) && ['hero', 'my'].includes(who.kind)) { add('🎒 my item is ...', () => set({ c: 'has', i: 'none' }), v?.c === 'has'); add('🔮 I have the mana for ...', () => set({ c: 'can', s: 'missile' }), v?.c === 'can'); }
   if (isAsk(of) && tap.adv) { const was = v; add('🔢 compare two numbers', () => set({ c: 'cmp', o: '>', a: who.vars?.[0] ? { n: 'var', k: who.vars[0].id } : 1, b: 3 })); add('... and ...', () => set({ c: 'and', a: was, b: 'luck' })); add('... or ...', () => set({ c: 'or', a: was, b: 'luck' })); add('not ...', () => set({ c: 'not', a: was })); add('🎭 mode is ...', () => set({ c: 'mode', m: 'red' })); add('🎯 my target is ...', () => set({ c: 'is', s: 'star' })); }
   return box;
 }
@@ -68,9 +68,9 @@ let clip = null;                                   // what you copied. It stays 
 export function codePage(shop, design, kind) {
   const D = shop.designs, mine = D.blocks, vars = D.vars, who = { kind, design, mine, vars }, adv = !!shop.advanced, hero = kind === 'hero', first = make('div', 'field'), row = make('div', 'opts'), code = design.code, out = [first], again = () => { shop.save(); shop.show(); };
   first.append(make('h4', '', hero ? 'Who plays this elf?' : 'What tells it what to do?'), row);
-  const start = L => { design.code = cleanCode({ on: true, does: copy(L) }, kind, design, mine, vars); shop.cursor = null; again(); };
-  const ready = hero ? READY.hero : { '🔍 What it does by itself': nowCode(kind, design), ...READY[kind] }, begin = hero && D.heroes.indexOf(design) === 1 ? READY.hero['🤝 Helper'] : Object.values(ready)[0];
-  row.append(shop.option({ icon: hero ? '🎮' : '🎲', name: hero ? 'You do' : 'It does it by itself' }, !code?.on, () => { if (code) code.on = false; again(); }), shop.option({ icon: '🤖', name: 'Your code' }, !!code?.on, () => { if (code) { code.on = true; again(); } else start(begin); }), shop.button('❓', 'opt help-me', () => showHelp(shop)));
+  const start = L => { if (hero) shop.trust(design); design.code = cleanCode({ on: true, does: copy(L) }, kind, design, mine, vars); shop.cursor = null; again(); };
+  const ready = hero ? READY.hero : { '🔍 What it does by itself': nowCode(kind, design), ...READY[kind] }, begin = hero && D.heroes.indexOf(design) >= 1 ? READY.hero['🤝 Helper'] : Object.values(ready)[0];
+  row.append(shop.option({ icon: hero ? '🎮' : '🎲', name: hero ? 'You do' : 'It does it by itself' }, !code?.on, () => { if (hero) shop.trust(design); if (code) code.on = false; again(); }), shop.option({ icon: '🤖', name: 'Your code' }, !!code?.on, () => { if (hero) shop.trust(design); if (code) { code.on = true; again(); } else start(begin); }), shop.button('❓', 'opt help-me', () => showHelp(shop)));
   // One button to read it as JavaScript, and one for more blocks.
   const views = make('div', 'opts field'), js = !!shop.script, both = () => views.append(shop.button('🧩 Blocks', 'opt' + (js ? '' : ' chosen'), () => { shop.script = false; shop.show(); }), shop.button('{ } JavaScript', 'opt' + (js ? ' chosen' : ''), () => { shop.script = true; shop.show(); })), read = L => { const e = make('div', 'field'); e.append(drawScript(L, who), make('p', 'tip', 'This is only to read. Go back to 🧩 Blocks to change it.')); return e; };
   if (!code?.on) {

@@ -2,7 +2,7 @@
 // custom.js: turns a level from the Workshop into a floor, just like the ones in floors.js.
 // The rooms are drawn here, in the same letters. They are never smaller than the rooms in the story.
 // ---------------------------------------------------------------------------
-import { SIZES, LIMITS } from './parts.js';
+import { SIZES, LIMITS, allBosses, allMonsters } from './parts.js';
 import { THEMES } from './themes.js';
 
 const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -26,15 +26,15 @@ export function drawRoom(W, H, { layout = 'open', amount = 2, boss = false }, se
 
 const NEXT = { e: 'w', w: 'e', s: 'n' };
 export function makeFloor(level, designs) {
-  const [W, H] = SIZES[level.size].at, cx = (W - 1) / 2, cz = (H - 1) / 2, find = (L, id) => L.find(q => q.id === id) || L[0], boss = find(designs.bosses, level.boss), rooms = {}, doors = [];
+  const [W, H] = SIZES[level.size].at, cx = (W - 1) / 2, cz = (H - 1) / 2, find = (L, id) => L.find(q => q.id === id) || L[0], boss = find(allBosses(designs), level.boss), rooms = {}, doors = [];
   const list = [{ id: 'start', amount: 3 }, ...level.rooms.map((r, i) => ({ ...r, id: 'room' + (i + 1) })), { ...level.bossRoom, id: 'boss', boss: true }];
   list.forEach((q, i) => {
     const map = drawRoom(W, H, q, i + 1); if (i === 0) map[cz][Math.max(2, cx - 4)] = '@'; if (q.boss) map[cz][cx] = 'X'; else if (i) map[cz][cx] = 'k';
     if (i && LOOTED(q.chest)) { const [c, r] = [[W - 3, 2], [2, 2], [W - 3, H - 3], [2, H - 3]][i % 4]; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ('oO'.includes(map[r + b][c + a])) map[r + b][c + a] = '.'; map[r][c] = 'h'; }
-    const all = Object.entries(q.monsters || {}).flatMap(([id, n]) => { const d = designs.monsters.find(m => m.id === id); return d ? Array(n).fill(d) : []; }).slice(0, LIMITS.inRoom), [a, b] = [place(i - 1), place(i)], side = b[1] > a[1] ? 's' : b[0] > a[0] ? 'e' : 'w';
+    const all = Object.entries(q.monsters || {}).flatMap(([id, n]) => { const d = allMonsters(designs).find(m => m.id === id); return d ? Array(n).fill(d) : []; }).slice(0, LIMITS.inRoom), [a, b] = [place(i - 1), place(i)], side = b[1] > a[1] ? 's' : b[0] > a[0] ? 'e' : 'w';
     rooms[q.id] = { at: b, boss: q.boss, map: map.map(row => row.join('')), look: q.look, things: q.things, chest: q.chest, prize: q.prize, monsters: all, seed: i + 1, enter: i ? NEXT[side] : '' }; if (i) doors.push([list[i - 1].id, side, q.id, ...(q.boss ? ['lock'] : [])]);
   });
-  const helpers = designs.monsters.filter(m => level.rooms.some(r => r.monsters[m.id] > 0));
+  const helpers = allMonsters(designs).filter(m => level.rooms.some(r => r.monsters[m.id] > 0));
   return { mine: true, name: level.name, theme: level.theme, dark: !!THEMES[level.theme].dark, size: [W, H], boss, bossLine: 'The final boss!', helpers: helpers.length ? helpers : designs.monsters.slice(0, 1), minions: {}, danger: level.danger, intro: `Beat every room, then find ${boss.name}!`, rooms, doors };
 }
 const LOOTED = chest => chest && chest !== 'none';

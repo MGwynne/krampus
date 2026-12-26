@@ -52,7 +52,7 @@ export function arms(p, { x = 0.27, y = 0.68, sleeve = GREEN, cuff = WHITE, hand
 const hold = (p, y, tilt = -0.9) => { const h = pivot(p.armR, -0.02, y, 0); h.rotation.x = tilt; return p.weapon = h; };
 
 // ----------------------------------------------------------------- heroes ---
-// The same elf in seven outfits. "color" is orange for Pip and blue for Pom, and is always on
+// The same elf in every costume. "color" is orange for Pip and blue for Pom, and is always on
 // the scarf and cape, so you can tell who is who whatever they wear.
 const WEAR = {
   plain: { coat: 0x3fae5a, trouser: 0x7a5a3a, boot: BROWN, cuff: WHITE },
@@ -62,6 +62,10 @@ const WEAR = {
   snowman: { coat: SNOW, trouser: SNOW, boot: BLACK, cuff: 0xcfe4f5 },
   ginger: { coat: 0xc67a35, trouser: 0xa8622a, boot: 0x8a4a1e, cuff: 0xfff6e8 },
   guardian: { coat: 0xffcf4a, trouser: 0xfff1c4, boot: 0xe09a1c, cuff: WHITE },
+  toy: { coat: RED, trouser: 0x2b3a8a, boot: BLACK, cuff: GOLD }, pirate: { coat: 0x7a2f6b, trouser: 0x3a3244, boot: BROWN, cuff: WHITE }, clock: { coat: 0xc0914a, trouser: 0x6b5a4a, boot: 0x8d97a8, cuff: 0xd8dde6 },
+  frost: { coat: 0x8fdcff, trouser: 0xcfeeff, boot: 0x5aa8e0, cuff: WHITE }, dragon: { coat: 0x2fae6a, trouser: 0x23884f, boot: 0x1c6b3f, cuff: GOLD }, unicorn: { coat: WHITE, trouser: 0xf3e6ff, boot: 0xff8ac8, cuff: 0xffc0e0 },
+  lantern: { coat: 0x3a4a6b, trouser: 0x2c3448, boot: BLACK, cuff: GOLD }, mushroom: { coat: 0xf3e6d0, trouser: 0xd8c3a0, boot: BROWN, cuff: 0xe2273b }, bramble: { coat: 0x5a7040, trouser: 0x3a3a28, boot: 0x2c2a20, cuff: 0x8a4fd1 },
+  moth: { coat: 0xb9a7e6, trouser: 0x6a5a9a, boot: 0x4a3f6b, cuff: 0xf3e6ff }, owl: { coat: 0x7a5c3a, trouser: 0x5a4028, boot: 0xe09a1c, cuff: 0xd8b98a }, krampus: { coat: 0x4a2430, trouser: 0x33202a, boot: BLACK, cuff: 0xb3202f },
 };
 function hero(color, outfit) {
   const m = start(), { p } = m, w = WEAR[outfit], hood = outfit === 'plain' ? color : w.coat;
@@ -72,7 +76,7 @@ function hero(color, outfit) {
   p.head = pivot(p.body, 0, 1.02, 0.02);
   add(p.head, 'sph', [0.33, 22], SKIN, [0, 0, 0], { scale: [1, 0.94, 0.95] }); face(p.head, 0.295, { y: -0.01, gap: 0.125, r: 0.075 }); add(p.head, 'sph', [0.04, 10], 0xffb08a, [0, -0.06, 0.33]);
   for (const s of SIDES) add(p.head, 'cone', [0.085, 0.3, 10], SKIN, [s * 0.4, 0, 0], { rot: [0, 0, -s * 1.3], scale: [1, 1, 0.55] });
-  if (outfit !== 'master' && outfit !== 'guardian') add(p.head, 'dome', [0.375, 1.75], hood, [0, 0.03, -0.035], { rot: [-0.45, 0, 0] });
+  if (!['master', 'guardian', 'toy', 'pirate', 'mushroom'].includes(outfit)) add(p.head, 'dome', [0.375, 1.75], hood, [0, 0.03, -0.035], { rot: [-0.45, 0, 0] });
 
   if (outfit === 'plain') {
     add(p.body, 'cyl', [0.27, 0.285, 0.07], BROWN, [0, 0.46, 0]); add(p.body, 'box', [0.11, 0.1, 0.04], GOLD, [0, 0.46, 0.28]);
@@ -100,6 +104,49 @@ function hero(color, outfit) {
     add(p.body, 'gem', [0.12], WHITE, [0, 0.54, 0.24], { scale: [1, 1, 0.5], glow: 1 }); for (const s of SIDES) { add(p.body, 'dome', [0.15], GOLD, [s * 0.3, 0.68, 0]); add(p.body, 'cone', [0.07, 0.17, 5], GOLD, [s * 0.36, 0.83, 0], { rot: [0, 0, -s * 0.5] }); }
     add(p.head, 'dome', [0.365, 1.5], 0xffcf4a, [0, 0.05, -0.03], { rot: [-0.5, 0, 0] }); add(p.head, 'tor', [0.33, 0.045], WHITE, [0, 0.16, 0.0], { rot: [Math.PI / 2 - 0.35, 0, 0] });
     p.star = pivot(p.head, 0, 0.56, -0.05); star(p.star, 0.2); for (let i = 0; i < 5; i++) { const a = -1.2 + i * 0.6; add(p.head, 'cone', [0.05, 0.17, 6], GOLD, [Math.sin(a) * 0.3, 0.38 - Math.abs(a) * 0.06, Math.cos(a) * 0.22]); }
+  } else if (outfit === 'toy') {
+    for (const y of [0.44, 0.54, 0.64]) { add(p.body, 'box', [0.3, 0.035, 0.03], GOLD, [0, y, 0.27 - (y - 0.44) * 0.3]); for (const s of SIDES) add(p.body, 'sph', [0.032, 8], GOLD, [s * 0.14, y, 0.25 - (y - 0.44) * 0.3]); }
+    for (const s of SIDES) { add(p.body, 'cyl', [0.12, 0.12, 0.05], GOLD, [s * 0.29, 0.7, 0]); add(p.head, 'sph', [0.07, 10], 0xff7a7a, [s * 0.2, -0.1, 0.24], { scale: [1, 1, 0.5] }); }
+    add(p.head, 'cyl', [0.3, 0.335, 0.5, 20], BLACK, [0, 0.42, -0.05], { rot: [-0.1, 0, 0] }); add(p.head, 'cyl', [0.34, 0.345, 0.06, 20], GOLD, [0, 0.19, -0.02], { rot: [-0.1, 0, 0] }); add(p.head, 'cyl', [0.16, 0.16, 0.04, 14], GOLD, [0, 0.44, 0.27], { rot: [1.47, 0, 0] }); add(p.head, 'cap', [0.06, 0.18], color, [0, 0.76, 0.04]);
+  } else if (outfit === 'pirate') {
+    add(p.body, 'cyl', [0.27, 0.285, 0.09], BLACK, [0, 0.46, 0]); add(p.body, 'box', [0.14, 0.13, 0.04], GOLD, [0, 0.46, 0.28]); add(p.body, 'box', [0.12, 0.2, 0.05], WHITE, [0, 0.6, 0.22], { rot: [-0.25, 0, 0] });
+    add(p.head, 'dome', [0.35, 1.6], BLACK, [0, 0.08, -0.03]); add(p.head, 'cyl', [0.5, 0.42, 0.07, 20], BLACK, [0, 0.17, -0.02], { scale: [1.15, 1, 0.75] }); for (const s of SIDES) add(p.head, 'box', [0.5, 0.26, 0.05, 0.02], BLACK, [s * 0.22, 0.3, 0.2], { rot: [-0.1, s * 0.5, -s * 0.35] }); add(p.head, 'sph', [0.095, 12], WHITE, [0, 0.33, 0.29], { scale: [1, 0.95, 0.5] }); for (const s of SIDES) add(p.head, 'sph', [0.028, 8], BLACK, [s * 0.035, 0.34, 0.335]); add(p.head, 'box', [0.09, 0.04, 0.05], WHITE, [0, 0.25, 0.3]);
+    add(p.head, 'cyl', [0.09, 0.09, 0.03, 14], BLACK, [0.125, 0, 0.33], { rot: [1.5, 0, 0] }); add(p.head, 'box', [0.42, 0.03, 0.03], BLACK, [0.03, 0.09, 0.32], { rot: [0, 0, -0.3] }); add(p.head, 'cap', [0.05, 0.28], color, [-0.34, 0.46, -0.05], { rot: [0, 0, 0.7] }); add(p.head, 'tor', [0.05, 0.014], GOLD, [-0.43, -0.12, 0]);
+  } else if (outfit === 'clock') {
+    add(p.body, 'cyl', [0.17, 0.17, 0.05, 20], WHITE, [0, 0.54, 0.24], { rot: [1.4, 0, 0] }); add(p.body, 'tor', [0.17, 0.028], GOLD, [0, 0.54, 0.26], { rot: [-0.17, 0, 0] }); add(p.body, 'box', [0.024, 0.12, 0.02], BLACK, [0, 0.59, 0.285]); add(p.body, 'box', [0.09, 0.024, 0.02], BLACK, [0.04, 0.54, 0.29]);
+    for (const s of SIDES) { add(p.head, 'cyl', [0.14, 0.14, 0.07, 12], GOLD, [s * 0.36, 0.2, -0.02], { rot: [0, 0, 1.57] }); for (let i = 0; i < 6; i++) add(p.head, 'box', [0.06, 0.05, 0.06], GOLD, [s * 0.36, 0.2 + Math.sin(i * 1.05) * 0.16, -0.02 + Math.cos(i * 1.05) * 0.16], { rot: [-i * 1.05, 0, 0] }); add(p.head, 'tor', [0.115, 0.028], 0x6b5a4a, [s * 0.125, 0, 0.32]); }
+    p.star = pivot(p.head, 0, 0.42, -0.05); add(p.star, 'cyl', [0.035, 0.035, 0.26, 8], 0xd8dde6, [0, 0, 0]); for (const s of SIDES) add(p.star, 'tor', [0.095, 0.035], 0xd8dde6, [s * 0.11, 0.2, 0]);
+  } else if (outfit === 'frost') {
+    add(p.body, 'tor', [0.3, 0.075], WHITE, [0, 0.31, 0], { rot: [Math.PI / 2, 0, 0] }); add(p.body, 'gem', [0.1], 0x5cc8ff, [0, 0.56, 0.24], { glow: 0.8 }); for (const s of SIDES) add(p.body, 'cone', [0.08, 0.26, 5], 0xcdf3ff, [s * 0.32, 0.78, -0.02], { rot: [0, 0, -s * 0.6], glow: 0.3 });
+    add(p.head, 'tor', [0.33, 0.045], WHITE, [0, 0.17, 0], { rot: [Math.PI / 2 - 0.35, 0, 0] }); for (let i = 0; i < 7; i++) { const a = -1.35 + i * 0.45, h = 0.42 - Math.abs(a) * 0.13; add(p.head, 'cone', [0.065, h, 5], i % 2 ? 0x8fe0ff : 0xe8faff, [Math.sin(a) * 0.3, 0.24 + h / 2, Math.cos(a) * 0.24], { glow: 0.45 }); }
+  } else if (outfit === 'dragon') {
+    add(p.body, 'sph', [0.21, 14], 0xffe08a, [0, 0.5, 0.13], { scale: [0.9, 1, 0.8] }); for (const y of [0.42, 0.52, 0.62]) add(p.body, 'box', [0.24, 0.02, 0.03], 0xe0a83a, [0, y, 0.295 - Math.abs(y - 0.5) * 0.3]);
+    add(p.head, 'box', [0.34, 0.15, 0.24, 0.05], 0x2fae6a, [0, 0.27, 0.27], { rot: [-0.2, 0, 0] }); for (const s of SIDES) { add(p.head, 'sph', [0.03, 8], BLACK, [s * 0.08, 0.31, 0.4]); add(p.head, 'sph', [0.085, 12], WHITE, [s * 0.15, 0.4, 0.15]); add(p.head, 'sph', [0.045, 8], BLACK, [s * 0.15, 0.41, 0.225]); add(p.head, 'cone', [0.03, 0.08, 6], WHITE, [s * 0.11, 0.18, 0.37], { rot: [Math.PI, 0, 0] }); add(p.head, 'cone', [0.06, 0.28, 8], GOLD, [s * 0.2, 0.52, -0.1], { rot: [-0.5, 0, -s * 0.35] }); add(p.body, 'cone', [0.24, 0.5, 3], 0xff8a1f, [s * 0.46, 0.74, -0.2], { rot: [0, 0, -s * 1.0], scale: [1, 1, 0.16] }); }
+    for (let i = 0; i < 4; i++) add(p.head, 'cone', [0.07, 0.18, 4], 0xff8a1f, [0, 0.42 - i * 0.11, -0.16 - i * 0.09], { rot: [-0.7 - i * 0.35, 0, 0] });
+  } else if (outfit === 'unicorn') {
+    const RAINBOW = [0xff5a6a, 0xff9f3a, 0xffe14a, 0x5fd86a, 0x4da6ff, 0xb06cff]; add(p.head, 'cone', [0.075, 0.42, 10], GOLD, [0, 0.52, 0.2], { rot: [0.35, 0, 0], glow: 0.3 }); for (const y of [0.42, 0.52]) add(p.head, 'tor', [0.055 - (y - 0.42) * 0.2, 0.013], WHITE, [0, y, 0.165 + (y - 0.42) * 0.36], { rot: [Math.PI / 2 + 0.35, 0, 0] });
+    for (const s of SIDES) { add(p.head, 'cone', [0.09, 0.22, 8], WHITE, [s * 0.2, 0.42, 0], { rot: [0, 0, -s * 0.3] }); add(p.head, 'cone', [0.05, 0.14, 8], 0xffa8d0, [s * 0.2, 0.41, 0.05], { rot: [0, 0, -s * 0.3] }); } RAINBOW.forEach((c, i) => add(p.head, 'sph', [0.105, 10], c, [(i % 2 ? 1 : -1) * 0.06, 0.4 - i * 0.12, -0.17 - Math.sin(i * 0.6) * 0.17]));
+    RAINBOW.forEach((c, i) => add(p.body, 'tor', [0.29 - i * 0.012, 0.022], c, [0, 0.34 + i * 0.042, 0], { rot: [Math.PI / 2, 0, 0] }));
+  } else if (outfit === 'lantern') {
+    add(p.head, 'cyl', [0.36, 0.38, 0.07, 20], GOLD, [0, 0.19, -0.02], { rot: [-0.2, 0, 0] }); add(p.head, 'cyl', [0.08, 0.08, 0.2, 10], 0x2c3448, [0, 0.45, 0.02]); add(p.head, 'cyl', [0.13, 0.13, 0.05, 12], GOLD, [0, 0.55, 0.02]); add(p.head, 'sph', [0.125, 14], 0xffd96a, [0, 0.67, 0.02], { glow: 1.3 }); for (let i = 0; i < 4; i++) add(p.head, 'box', [0.02, 0.22, 0.02], 0x2c3448, [Math.sin(i * 1.57 + 0.78) * 0.12, 0.67, 0.02 + Math.cos(i * 1.57 + 0.78) * 0.12]); add(p.head, 'cone', [0.16, 0.13, 12], GOLD, [0, 0.84, 0.02]);
+    add(p.body, 'cyl', [0.27, 0.285, 0.07], GOLD, [0, 0.44, 0]); for (const [x, c] of [[-0.16, 0xffd96a], [0.02, 0xff9f5a]]) add(p.body, 'sph', [0.06, 10], c, [x, 0.36, 0.27], { glow: 1.1 });
+  } else if (outfit === 'mushroom') {
+    add(p.head, 'dome', [0.56, 1.5], RED, [0, 0.12, -0.03], { scale: [1, 0.85, 1] }); add(p.head, 'cyl', [0.55, 0.36, 0.07, 22], 0xf3e6d0, [0, 0.11, -0.03]); for (const [a, y, r] of [[0, 0.42, 0.1], [0.95, 0.32, 0.08], [-0.95, 0.34, 0.085], [2.4, 0.36, 0.1], [-2.3, 0.3, 0.08]]) { const k = Math.sqrt(Math.max(0.05, 1 - ((y - 0.12) / 0.476) ** 2)) * 0.54; add(p.head, 'sph', [r, 12], WHITE, [Math.sin(a) * k, y, Math.cos(a) * k - 0.03], { scale: [1, 1, 0.6], rot: [0, a, 0] }); } add(p.head, 'sph', [0.1, 12], WHITE, [0, 0.58, -0.03], { scale: [1, 0.4, 1] });
+    for (const [x, y, s] of [[0.2, 0.36, 1], [-0.22, 0.4, 0.8]]) { add(p.body, 'cyl', [0.03 * s, 0.03 * s, 0.1 * s, 8], WHITE, [x, y, 0.27]); add(p.body, 'dome', [0.075 * s], 0x5cffd8, [x, y + 0.04, 0.27], { glow: 0.8 }); }
+  } else if (outfit === 'bramble') {
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; add(p.head, 'cone', [0.05, 0.24, 6], i % 3 ? 0x3f5230 : 0x8a4fd1, [Math.sin(a) * 0.35, 0.28, Math.cos(a) * 0.32 - 0.03], { rot: [Math.cos(a) * 0.6, 0, -Math.sin(a) * 0.6] }); } add(p.head, 'tor', [0.34, 0.045], 0x4a3a28, [0, 0.19, -0.03], { rot: [Math.PI / 2 - 0.2, 0, 0] }); add(p.head, 'tor', [0.33, 0.03], 0x6b8a48, [0, 0.21, -0.03], { rot: [Math.PI / 2 + 0.12, 0.2, 0] });
+    for (const s of SIDES) { add(p.body, 'dome', [0.16], 0x4a3a28, [s * 0.3, 0.66, 0]); for (const r of [-0.7, 0, 0.7]) add(p.body, 'cone', [0.045, 0.2, 6], 0x8a4fd1, [s * (0.36 + Math.cos(r) * 0.06), 0.8, r * 0.14], { rot: [r * 0.8, 0, -s * 0.6] }); } for (const [y, t] of [[0.4, 0.25], [0.54, -0.3]]) add(p.body, 'tor', [0.275 - (y - 0.4) * 0.2, 0.03], 0x3f5230, [0, y, 0], { rot: [Math.PI / 2 + t, 0, 0] });
+    for (let i = 0; i < 5; i++) add(p.body, 'sph', [0.045, 8], 0xff5a8a, [Math.sin(i * 1.257) * 0.06, 0.55 + Math.cos(i * 1.257) * 0.06, 0.28]); add(p.body, 'sph', [0.035, 8], GOLD, [0, 0.55, 0.31]);
+  } else if (outfit === 'moth') {
+    for (const s of SIDES) { for (const [x, y, r, k] of [[0.5, 0.82, 0.36, 1], [0.42, 0.38, 0.26, -1]]) { add(p.body, 'sph', [r, 16], 0x8f7ad0, [s * x, y, -0.24], { scale: [1.15, 0.85, 0.1], rot: [0, s * 0.25, s * 0.5 * k] }); add(p.body, 'sph', [r * 0.42, 12], 0xffe9a8, [s * (x + 0.04), y, -0.2], { scale: [1, 1, 0.14], glow: 0.6 }); add(p.body, 'sph', [r * 0.18, 8], 0x4a3f6b, [s * (x + 0.04), y, -0.15], { scale: [1, 1, 0.2] }); } add(p.head, 'cap', [0.022, 0.26], 0x4a3f6b, [s * 0.14, 0.48, 0.05], { rot: [0.2, 0, -s * 0.5] }); for (let i = 0; i < 4; i++) add(p.head, 'cap', [0.02, 0.1], 0xf3e6ff, [s * (0.12 + i * 0.045), 0.42 + i * 0.075, 0.05], { rot: [0, 0, s * 0.9] }); }
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; add(p.body, 'sph', [0.1, 10], 0xf3e6ff, [Math.sin(a) * 0.2, 0.76, Math.cos(a) * 0.2]); } add(p.head, 'tor', [0.11, 0.035, Math.PI * 1.3], 0xffe9a8, [0, 0.27, 0.27], { rot: [-0.4, 0, 0.9], glow: 0.8 });
+  } else if (outfit === 'owl') {
+    for (const s of SIDES) { add(p.head, 'cyl', [0.15, 0.15, 0.05, 18], 0xf0dcb8, [s * 0.14, 0.29, 0.24], { rot: [1.15, 0, 0] }); add(p.head, 'cyl', [0.1, 0.1, 0.06, 16], GOLD, [s * 0.14, 0.295, 0.25], { rot: [1.15, 0, 0], glow: 0.5 }); add(p.head, 'cyl', [0.055, 0.055, 0.07, 12], BLACK, [s * 0.14, 0.3, 0.26], { rot: [1.15, 0, 0] }); add(p.head, 'cone', [0.08, 0.26, 6], 0x5a4028, [s * 0.25, 0.48, 0.02], { rot: [0, 0, -s * 0.5] }); add(p.body, 'sph', [0.24, 14], 0x5a4028, [s * 0.36, 0.52, -0.08], { scale: [0.35, 1.15, 0.8], rot: [0, 0, s * 0.25] }); }
+    add(p.head, 'cone', [0.05, 0.15, 6], 0xff9f3a, [0, 0.2, 0.36], { rot: [2.4, 0, 0] }); for (const [y, n] of [[0.4, 4], [0.5, 3], [0.6, 2]]) for (let i = 0; i < n; i++) add(p.body, 'sph', [0.06, 8], 0xf0dcb8, [(i - (n - 1) / 2) * 0.11, y, 0.275 - (y - 0.4) * 0.35], { scale: [0.8, 1, 0.4] });
+  } else if (outfit === 'krampus') {
+    for (const s of SIDES) { add(p.head, 'cap', [0.075, 0.2], 0xd8c9a8, [s * 0.25, 0.38, -0.02], { rot: [0, 0, -s * 0.8] }); add(p.head, 'cone', [0.08, 0.34, 8], 0xb8a07a, [s * 0.34, 0.6, -0.02], { rot: [0, 0, s * 0.12] }); add(p.head, 'sph', [0.05, 10], 0xffd23c, [s * 0.12, 0.29, 0.28], { glow: 1.2, scale: [1.3, 0.7, 0.6] }); add(p.head, 'box', [0.14, 0.035, 0.04], BLACK, [s * 0.12, 0.35, 0.27], { rot: [0, 0, s * 0.4] }); }
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; add(p.body, 'cone', [0.08, 0.18, 5], 0x6b3a45, [Math.sin(a) * 0.24, 0.68, Math.cos(a) * 0.24], { rot: [Math.PI - Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5] }); } add(p.head, 'box', [0.08, 0.2, 0.03], 0xe2273b, [0, 0.12, 0.36], { rot: [-0.1, 0, 0] });
+    for (let i = 0; i < 7; i++) add(p.body, 'tor', [0.045, 0.014], 0xc0c8d4, [-0.2 + i * 0.065, 0.62 - i * 0.035, 0.24 + Math.sin(i * 0.5) * 0.04], { rot: [0, i % 2 ? 1.2 : 0.2, 0] }); add(p.body, 'sph', [0.055, 10], GOLD, [0.02, 0.44, 0.3]); add(p.body, 'cyl', [0.27, 0.285, 0.06], BLACK, [0, 0.38, 0]);
   }
   p.sword = pivot(p.armR, -0.02, -0.31, 0); p.sword.add(candyCane(0.74, 0.06)); p.sword.rotation.x = -0.9;
   return sized(m, 1.12);

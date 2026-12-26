@@ -1,9 +1,10 @@
 // ---------------------------------------------------------------------------
 // player.js: one elf. Pip and Pom use exactly the same code, with their own numbers (this.s).
 // ---------------------------------------------------------------------------
-import { PLAYER, REVIVE, SOLO, HEROES, OUTFITS, ITEMS, DIZZY, xpFor } from './config.js';
+import { PLAYER, REVIVE, SOLO, HEROES, OUTFITS, ITEMS, DIZZY, MANA, SPELLS, xpFor } from './config.js';
 import { heroModel, thing } from './models.js';
-import { heroDesign } from './makers.js';
+import { heroDesign, weaponModel } from './makers.js';
+import { cast } from './spells.js';
 import { useWeapon } from './weapons.js';
 import { Brain } from './brain.js';
 import { callFriend } from './friend.js';
@@ -16,7 +17,7 @@ import * as T from '../../game/lib/three.module.js';
 
 const DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 export const LEAN = -0.22;                        // everybody leans back a little, so you can see their faces
-export const newStats = () => ({ health: PLAYER.health, maxHealth: PLAYER.health, sword: PLAYER.sword, power: 1, wait: 1, tough: 0, xp: 0, level: 1, item: null, friend: 0, outfit: 'plain', outfits: ['plain'] });
+export const newStats = () => ({ health: PLAYER.health, maxHealth: PLAYER.health, sword: PLAYER.sword, power: 1, wait: 1, tough: 0, xp: 0, level: 1, item: null, friend: 0, outfit: 'plain', outfits: ['plain'], weapon: 'sword', weapons: ['sword'], spells: [], spell: null, mana: 100 });
 
 const QUIET = { held: [], dir: null, take: () => false, down: () => false };      // the keys do nothing for an elf who has code
 
@@ -29,23 +30,32 @@ export class Player {
     const bubble = c => { const b = new T.Mesh(new T.SphereGeometry(0.95, 20, 14), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.32, depthWrite: false })); b.position.y = 0.75; b.visible = false; this.root.add(b); return b; };
     this.bubble = bubble(0xffd23c); this.halo = bubble(0xfff1a8); this.halo.scale.setScalar(0.86);
     this.stars = new T.Group(); for (let i = 0; i < 3; i++) { const s = thing('star'); s.scale.setScalar(0.45); s.position.set(Math.sin(i * 2.09) * 0.45, 0, Math.cos(i * 2.09) * 0.45); this.stars.add(s); } this.stars.position.y = 1.75; this.stars.visible = false; this.root.add(this.stars);      // round your head when you are dizzy
-    this.dress();
+    this.dress(); this.mana = this.maxMana; this.castWait = 0;
   }
+  // What is in your hand, if it is not the candy cane: from the Workshop, or found in a chest when you play again.
+  get arms() { return this.s.design || (this.s.weapon !== 'sword' ? { weapon: this.s.weapon, made: 'candy', power: 'none' } : null); }
+  get might() { return (OUTFITS[this.outfit].sword || 1) * (this.game.twist?.strong || 1); }
+  get maxMana() { return this.s.mana + MANA.level * (this.s.level - 1); }
   get outfit() { return this.s.outfit; }
   get maxHealth() { return this.s.maxHealth + (this.outfit === 'ginger' ? OUTFITS.ginger.health : 0); }
   get mate() { return this.game.players[1 - this.i]; }             // nobody, when playing alone
   get name() { return this.s.design?.name || HEROES[this.i].name; }
-  get speed() { return PLAYER.speed * (this.s.design ? this.s.design.speed / 100 : 1); }
+  get speed() { return PLAYER.speed * (this.s.design ? this.s.design.speed / 100 : 1) * (OUTFITS[this.outfit].speed || 1) * (this.game.twist?.fast || 1); }
   dress() {
-    if (this.model) this.root.remove(this.model); const { root, p } = this.s.design ? heroDesign(this.s.design, HEROES[this.i].color) : heroModel(this.i, HEROES[this.i].color, this.outfit); this.model = root; this.p = p; this.blade = thing('treesword'); this.blade.visible = false; p.sword.add(this.blade); this.paint = new Paint(root); this.root.add(root); root.rotation.x = LEAN;
+    if (this.model) this.root.remove(this.model); const { root, p } = this.s.design ? heroDesign(this.s.design, HEROES[this.i].color) : heroModel(this.i, HEROES[this.i].color, this.outfit); this.model = root; this.p = p; if (!this.s.design && this.arms) { p.sword.clear(); p.sword.add(weaponModel(this.arms)); } this.blade = thing('treesword'); this.blade.visible = false; p.sword.add(this.blade); this.paint = new Paint(root); this.root.add(root); root.rotation.x = LEAN;
     this.s.health = Math.min(this.s.health, this.maxHealth); this.guard = true; this.guardWait = 0;
   }
   wear(id) { if (!this.s.outfits.includes(id)) this.s.outfits.push(id); const more = id === 'ginger' && this.outfit !== 'ginger'; this.s.outfit = id; this.dress(); if (more) this.s.health += OUTFITS.ginger.health; this.game.fx.burst(this.x, 0.9, this.z, { n: 26, colors: [0xffc93c, 0xffffff, HEROES[this.i].color], speed: 3, up: 5 }); sfx('outfit'); this.cheer = 1; }
 
+  arm(id) { if (!this.s.weapons.includes(id)) this.s.weapons.push(id); this.s.weapon = id; this.dress(); this.game.hud.names(); sfx('outfit'); this.cheer = 1; }
+  learnSpell(id) { const { s } = this, first = !s.spells.length, o = SPELLS[id], key = a => this.game.input.name(this.i, a); if (!s.spells.includes(id)) s.spells.push(id); s.spell = id; this.mana = this.maxMana; this.cheer = 1; sfx('outfit'); this.game.fx.ring(this.x, this.z, 2.4, o.color, 0.6); this.game.hud.toast(this.i, first ? `🔮 You can do magic! ${o.icon} ${o.name}: press ${key('spell')}. It uses mana, the purple bar.` : `${o.icon} New spell: ${o.name}! ${o.text}. ${key('swap')} changes your spell.`, 7); }
+  nextSpell() { const { s } = this; if (s.spells.length < 2) return; s.spell = s.spells[(s.spells.indexOf(s.spell) + 1) % s.spells.length]; sfx('menu'); this.game.fx.text(this.x, 1.9, this.z, SPELLS[s.spell].icon + ' ' + SPELLS[s.spell].name, 'xp'); }
+
   update(dt) {
     const { game, brain } = this, input = brain ? QUIET : game.input.of(this.i); this.helping = null;
-    this.safe -= dt; this.swingWait -= dt; this.itemWait = Math.max(0, this.itemWait - dt); this.shield -= dt; this.tree -= dt; this.dizzy -= dt; this.friendWait = Math.max(0, this.friendWait - dt); this.jingleWait = Math.max(0, this.jingleWait - dt); if (hasJingle(this.s) && !this.s.jingle) this.learnJingle(); this.dashWait -= dt; this.snowWait -= dt; this.swing = Math.max(0, this.swing - dt); this.cheer = Math.max(0, this.cheer - dt);
+    this.castWait -= dt; this.mana = Math.min(this.maxMana, this.mana + MANA.back * dt); this.safe -= dt; this.swingWait -= dt; this.itemWait = Math.max(0, this.itemWait - dt); this.shield -= dt; this.tree -= dt; this.dizzy -= dt; this.friendWait = Math.max(0, this.friendWait - dt); this.jingleWait = Math.max(0, this.jingleWait - dt); if (hasJingle(this.s) && !this.s.jingle) this.learnJingle(); this.dashWait -= dt; this.snowWait -= dt; this.swing = Math.max(0, this.swing - dt); this.cheer = Math.max(0, this.cheer - dt);
     if (this.outfit === 'guardian' && !this.guard && (this.guardWait -= dt) <= 0) { this.guard = true; sfx('good'); }
+    if (this.outfit === 'mushroom' && !this.down && this.s.health < this.maxHealth && (this.sprout = (this.sprout || 0) + dt) > OUTFITS.mushroom.every) { this.sprout = 0; this.s.health++; }
     if (this.down) { this.updateDown(dt, input); return; }
     const turn = this.dizzy > 0 ? -1 : 1, go = brain ? (brain.step(dt), brain.want?.map(n => n * turn)) : this.first ? steer(this, input.held, dt, turn) : null, dir = brain || this.first ? go : input.dir, v = go || (dir ? DIR[dir].map(n => n * turn) : [0, 0]), icy = game.world.icy(this.x, this.z);
     // On ice you speed up and stop slowly. Everywhere else it is instant.
@@ -61,6 +71,8 @@ export class Player {
 
     if ((input.take('attack') || input.down('attack')) && this.swingWait <= 0) this.attack();
     if (input.take('item')) game.items.use(this);
+    if (input.take('spell')) { if (this.s.spells.length) cast(this); else game.items.use(this); }
+    if (input.take('swap')) this.nextSpell();
     if (input.take('friend')) this.callFriend();
     if (input.take('jingle')) this.jingle();
     if (input.take('use')) { if (this.near) this.near.use(this); else if (this.outfit === 'reindeer' && this.dashWait <= 0) this.startDash(); }
@@ -77,14 +89,15 @@ export class Player {
   callFriend() { callFriend(this.game, this); }
   startDash() { this.dash = OUTFITS.reindeer.dashTime; this.dashWait = OUTFITS.reindeer.wait; this.safe = Math.max(this.safe, 0.4); this.bumped = new Set(); sfx('dash'); }
   attack() {
-    if (this.s.design && !(this.tree > 0)) { useWeapon(this); return; }
+    if (this.arms && !(this.tree > 0)) { useWeapon(this); return; }
     this.swingWait = PLAYER.swordWait; this.swing = 0.2; this.flip = !this.flip; sfx('swing');
-    const { game } = this, big = this.tree > 0 && ITEMS.treesword, reach = big ? big.reach : PLAYER.swordReach, wide = big ? big.radius : PLAYER.swordRadius, x = this.x + Math.sin(this.angle) * reach, z = this.z + Math.cos(this.angle) * reach; game.fx.slash(this.x, this.z, this.angle, this.flip);
-    const damage = this.s.sword * (this.outfit === 'master' ? 1.2 : 1) * (big ? big.damage * this.s.power : 1); if (big) { game.fx.ring(x, z, wide, 0x4be07a, 0.25); game.fx.burst(x, 0.7, z, { n: 10, colors: [0x2a9d5a, 0x5fd08a, 0xffc93c, 0xe2273b], speed: 5, up: 3 }); }
-    for (const e of [...game.enemies]) if (Math.hypot(e.x - x, e.z - z) < wide + e.radius) e.hurt(damage, 'sword', this.x, this.z, big ? 8 : 5);
+    const { game } = this, big = this.tree > 0 && ITEMS.treesword, o = OUTFITS[this.outfit], long = o.reach || 1, reach = (big ? big.reach : PLAYER.swordReach) * long, wide = (big ? big.radius : PLAYER.swordRadius) * long, fire = this.outfit === 'dragon' && (this.swings = (this.swings || 0) + 1) % o.every === 0, x = this.x + Math.sin(this.angle) * reach, z = this.z + Math.cos(this.angle) * reach; game.fx.slash(this.x, this.z, this.angle, this.flip);
+    const damage = this.s.sword * this.might * (fire ? o.damage : 1) * (big ? big.damage * this.s.power : 1); if (big) { game.fx.ring(x, z, wide, 0x4be07a, 0.25); game.fx.burst(x, 0.7, z, { n: 10, colors: [0x2a9d5a, 0x5fd08a, 0xffc93c, 0xe2273b], speed: 5, up: 3 }); }
+    if (fire) { game.fx.ring(x, z, wide, 0xff7a2f, 0.25); game.fx.burst(x, 0.7, z, { n: 14, colors: [0xff7a2f, 0xffc93c, 0xe2273b], speed: 4, up: 3 }); }
+    for (const e of [...game.enemies]) if (Math.hypot(e.x - x, e.z - z) < wide + e.radius) { e.hurt(damage, 'sword', this.x, this.z, big ? 8 : 5); if (this.outfit === 'frost' && (this.chill = (this.chill || 0) + 1) % o.every === 0 && e.state !== 'dying') { e.freeze(e.isBoss ? 0.5 : o.time); sfx('ice'); } }
   }
   hurt(damage, fromX, fromZ, { snow = false, dizzy = false } = {}) {
-    const { game } = this; if (this.down || this.safe > 0 || game.state !== 'playing') return false;
+    const { game } = this; if (this.outfit === 'owl') dizzy = false; if (this.down || this.safe > 0 || game.state !== 'playing') return false;
     if (this.shield > 0) { game.fx.text(this.x, 1.8, this.z, 'Ting!', 'xp'); sfx('block'); this.safe = 0.4; return false; }
     if (this.outfit === 'guardian' && this.guard) { this.guard = false; this.guardWait = OUTFITS.guardian.wait; this.safe = 0.8; game.fx.text(this.x, 1.8, this.z, 'Blocked!', 'xp'); game.fx.burst(this.x, 0.9, this.z, { n: 20, colors: [0xffc93c, 0xffffff], speed: 4 }); sfx('block'); return false; }
     if (snow && this.outfit === 'explorer') damage *= 0.5;
@@ -92,20 +105,21 @@ export class Player {
     this.s.health -= damage; this.safe = PLAYER.safeTime; this.paint.flash(); if (dizzy && this.s.health > 0) { this.dizzy = DIZZY; sfx('dizzy'); game.fx.text(this.x, 2.3, this.z, 'Dizzy!', 'ice'); } sfx('hurt'); game.fx.text(this.x, 1.8, this.z, damage, 'hurt'); game.fx.bump(0.12, this); game.hud.flash(this.i);
     const a = Math.atan2(this.x - fromX, this.z - fromZ); this.pushX = Math.sin(a) * 6; this.pushZ = Math.cos(a) * 6;
     if (this.outfit === 'snowman' && this.snowWait <= 0) { const o = OUTFITS.snowman; this.snowWait = o.wait; game.fx.ring(this.x, this.z, o.range, 0x9fe8ff, 0.5); sfx('ice'); for (const e of game.enemies) if (Math.hypot(e.x - this.x, e.z - this.z) < o.range + e.radius) e.freeze(e.isBoss ? 0.8 : o.time); }
+    if (this.outfit === 'bramble') { const o = OUTFITS.bramble; game.fx.ring(this.x, this.z, o.range, 0x8a4fd1, 0.3); for (const e of [...game.enemies]) if (e.state !== 'dying' && Math.hypot(e.x - this.x, e.z - this.z) < o.range + e.radius) e.hurt(o.damage, 'thorns', this.x, this.z, 6); }
     if (this.s.health <= 0) this.fall();
     return true;
   }
   fall() { this.s.health = 0; this.down = true; this.downTime = 0; this.revive = 0; this.flame = this.flame && 'kept'; this.shield = this.tree = this.dizzy = this.dash = this.pushX = this.pushZ = this.vx = this.vz = 0; sfx('down'); if (this.mate) this.game.hud.toast(1 - this.i, `${this.name} needs a hug! Hold USE next to ${this.name}.`, 5); else if (this.game.getUps > 0) { this.game.getUps--; this.napping = true; this.game.hud.toast(0, 'Oof! Have a little rest...', 3); } this.game.checkAllDown(); }
   // Knocked down: sit with stars going round until somebody helps, or until rested.
   updateDown(dt, input) {
-    this.downTime += dt; input.take('attack'); input.take('use'); input.take('item'); input.take('wardrobe'); input.take('friend'); input.take('jingle');
+    this.downTime += dt; input.take('attack'); input.take('use'); input.take('item'); input.take('wardrobe'); input.take('friend'); input.take('jingle'); input.take('spell'); input.take('swap');
     if (this.beingHelped) { this.revive += dt / REVIVE.hold; this.beingHelped = 0; } else this.revive = this.napping ? this.downTime / SOLO.after : Math.max(0, this.revive - dt);
     if (this.revive >= 1) this.getUp(REVIVE.health); else if (this.downTime > REVIVE.wakeAfter) this.getUp(REVIVE.wakeHealth);
     this.animate(dt);
   }
   getUp(share) { this.down = this.napping = false; this.s.health = Math.round(this.maxHealth * share); this.safe = 2.5; this.revive = 0; sfx('revive'); this.cheer = 0.8; this.game.fx.burst(this.x, 0.8, this.z, { n: 24, colors: [0xff7aa0, 0xffffff, 0xffc93c], up: 5 }); this.game.fx.text(this.x, 1.8, this.z, 'Hooray!', 'heal'); }
-  heal(n) { if (this.down) return 0; const got = Math.min(Math.round(n), Math.round(this.maxHealth - this.s.health)); if (got > 0) { this.s.health += got; this.game.fx.text(this.x, 1.8, this.z, '+' + got, 'heal'); } return got; }
-  gainXp(n) { this.s.xp += n; while (this.s.xp >= xpFor(this.s.level)) { this.s.level++; this.game.levelUp(this); } }
+  heal(n) { if (this.down) return 0; n *= OUTFITS[this.outfit].heal || 1; const got = Math.min(Math.round(n), Math.round(this.maxHealth - this.s.health)); if (got > 0) { this.s.health += got; this.game.fx.text(this.x, 1.8, this.z, '+' + got, 'heal'); } return got; }
+  gainXp(n) { this.s.xp += Math.round(n * (OUTFITS[this.outfit].xp || 1)); while (this.s.xp >= xpFor(this.s.level)) { this.s.level++; this.game.levelUp(this); } }
 
   animate(dt) {
     const { p } = this, r = this.root; r.position.set(this.x, 0, this.z); this.paint.update(dt);
@@ -117,7 +131,7 @@ export class Player {
     if (this.dash > 0) { p.body.rotation.x = 0.6; p.armL.rotation.x = p.armR.rotation.x = 1.2; }
     if (this.cheer > 0) { p.armL.rotation.x = p.armR.rotation.x = -2.8; p.body.position.y = Math.abs(Math.sin(this.cheer * 12)) * 0.25; }
     if (this.down) { p.body.position.y = -0.2; p.body.rotation.x = -0.35; p.legL.rotation.x = p.legR.rotation.x = -1.4; p.armL.rotation.x = p.armR.rotation.x = 0.3; p.head.rotation.z = Math.sin(this.downTime * 2) * 0.15; }
-    if (p.star) p.star.rotation.y += dt * 2; if (this.s.design?.weapon === 'boomerang') p.sword.visible = !this.game.items.rangs.some(b => b.weapon && b.player === this);
+    if (p.star) p.star.rotation.y += dt * 2; if (this.arms?.weapon === 'boomerang') p.sword.visible = !this.game.items.rangs.some(b => b.weapon && b.player === this);
     this.blade.visible = this.tree > 0 && (this.tree > 1 || Math.floor(this.tree * 8) % 2 === 0); this.stars.visible = this.dizzy > 0; this.stars.rotation.y += dt * 6;
     this.model.visible = this.down || this.safe <= 0 || this.safe > PLAYER.safeTime || Math.floor(this.safe * 14) % 2 === 0;
     this.bubble.visible = this.shield > 0 && (this.shield > 1 || Math.floor(this.shield * 8) % 2 === 0); this.halo.visible = this.outfit === 'guardian' && this.guard && !this.down;

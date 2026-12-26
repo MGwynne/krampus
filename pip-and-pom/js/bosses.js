@@ -53,6 +53,7 @@ export class Boss extends Enemy {
   front(d, r) { return { x: this.x + Math.sin(this.angle) * d, z: this.z + Math.cos(this.angle) * d, r }; }
   cancel() { for (const w of this.warnings || []) w.remove(); this.warnings = []; this.every = null; this.wind = 0; this.leaping = false; this.trail = null; this.dig = 0; this.y = 0; if (this.state === 'fight') this.invincible = false; if (this.ride) { this.game.scene.remove(this.ride); this.ride = null; } super.cancel(); }
   freeze(s) { if (this.state !== 'fight' || this.act2 === 'magic') return; const again = this.cold <= 0; super.freeze(s); if (again) { this.script = this.play(); this.pause = 0.4; this.act2 = ''; } }
+  doze(s) { if (this.state !== 'fight' || this.act2 === 'magic') return; super.doze(s); this.script = this.play(); this.pause = 0.4; this.act2 = ''; }
 
   nextPhase() {
     this.cancel(); this.phase++; this.hp = Math.min(this.hp, Math.round(this.maxHp / 2)); this.invincible = true; this.set('change'); this.act2 = 'magic'; sfx('magic'); sfx('intro'); this.game.hud.banner(...this.cfg.change); if (this.type === 'nightwhisper') { this.p.hat.visible = true; sfx('bells'); } this.game.fx.bump(0.3, this); this.game.items.clear();

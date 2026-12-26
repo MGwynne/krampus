@@ -26,6 +26,12 @@ From level 8 there is the Jingle Boom 🔔 (T for Pip, ; for Pom): a ring of bel
 
 Playing again keeps your levels, so the baddies grow too: more of them, more health, harder hits, and more stars. It depends on how far
 you are above the usual level for the floor, so the first time through is not changed. The numbers are in `game/js/stronger.js`.
+Every level takes longer than the one before. On replays each floor also has a surprise, such as giant or tiny baddies
+(`game/js/twists.js`, used by both games), and the best time for each floor is kept.
+
+Magic and new weapons start on the second game: the chests on floors 1, 3 and 5 hold three new things each time (`AGAIN_GIFTS` in `config.js`),
+from a wand and Magic Missile up to Time Stop. Spells (`spells.js`) use mana, the purple bar. C (Pip) or O (Pom) does a spell, X or I
+picks the next one. The wardrobe changes your weapon. There are new costumes on replays too, and in the secret floors.
 
 **Spoiler:** there are three secret floors, called the Tanglewood. The way in is on floor 4, in the room to the left of the
 start. Clear that room, then look at the top wall for a purple crack that flickers between two trees, and press USE.
@@ -47,6 +53,9 @@ A game can have many levels, and a level many rooms. 💾 Save asks for the name
 order of the levels, and starts new ones. "All levels" plays them one after another, and the elves keep what they won.
 "Save to file" saves one design, or in "My games" the whole game; a level takes its monsters and its boss with it. 📂 opens a file,
 here or on another device.
+
+A game has up to 12 heroes. 👥 "Who plays?" (`team.js`) picks the two who play, their costumes, and who is in charge: a player or code.
+Heroes can have spells and mana. Every baddie and boss from the main game can be put in a level too, just as it is.
 
 Elves, monsters and bosses can run on code: the 🧩 Code page snaps blocks together by tapping (`brain.js` is the blocks and what
 they do, `coder.js` is how they look, `help.js` is the words behind ❓, and

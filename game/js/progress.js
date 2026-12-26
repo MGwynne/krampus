@@ -11,7 +11,7 @@ export const hero = () => { try { const h = JSON.parse(read('krampus-hero')); re
 export const keepHero = (stats, difficulty) => { if (stats.level >= (hero()?.stats.level || 0)) write('krampus-hero', JSON.stringify({ stats, difficulty })); };
 
 // The trophy is the best Extreme time in seconds (0 = not won yet). With it, the elf wears a golden hat.
-const TIMES = { extreme: 'krampus-trophy', rush: 'krampus-rush' };
+const TIMES = { extreme: 'krampus-trophy', rush: 'krampus-rush', easy: 'krampus-time-easy', normal: 'krampus-time-normal', hard: 'krampus-time-hard' };
 export const bestTime = mode => Math.max(0, Number(read(TIMES[mode])) || 0);
 export const trophy = () => bestTime('extreme');
 export const saveTime = (mode, seconds) => { const old = bestTime(mode), time = Math.max(1, Math.round(seconds)), best = !old || time < old; if (best) write(TIMES[mode], String(time)); return { first: !old, best }; };

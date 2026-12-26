@@ -11,12 +11,15 @@ import { popUp } from './dark.js';
 import { sfx } from './audio.js';
 
 // The numbers an elf starts with, from its design.
-export const heroStats = d => ({ ...newStats(), design: d, health: d.health, maxHealth: d.health, sword: d.strength, tough: d.tough, item: d.item, friend: d.friend === 'yes' ? 1 : 0, outfit: d.gift, outfits: [d.gift] });
+export const heroStats = d => ({ ...newStats(), design: d, health: d.health, maxHealth: d.health, sword: d.strength, tough: d.tough, item: d.item, friend: d.friend === 'yes' ? 1 : 0, outfit: d.gift, outfits: [d.gift], spells: [...(d.spells || [])], spell: d.spells?.[0] || null, mana: d.mana ?? 100 });
+
+// What the last hero won (levels, cards, items) goes on top of the numbers of the next one.
+export const keepStats = (d, old) => { const n = heroStats(d), was = heroStats(old.design), out = { ...old, design: d, outfit: n.outfit, outfits: n.outfits, item: old.item === was.item ? n.item : old.item }; for (const k of ['maxHealth', 'sword', 'tough', 'friend', 'mana']) out[k] = n[k] + old[k] - was[k]; out.spells = [...new Set([...n.spells, ...(old.spells || []).filter(k => !was.spells.includes(k))])]; out.spell = out.spells.includes(old.spell) ? old.spell : out.spells[0] || null; return JSON.parse(JSON.stringify(out)); };
 
 export function useWeapon(player) {
-  const { game, s } = player, d = s.design, w = WEAPONS[d.weapon], m = MADE_OF[d.made], color = weaponColor(d);
+  const { game, s } = player, d = player.arms, w = WEAPONS[d.weapon], m = MADE_OF[d.made], color = weaponColor(d);
   if (w.throws && game.items.rangs.some(b => b.player === player && b.weapon)) return;                 // wait until it comes back
-  const damage = s.sword * w.damage * (m.damage || 1) * (d.power === 'none' ? 1.15 : 1), wide = (w.radius || 1) * (m.radius || 1), reach = m.reach || 1, hit = e => magic(player, e, damage);
+  const damage = s.sword * player.might * w.damage * (m.damage || 1) * (d.power === 'none' ? 1.15 : 1), wide = (w.radius || 1) * (m.radius || 1), reach = m.reach || 1, hit = e => magic(player, e, damage);
   player.swingWait = PLAYER.swordWait * w.wait * (m.wait || 1); player.swing = 0.2; player.flip = !player.flip; sfx('swing');
   if (w.shoots) { const n = w.fan || 1; for (let i = 0; i < n; i++) game.items.shoot({ from: player, angle: player.angle + (i - (n - 1) / 2) * 0.32, speed: 9, model: w.shoots, damage, friendly: true, size: 0.75 * (m.radius || 1), life: 0.75 * reach, hit }); sfx('throw'); return; }
   if (w.throws) { game.items.boomerang(player, { reach: w.throws * reach, speed: 10, damage, weapon: true, size: m.radius || 1, hit }); sfx('throw'); return; }
@@ -28,7 +31,7 @@ export function useWeapon(player) {
 }
 
 function magic(player, e, damage) {
-  const { game } = player, power = player.s.design.power, now = game.clock, alive = e.state !== 'dying' && !e.invincible;
+  const { game } = player, { power } = player.arms, now = game.clock, alive = e.state !== 'dying' && !e.invincible;
   if (power === 'hug') { player.hugs = (player.hugs || 0) + damage * 0.12; if (player.hugs >= 1) { player.heal(Math.floor(player.hugs)); player.hugs %= 1; } }
   if (power === 'boom' && (player.booms = (player.booms || 0) + 1) % 3 === 0) { game.fx.explosion(e.x, e.z, 1.7, [0xff5fa8, 0xffc93c, 0xffffff]); sfx('boom'); for (const q of [...game.enemies]) if (q.state !== 'dying' && q !== e && dist(q, e) < 1.7 + q.radius) q.hurt(damage * 0.8, 'item', e.x, e.z, 8); if (alive) e.hurt(damage * 0.8, 'item', player.x, player.z, 8); }
   if (power === 'zap') { const next = game.enemies.filter(q => q !== e && q.room === e.room && q.state !== 'dying' && dist(q, e) < 4).sort((a, b) => dist(a, e) - dist(b, e))[0]; if (next) { for (let i = 0; i <= 6; i++) game.fx.burst(e.x + (next.x - e.x) * i / 6, 0.8, e.z + (next.z - e.z) * i / 6, { n: 2, colors: [0xffe14a, 0xffffff], speed: 1.5, up: 1 }); next.hurt(damage * 0.5, 'item', e.x, e.z, 3); } }

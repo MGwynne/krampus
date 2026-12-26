@@ -17,6 +17,8 @@ export function newStats() {        // everything that is saved between floors
   return { maxHealth: PLAYER.maxHealth, health: PLAYER.maxHealth, swordDamage: PLAYER.swordDamage, magic: 1, itemSpeed: 1, tough: 0, xp: 0, level: 1, item: null, defeated: 0, time: 0, reindeer: [], secret: null };
 }
 
+// After the list, every level takes a bit longer than the one before.
+const xpAt = level => { const k = level - XP_LEVELS.length; return XP_LEVELS[level - 1] ?? XP_LEVELS.at(-1) + k * 550 + k * k * 30; };
 export class Player {
   constructor(game, stats) {
     this.game = game; this.s = stats;
@@ -47,8 +49,8 @@ export class Player {
     for (const e of [...game.enemies]) e.hurt(SANTA.arrive, 'magic', this.x, this.z);
   }
   get front() { return { x: Math.sin(this.angle), z: Math.cos(this.angle) }; }
-  get nextLevelXp() { return XP_LEVELS[this.s.level - 1] ?? XP_LEVELS.at(-1) + (this.s.level - XP_LEVELS.length) * 600; }
-  get lastLevelXp() { return this.s.level > 1 ? XP_LEVELS[this.s.level - 2] ?? this.nextLevelXp - 600 : 0; }
+  get nextLevelXp() { return xpAt(this.s.level); }
+  get lastLevelXp() { return this.s.level > 1 ? xpAt(this.s.level - 1) : 0; }
 
   update(dt) {
     const { input, room } = this.game;
@@ -65,8 +67,8 @@ export class Player {
     const { hazards } = this.game, icy = hazards?.slippery(this.x, this.z);
     if (icy) this.slide(dir, dt);
     else if (dir) {
-      const [dx, dz, angle] = dir, step = PLAYER.speed * (hazards?.grip(this.x, this.z) ?? 1) * dt;
-      this.angle = angle; this.slideX = dx * PLAYER.speed; this.slideZ = dz * PLAYER.speed;
+      const [dx, dz, angle] = dir, step = this.pace * (hazards?.grip(this.x, this.z) ?? 1) * dt;
+      this.angle = angle; this.slideX = dx * this.pace; this.slideZ = dz * this.pace;
       if (room.move(this, dx * step, dz * step) && !view.first) this.slipRoundCorner(dx, dz, step);
     } else this.slideX = this.slideZ = 0;
     // a small shove after being hit
@@ -87,10 +89,11 @@ export class Player {
     this.animate(dt);
   }
 
+  get pace() { return PLAYER.speed * (this.game.twist?.fast || 1); }
   // On ice (Extreme only) you keep the speed you had, and only slowly get the speed you want.
   slide(dir, dt) {
     const [dx, dz, angle] = dir || [0, 0, this.angle], k = Math.min(1, HAZARDS.iceGrip * dt), { room } = this.game;
-    this.angle = angle; this.slideX += (dx * PLAYER.speed - this.slideX) * k; this.slideZ += (dz * PLAYER.speed - this.slideZ) * k;
+    this.angle = angle; this.slideX += (dx * this.pace - this.slideX) * k; this.slideZ += (dz * this.pace - this.slideZ) * k;
     if (room.move(this, this.slideX * dt, 0)) this.slideX = 0;
     if (room.move(this, 0, this.slideZ * dt)) this.slideZ = 0;
   }
@@ -113,7 +116,7 @@ export class Player {
     this.game.fx.slash(this.x, this.z, this.angle, this.flip);
     // Everything touching the hit circle in front of the elf takes damage.
     for (const e of [...this.game.enemies]) {
-      if (Math.hypot(e.x - hx, e.z - hz) < radius + e.radius) e.hurt(this.s.swordDamage * (holy ? SANTA.damage : 1), 'sword', this.x, this.z);
+      if (Math.hypot(e.x - hx, e.z - hz) < radius + e.radius) e.hurt(this.s.swordDamage * (holy ? SANTA.damage : 1) * (this.game.twist?.strong || 1), 'sword', this.x, this.z);
     }
     for (const t of this.game.things) if (t.onSword && Math.hypot(t.x - hx, t.z - hz) < PLAYER.swingRadius + 0.4) t.onSword();
   }

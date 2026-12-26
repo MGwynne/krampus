@@ -24,12 +24,13 @@ export const HEROES = [
   { name: 'Pom', color: 0x2f8bff, css: '#5ab0ff' },
 ];
 
-// XP needed for each level-up: 100, 250, 400, 550... and from level 20 each one takes longer.
-export const xpFor = level => 100 + 150 * (level - 1) + 25 * Math.max(0, level - 20) ** 2;
+// All the XP you need for each level-up. Up to level 9 each one takes 150 more. After that every level takes longer than
+// the one before (162 for level 11, about 380 for level 20, 1040 for level 30), so playing again never gets faster and faster.
+export const xpFor = level => 100 + 150 * (level - 1) + 12 * Math.max(0, level - 9) ** 2 + 25 * Math.max(0, level - 20) ** 2;
 
 // The usual level on each floor, the first time you play. Play again with a higher level, and the baddies are stronger too:
 // see growth() in game/js/stronger.js. On a floor you have never finished you may be a few levels ahead before that starts.
-export const USUAL = [1, 2, 4, 6, 9, 12, 15, 19], SPARE = 5;
+export const USUAL = [1, 2, 4, 6, 9, 11, 14, 17], SPARE = 5;
 
 export const ITEMS = {
   snowball: { name: 'Magic Snowball', text: 'Throw it at them!', icon: '❄️', wait: 3, damage: 22 },
@@ -43,25 +44,55 @@ export const ITEMS = {
 // The snowman who comes to help. You learn it from a level-up card (from level 3), or from The Snowman's chest.
 export const FRIEND = { fromLevel: 3, time: 10, wait: 22, throwEvery: 1.1, damage: 8, better: 4, range: 8, speed: 3.6, most: 3 };
 
+// Magic. You start to find it when you play again: see AGAIN_GIFTS. damage = times your own strength.
+export const MANA = { back: 4.5, level: 5 };                                    // mana that comes back every second, and how much more you can hold for each level
+export const SPELLS = {
+  missile: { name: 'Magic Missile', text: 'It finds the nearest baddie', icon: '✨', mana: 12, damage: 1.5, reach: 8, color: 0xb48cff },
+  ice: { name: 'Ice Ring', text: 'Freezes everybody round you', icon: '❄️', mana: 32, damage: 0.4, reach: 3.2, time: 3, color: 0x9fe8ff },
+  sleep: { name: 'Sleepy Song', text: 'They sleep until you hit them', icon: '😴', mana: 35, reach: 4.5, time: 6, color: 0x8a7bff },
+  fire: { name: 'Fireball', text: 'Flies, then BOOM', icon: '🔥', mana: 30, damage: 2.2, reach: 1.9, color: 0xff7a2c },
+  bolt: { name: 'Chain Lightning', text: 'Jumps to five baddies', icon: '⚡', mana: 45, damage: 2, reach: 6, most: 5, color: 0xffe14a },
+  time: { name: 'Time Stop', text: 'Every baddie stands still, even a boss', icon: '⏳', mana: 80, time: 5, color: 0xfff1a8 },
+};
+// In the chests of floors 1, 3 and 5, a bit more each time you play again.
+export const AGAIN_GIFTS = ['weapon:wand', 'spell:missile', 'spell:ice', 'weapon:boomerang', 'spell:sleep', 'spell:fire', 'weapon:staff', 'spell:bolt', 'spell:time'];
+
 export const UPGRADES = {
   heart: { name: 'Bigger Heart', text: 'More health', icon: '❤️', use: s => { s.maxHealth += 20; s.health += 20; } },
   sword: { name: 'Sharper Candy Cane', text: 'Hit harder', icon: '🍭', use: s => { s.sword += 3; } },
   magic: { name: 'Magical Power', text: 'Stronger special items', icon: '✨', use: s => { s.power *= 1.2; } },
   quick: { name: 'Quick Recovery', text: 'Special items come back sooner', icon: '⏱️', use: s => { s.wait *= 0.85; } },
   tough: { name: 'Tough Elf', text: 'Get hurt less', icon: '🛡️', use: s => { s.tough += 1; } },
+  mana: { name: 'Deeper Magic', text: 'More mana for your spells', icon: '🔮', use: s => { s.mana += 25; } },
   friend: { name: 'Snowman Friend', text: 'He throws snowballs for you!', icon: '⛄', use: s => { s.friend = Math.min(FRIEND.most, (s.friend || 0) + 1); } },
 };
 
 export const OUTFITS = {
   plain: { name: 'Adventurer', text: 'Your first outfit', icon: '🧝' },
   explorer: { name: 'Snow Explorer', text: 'Snow hurts half as much. Less slipping!', icon: '🧣' },
-  master: { name: 'Master Elf', text: 'Your sword hits harder', icon: '🎩' },
+  master: { name: 'Master Elf', text: 'Your sword hits harder', icon: '🎩', sword: 1.2 },
   reindeer: { name: 'Reindeer Rider', text: 'Press USE to dash and bump!', icon: '🦌', dashTime: 0.28, dashSpeed: 14, wait: 3 },
   snowman: { name: 'Snowman Suit', text: 'Freezes baddies who hurt you', icon: '⛄', range: 3.2, time: 2.5, wait: 7 },
   ginger: { name: 'Gingerbread Armour', text: 'More health, less ouch', icon: '🍪', health: 20, tough: 1 },
   guardian: { name: 'Christmas Guardian', text: 'A gold shield stops one hit', icon: '👑', wait: 10 },
+  // Only in the golden chests when you play again
+  toy: { name: 'Toy Soldier', text: 'Your sword reaches further', icon: '💂', reach: 1.25 },
+  pirate: { name: 'Candy Pirate', text: 'More stars from everybody', icon: '🏴‍☠️', xp: 1.25 },
+  clock: { name: 'Clockwork Elf', text: 'Your special item is ready sooner', icon: '⚙️', itemWait: 0.7 },
+  frost: { name: 'Frost Royal', text: 'Every fourth hit freezes', icon: '❄️', every: 4, time: 1.4 },
+  dragon: { name: 'Candy Dragon', text: 'Every third swing is fire!', icon: '🐲', every: 3, damage: 1.6 },
+  unicorn: { name: 'Rainbow Unicorn', text: 'Hearts help you much more', icon: '🦄', heal: 1.6 },
+  // Only on the dark floors
+  lantern: { name: 'Lantern Keeper', text: 'A big light in the dark', icon: '🏮', light: 13 },
+  mushroom: { name: 'Mushroom Hat', text: 'You slowly get better by yourself', icon: '🍄', every: 3 },
+  bramble: { name: 'Bramble Knight', text: 'Ouch! Your thorns prick whoever hurts you', icon: '🌵', damage: 10, range: 1.6 },
+  moth: { name: 'Moon Moth', text: 'You are faster', icon: '🦋', speed: 1.15 },
+  owl: { name: 'Night Owl', text: 'Nobody can make you dizzy', icon: '🦉' },
+  krampus: { name: 'Krampus Suit', text: 'Your sword hits much harder', icon: '😈', sword: 1.35 },
 };
 export const OUTFIT_ORDER = ['explorer', 'master', 'reindeer', 'snowman', 'ginger', 'guardian'];
+export const AGAIN_ORDER = ['toy', 'pirate', 'clock', 'frost', 'dragon', 'unicorn'];           // in the same chests as the ones above, after you have won
+export const DARK_ORDER = ['lantern', 'mushroom', 'bramble', 'moth', 'owl', 'krampus'];
 
 // brain: swing = walk up and hit, lob = throw something that lands on a marked spot,
 //        shoot = throw in a straight line, spin = hit everything close by, pounce = jump onto a marked spot.

@@ -360,7 +360,7 @@ export const FLOORS = [
   // ---------------------------------------------- the Tanglewood (secret) ---
   // Only reached through the dark door on floor 4. "dark" turns on the vines, the lanterns and the tendrils.
   {
-    name: 'The Tanglewood', theme: 'tangle', dark: true, boss: 'gnarlwick', bossLine: 'Half tree, half grump!', puzzlePrize: 'items', gift: 'shield',
+    name: 'The Tanglewood', theme: 'tangle', dark: true, boss: 'gnarlwick', bossLine: 'Half tree, half grump!', bossPrize: 'mushroom', puzzlePrize: 'lantern', gift: 'shield',
     minions: { a: 'thornpup' },
     intro: 'It is dark here, and the vines are moving. Stay close to your lantern!',
     puzzle: { type: 'stars', goal: 'Find the three sleeping stars', done: 'Light! The vines let go of the door!' },
@@ -417,7 +417,7 @@ export const FLOORS = [
     doors: [['start', 'e', 'path'], ['path', 's', 'hollow'], ['hollow', 'e', 'boss', 'lock']],
   },
   {
-    name: 'The Deep Tangle', theme: 'deep', dark: true, boss: 'mamaBramble', bossLine: 'You woke up the puppies\' mum!', puzzlePrize: 'items', gift: 'treesword',
+    name: 'The Deep Tangle', theme: 'deep', dark: true, boss: 'mamaBramble', bossLine: 'You woke up the puppies\' mum!', bossPrize: 'moth', puzzlePrize: 'bramble', gift: 'treesword',
     minions: { a: 'thornpup', b: 'thornhound', c: 'sporecap' },
     intro: 'Big hounds turn into puppies. Mind the mushrooms!',
     puzzle: { type: 'candles', goal: 'Take fire from the campfire and light the candles', open: 'Light the candles!', done: 'The dark runs away! The door is open!' },
@@ -486,7 +486,7 @@ export const FLOORS = [
     doors: [['start', 'w', 'den'], ['den', 's', 'candles'], ['candles', 'w', 'garden'], ['garden', 'n', 'boss', 'lock']],
   },
   {
-    name: 'The Whispering Hall', theme: 'whisper', dark: true, boss: 'nightwhisper', bossLine: 'It gets inside your head!', puzzlePrize: 'items', gift: 'boomerang',
+    name: 'The Whispering Hall', theme: 'whisper', dark: true, boss: 'nightwhisper', bossLine: 'It gets inside your head!', puzzlePrize: 'owl', gift: 'boomerang',
     minions: { a: 'dreamling', b: 'thornhound', c: 'sporecap' },
     intro: 'Moonbeams make you dizzy: left is right, and up is down!',
     puzzle: { type: 'order', goal: 'Press the drums in the same order as the sign', done: 'Boom! Even the dark can hear it!' },

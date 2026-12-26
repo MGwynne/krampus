@@ -16,7 +16,8 @@ import { angleTo, dist, inside, turnTo } from '../../game/js/actor.js';
 import { hasJingle } from '../../game/js/stronger.js';
 
 import { sfx } from './audio.js';
-import { ITEMS } from './config.js';
+import { ITEMS, SPELLS } from './config.js';
+import { canCast, cast } from './spells.js';
 
 const HERO = ['hero'], OTHERS = ['monster', 'boss'];
 // c = the questions, t = who to go for, e = what starts a "when". who = who can use it (everybody, if it does not say).
@@ -24,6 +25,7 @@ export const ASK = {
   foe: { hero: 'a monster is here', other: 'an elf is here' }, low: { text: 'my health is under 30%' }, half: { text: 'my health is under 50%' }, close: { text: 'my target is close' }, far: { text: 'my target is far away' },
   three: { text: 'my target is within 3 steps' }, five: { text: 'my target is within 5 steps' }, reach: { text: 'my attack can reach my target' }, throws: { text: 'my next attack is a throw', who: ['monster'] }, angry: { text: 'I am angry', who: ['boss'] },
   foehalf: { text: "my target's health is under 50%" }, foelow: { text: "my target's health is under 30%" },
+  still: { text: 'my target is frozen or asleep', who: HERO }, stopped: { text: 'time is stopped', who: HERO },
   hearts: { text: 'a heart is on the floor here', who: HERO }, loot: { text: 'an item is on the floor here', who: HERO }, chest: { text: 'a chest is here', who: HERO },
   red: { text: 'I am standing in red', who: HERO }, item: { text: 'my special item is ready', who: HERO }, boss: { text: 'the boss is here', who: HERO }, friend: { text: 'my friend is down', who: HERO }, luck: { text: '🎲 1 time in 2' },
 };
@@ -32,11 +34,12 @@ const START = { hurt: { text: 'I get hurt' }, half: { text: 'my health drops und
 const plain = L => Object.fromEntries(L.map(([k, text]) => [k, { text }]));
 const num = (def, quick, by = 1) => ({ num: true, def, quick, by }), STEPS = num(3, [1, 2, 3, 5, 10]), TURN = num(90, [45, 60, 90, 120, 180], 15), VALUE = num(1, [0, 1, 2, 5, 10, 100]);
 // Things it can see that are numbers.
-export const SEE = { health: { text: 'my health %' }, foe: { text: "my target's health %" }, far: { text: 'steps to my target' }, count: { text: 'enemies here' }, secs: { text: 'seconds so far' }, x: { text: 'my x' }, y: { text: 'my y' }, head: { text: 'my direction' }, level: { text: 'my level', who: HERO }, itemwait: { text: 'seconds until my item is ready', who: HERO }, loot: { text: 'items on the floor here', who: HERO }, hearts: { text: 'hearts on the floor here', who: HERO }, mate: { text: "my friend's health %", who: HERO } };
+export const SEE = { health: { text: 'my health %' }, foe: { text: "my target's health %" }, far: { text: 'steps to my target' }, count: { text: 'enemies here' }, secs: { text: 'seconds so far' }, x: { text: 'my x' }, y: { text: 'my y' }, head: { text: 'my direction' }, level: { text: 'my level', who: HERO }, mana: { text: 'my mana', who: HERO }, itemwait: { text: 'seconds until my item is ready', who: HERO }, loot: { text: 'items on the floor here', who: HERO }, hearts: { text: 'hearts on the floor here', who: HERO }, mate: { text: "my friend's health %", who: HERO } };
 export const SUMS = { '+': '+', '-': '−', '*': '×', '/': '÷' }, COMPARE = { '>': '>', '<': '<', '=': '=' };
 export const MODES = plain([['green', '🟢 green'], ['red', '🔴 red'], ['blue', '🔵 blue'], ['yellow', '🟡 yellow']]), SAVED = plain([['star', '⭐'], ['heart', '❤️'], ['bell', '🔔']]);
 const CALLS = plain([['attack', 'Attack!'], ['run', 'Run!'], ['come', 'Come here!'], ['now', 'Now!']]), PLACES = plain([['a', '🅰️'], ['b', '🅱️']]);
 const THINGS = Object.fromEntries(Object.entries(ITEMS).map(([k, o]) => [k, { text: `${o.icon} ${o.name}` }]));
+export const SPELL = Object.fromEntries(Object.entries(SPELLS).map(([k, o]) => [k, { text: `${o.icon} ${o.name}` }]));
 export const HAS = { none: { text: 'nothing' }, ...THINGS };
 export const BLOCKS = {
   forever: { icon: '🔁', text: ['forever'], kind: 'hat', holds: true },
@@ -51,6 +54,7 @@ export const BLOCKS = {
   keep: { icon: '↔️', text: ['keep my distance'], kind: 'big' },
   safe: { icon: '🛟', text: ['stay safe'], kind: 'big', who: HERO },
   magic: { icon: '🪄', text: ['use my item when it helps'], kind: 'big', who: HERO },
+  wizard: { icon: '🧙', text: ['use magic when it helps'], kind: 'big', who: HERO },
   things: { icon: '🎒', text: ['look after my items'], kind: 'big', who: HERO },
   mate: { icon: '🤗', text: ['look after my friend'], kind: 'big', who: HERO },
   follow: { icon: '🧑‍🤝‍🧑', text: ['stay near my friend'], kind: 'big', who: HERO },
@@ -66,6 +70,7 @@ export const BLOCKS = {
   attack: { icon: '⚔️', text: ['attack'], kind: 'fight', who: HERO },
   hit: { icon: '⚔️', text: ['attack with', 'a'], of: { a: 'attacks' }, kind: 'fight', who: OTHERS },
   item: { icon: '✨', text: ['use my special item'], kind: 'fight', who: HERO },
+  cast: { icon: '🔮', text: ['magic', 's'], of: { s: SPELL }, kind: 'fight', who: HERO },
   pickup: { icon: '🫳', text: ['pick up', 'i'], of: { i: { any: { text: 'any item' }, ...THINGS } }, kind: 'fight', who: HERO },
   chest: { icon: '🧰', text: ['open the nearest chest'], kind: 'fight', who: HERO },
   putdown: { icon: '🫴', text: ['put my item down'], kind: 'fight', who: HERO },
@@ -129,7 +134,7 @@ export function cleanNum(v, who, or = 0, deep = 0) {
 export function cleanTest(v, who, deep = 0) {
   if (typeof v === 'string') return Object.hasOwn(ASK, v) && allowed(ASK[v], who.kind) ? v : 'foe'; if (!v || deep > 3) return 'foe'; const t = q => cleanTest(q, who, deep + 1);
   if (v.c === 'cmp' && Object.hasOwn(COMPARE, v.o)) return { c: 'cmp', o: v.o, a: cleanNum(v.a, who, 1, 1), b: cleanNum(v.b, who, 1, 1) }; if (v.c === 'and' || v.c === 'or') return { c: v.c, a: t(v.a), b: t(v.b) }; if (v.c === 'not') return { c: 'not', a: t(v.a) };
-  if (v.c === 'mode' && Object.hasOwn(MODES, v.m)) return { c: 'mode', m: v.m }; if (v.c === 'has' && Object.hasOwn(HAS, v.i) && who.kind !== 'monster' && who.kind !== 'boss') return { c: 'has', i: v.i }; if (v.c === 'is' && Object.hasOwn(SAVED, v.s)) return { c: 'is', s: v.s }; return 'foe';
+  if (v.c === 'mode' && Object.hasOwn(MODES, v.m)) return { c: 'mode', m: v.m }; if (v.c === 'can' && Object.hasOwn(SPELL, v.s) && who.kind !== 'monster' && who.kind !== 'boss') return { c: 'can', s: v.s }; if (v.c === 'has' && Object.hasOwn(HAS, v.i) && who.kind !== 'monster' && who.kind !== 'boss') return { c: 'has', i: v.i }; if (v.c === 'is' && Object.hasOwn(SAVED, v.s)) return { c: 'is', s: v.s }; return 'foe';
 }
 // Leave out everything that does not exist, does not fit, or is too much.
 export function cleanList(L, who, deep = 0) {
@@ -153,10 +158,12 @@ export const canAdd = (does, deep, more = []) => { let n = 0; const size = L => 
 const B = (b, more = {}) => ({ b, ...more }), If = (c, L, or) => (or ? B('ifelse', { c, in: L, or }) : B('if', { c, in: L })), times = (n, ...L) => B('repeat', { n, in: L }), near = B('target', { t: 'near' }), walk = B('walk'), run = B('run'), hit = (a = 'any') => B('hit', { a }), WALK = times(5, walk);
 const box = (t, L) => B('group', { t, in: L, shut: true });
 const KEEP = [If('three', [run], [If('five', [B('look')], [walk])])];
+const spell = (s, when) => If({ c: 'can', s }, [If(when, [B('cast', { s })])]);
 export const PARTS = {
   hero: {
     safe: [If('red', [B('dodge')]), If('low', [If('hearts', [B('fetch')], [If('close', [times(3, run)])])])],
     magic: [If('item', [If({ c: 'has', i: 'heart' }, [If('half', [B('item')])], [If('five', [B('item')])])])],
+    wizard: [spell('time', 'boss'), spell('sleep', { c: 'cmp', o: '>', a: { n: 'see', k: 'count' }, b: 3 }), spell('ice', 'three'), spell('fire', 'five'), spell('missile', 'five')],
     things: [If({ c: 'has', i: 'none' }, [B('pickup', { i: 'any' })]), B('fetch'), B('chest')],
     mate: [If('friend', [B('help')])],
     fight: [walk, If('reach', [B('attack')])], hitrun: [If('reach', [B('attack'), times(3, run)], [walk])], keep: KEEP },
@@ -174,9 +181,9 @@ export const READY = {
   hero: {
     '🦁 Brave': [B('forever', { in: [If('foe', [near, B('fight')], [B('explore')])] })],
     '🦊 Clever': [B('forever', { in: [If('foe', [If('red', [B('dodge')]), near, B('fight'), If('item', [B('item')])], [B('fetch'), B('explore')])] }), B('when', { e: 'half', in: [B('say', { w: 'help' }), times(5, run)] })],
-'🤝 Helper': [B('forever', { in: [B('safe'), B('mate'), If('foe', [near, B('fight'), B('magic')], [B('things'), B('follow')])] })],
+'🤝 Helper': [B('forever', { in: [B('safe'), B('mate'), If('foe', [near, B('fight'), B('magic'), B('wizard')], [B('things'), B('follow')])] })],
     // The same elf again, with everything opened up and sorted into folders.
-    '📖 Helper, all of it': [B('forever', { in: [box('Stay safe', PARTS.hero.safe), box('Help my friend', PARTS.hero.mate), box('Fight', [If('foe', [near, ...PARTS.hero.fight, box('Use my item', PARTS.hero.magic)])]), box('When it is quiet', [If({ c: 'not', a: 'foe' }, [...PARTS.hero.things, B('follow')])])] })],
+    '📖 Helper, all of it': [B('forever', { in: [box('Stay safe', PARTS.hero.safe), box('Help my friend', PARTS.hero.mate), box('Fight', [If('foe', [near, ...PARTS.hero.fight, box('Use my item', PARTS.hero.magic), box('Do magic', PARTS.hero.wizard)])]), box('When it is quiet', [If({ c: 'not', a: 'foe' }, [...PARTS.hero.things, B('follow')])])] })],
   },
   monster: { '💂 Guard': [B('forever', { in: [B('forward', { n: 3 }), B('right', { n: 90 }), If('five', [B('say', { w: 'grr' }), B('setmode', { m: 'red' })])] }), B('mode', { m: 'red', in: [near, B('fight'), If('far', [B('setmode', { m: 'green' })])] })],
     '🐭 Scaredy': [B('forever', { in: [near, If('close', [run], [hit(), walk])] }), B('when', { e: 'hurt', in: [B('say', { w: 'help' }), times(3, run)] })] },
@@ -249,20 +256,20 @@ export class Brain {
     if (typeof v !== 'object' || !v) return Number(v) || 0; const { host, game } = this, t = v.n === 'see' && ['foe', 'far'].includes(v.k) ? this.aimed : null, life = q => Math.round(100 * (q.hp ?? q.s.health) / (q.maxHp ?? q.maxHealth)); let r = 0;
     if (v.n === 'var') r = this.box(v.k)[v.k] || 0; if (v.n === 'arg') r = this.arg; if (v.n === 'rnd') { const a = this.num(v.a), b = this.num(v.b); r = Math.floor(Math.min(a, b) + Math.random() * (Math.abs(a - b) + 1)); }
     if (v.n === 'math') { const a = this.num(v.a), b = this.num(v.b); r = { '+': a + b, '-': a - b, '*': a * b, '/': b ? a / b : 0 }[v.o]; }
-    if (v.n === 'see') r = { health: () => life(host), foe: () => (t ? life(t) : 0), far: () => (t ? dist(t, host) : 99), count: () => this.foes.length, secs: () => game.clock - (game.began || 0), x: () => host.x - host.room.x, y: () => host.room.z - host.z, head: () => (((Math.PI - host.angle) * 180 / Math.PI) % 360 + 360) % 360, level: () => host.s?.level || 0, itemwait: () => Math.max(0, host.itemWait || 0), loot: () => this.lying('item').length, hearts: () => this.lying('heart').length, mate: () => (host.mate ? life(host.mate) : 0) }[v.k]();
+    if (v.n === 'see') r = { health: () => life(host), foe: () => (t ? life(t) : 0), far: () => (t ? dist(t, host) : 99), count: () => this.foes.length, secs: () => game.clock - (game.began || 0), x: () => host.x - host.room.x, y: () => host.room.z - host.z, head: () => (((Math.PI - host.angle) * 180 / Math.PI) % 360 + 360) % 360, level: () => host.s?.level || 0, mana: () => Math.floor(host.mana || 0), itemwait: () => Math.max(0, host.itemWait || 0), loot: () => this.lying('item').length, hearts: () => this.lying('heart').length, mate: () => (host.mate ? life(host.mate) : 0) }[v.k]();
     return Number.isFinite(r) ? Math.max(-9999, Math.min(9999, Math.round(r * 100) / 100)) : 0;
   }
   test(c) {
     if (typeof c === 'string') return this.ask(c); if (c.c === 'cmp') { const a = this.num(c.a), b = this.num(c.b); return c.o === '>' ? a > b : c.o === '<' ? a < b : Math.abs(a - b) < 0.05; }
-    return c.c === 'and' ? this.test(c.a) && this.test(c.b) : c.c === 'or' ? this.test(c.a) || this.test(c.b) : c.c === 'not' ? !this.test(c.a) : c.c === 'mode' ? this.mode === c.m : c.c === 'has' ? this.kind === 'hero' && (this.host.s.item || 'none') === c.i : !!this.aimed && this.aimed === this.saved[c.s];
+    return c.c === 'and' ? this.test(c.a) && this.test(c.b) : c.c === 'or' ? this.test(c.a) || this.test(c.b) : c.c === 'not' ? !this.test(c.a) : c.c === 'mode' ? this.mode === c.m : c.c === 'can' ? this.kind === 'hero' && canCast(this.host, c.s) : c.c === 'has' ? this.kind === 'hero' && (this.host.s.item || 'none') === c.i : !!this.aimed && this.aimed === this.saved[c.s];
   }
   get chests() { return this.game.things.filter(t => t.chest && !t.gone && t.room === this.host.room); }
   // What is on the floor in this room, for me?
   lying(...kinds) { const { game, host } = this; return game.pickups.filter(p => kinds.includes(p.kind) && game.world.roomAt(p.x, p.z) === host.room && (p.owner === undefined || p.owner === host.i)); }
   nearest(L) { return L.reduce((a, b) => (a && dist(a, this.host) <= dist(b, this.host) ? a : b), null); }
   ask(c) {
-    if (!allowed(ASK[c], this.kind)) return false; const { host } = this, t = ['close', 'far', 'three', 'five', 'reach', 'foehalf', 'foelow'].includes(c) ? this.aimed : null;
-    return { foe: () => this.foes.length > 0, low: () => this.share < 0.3, half: () => this.share < 0.5, close: () => !!t && this.gap(t) < (this.kind === 'boss' ? 2.2 : 0.95), far: () => !!t && this.gap(t) > 3.2, three: () => !!t && dist(t, host) < 2.6, five: () => !!t && dist(t, host) < 5.2, reach: () => !!t && (this.kind === 'hero' ? this.gap(t) < 0.95 : dist(t, host) <= this.far), foehalf: () => !!t && this.num({ n: 'see', k: 'foe' }) < 50, foelow: () => !!t && this.num({ n: 'see', k: 'foe' }) < 30, hearts: () => this.lying('heart').length > 0, loot: () => this.lying('item').length > 0, chest: () => this.chests.length > 0, throws: () => this.throws, angry: () => host.phase === 2, red: () => this.inRed(), item: () => !!host.s.item && host.itemWait <= 0, boss: () => !!this.boss, friend: () => !!host.mate?.down, luck: () => Math.random() < 0.5 }[c]();
+    if (!allowed(ASK[c], this.kind)) return false; const { host } = this, t = ['close', 'far', 'three', 'five', 'reach', 'foehalf', 'foelow', 'still'].includes(c) ? this.aimed : null;
+    return { foe: () => this.foes.length > 0, low: () => this.share < 0.3, half: () => this.share < 0.5, close: () => !!t && this.gap(t) < (this.kind === 'boss' ? 2.2 : 0.95), far: () => !!t && this.gap(t) > 3.2, three: () => !!t && dist(t, host) < 2.6, five: () => !!t && dist(t, host) < 5.2, reach: () => !!t && (this.kind === 'hero' ? this.gap(t) < 0.95 : dist(t, host) <= this.far), foehalf: () => !!t && this.num({ n: 'see', k: 'foe' }) < 50, foelow: () => !!t && this.num({ n: 'see', k: 'foe' }) < 30, still: () => !!t && (t.cold > 0 || t.nap > 0 || this.game.stopped > 0), stopped: () => this.game.stopped > 0, hearts: () => this.lying('heart').length > 0, loot: () => this.lying('item').length > 0, chest: () => this.chests.length > 0, throws: () => this.throws, angry: () => host.phase === 2, red: () => this.inRed(), item: () => !!host.s.item && host.itemWait <= 0, boss: () => !!this.boss, friend: () => !!host.mate?.down, luck: () => Math.random() < 0.5 }[c]();
   }
 
   // ------------------------------------------------------- what it can do ---
@@ -296,6 +303,7 @@ export class Brain {
     if (q.b === 'attack') { this.face(); for (let i = 0; i < 40 && host.swingWait > 0; i++) yield TICK; this.face(); host.attack(); yield 0.12; }
     if (q.b === 'item') { this.face(); if (host.s.item && host.itemWait <= 0 && !(host.s.item === 'heart' && host.s.health >= host.maxHealth)) game.items.use(host); yield 0.1; }
     // Already holding something? Then it swaps, and the old one stays on the floor.
+    if (q.b === 'cast') { this.face(); if (canCast(host, q.s)) cast(host, q.s); yield 0.1; }
     if (q.b === 'pickup') {
       const s = host.s, it = this.nearest(this.lying('item').filter(p => (q.i === 'any' || p.id === q.i) && p.id !== s.item)); if (!it) { yield TICK; return; }
       const way = this.to(it); for (let i = 0; i < 24 && game.pickups.includes(it) && dist(it, host) > 0.8; i++) yield* this.steps(way); if (game.pickups.includes(it) && dist(it, host) <= 0.85 && it.t > 0.5) game.collect(host, it); yield 0.1;

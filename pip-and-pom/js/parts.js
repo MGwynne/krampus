@@ -5,6 +5,7 @@
 // Add a line to a list here and it turns up in the Workshop. How the parts look is in makers.js,
 // and how they behave is in weapons.js and monsters.js. "dark" ones come from the Tanglewood.
 // ---------------------------------------------------------------------------
+import { BOSSES, MINIONS, SPELLS } from './config.js';
 export const COLORS = [0xe2273b, 0xff8a1f, 0xffc93c, 0x7ed957, 0x1f9a4c, 0x2aa39a, 0x4dc3ff, 0x2f6bff, 0x8a4fd1, 0xff7ac0, 0xffffff, 0xa9b2c2, 0x8a5a34, 0x3a3244, 0x5a1020, 0x3a2454, 0x3f4a34, 0xd9ccb0, 0x5cffd8];
 export const SKINS = [0xffd2ad, 0xe8b183, 0xb97a4e, 0x7a4a2c, 0x9fe08a, 0x8fdcff, 0xd9b8ff, 0xf6fbff, 0x8f8a9a, 0x4a3a5a];
 
@@ -115,6 +116,7 @@ export const HERO = [
   { title: 'Numbers' }, { key: 'health', label: '❤️ Health', type: 'slide', from: 10, to: 500, by: 10 }, { key: 'strength', label: '💪 Strength', type: 'slide', from: 1, to: 60 }, { key: 'speed', label: '👟 Speed', type: 'slide', from: 50, to: 200, by: 10, unit: '%' }, { key: 'tough', label: '🧱 Toughness', type: 'slide', from: 0, to: 15 },
   { title: 'Special powers' },
   { key: 'item', label: 'Special item', type: 'pick', of: { snowball: { icon: '❄️', name: 'Magic Snowball' }, heart: { icon: '💖', name: 'Heart' }, shield: { icon: '🌟', name: 'Star Shield' }, bomb: { icon: '🍬', name: 'Bomb' }, boomerang: { icon: '🪃', name: 'Boomerang' }, treesword: { icon: '🎄', name: 'Tree Sword' } } },
+  { key: 'spells', label: '🔮 Magic spells', type: 'many', of: Object.fromEntries(Object.entries(SPELLS).map(([k, o]) => [k, { icon: o.icon, name: o.name, text: `${o.text}. ${o.mana} mana` }])), least: 0, most: 6 }, { key: 'mana', label: '🔮 Mana for the spells', type: 'slide', from: 50, to: 300, by: 10 },
   { key: 'gift', label: 'Talent', type: 'pick', of: { plain: { icon: '➖', name: 'None' }, reindeer: { icon: '🦌', name: 'Dash', text: 'Press USE' }, guardian: { icon: '👑', name: 'Gold shield', text: 'Stops one hit' }, snowman: { icon: '⛄', name: 'Frosty', text: 'Freezes who hurts you' }, explorer: { icon: '🧣', name: 'Snow boots', text: 'No slipping' } } },
   { key: 'friend', label: 'Snowman friend', type: 'pick', of: { no: { icon: '➖', name: 'No' }, yes: { icon: '⛄', name: 'Yes please' } } },
 ];
@@ -141,12 +143,12 @@ export const LAYOUTS = list({ open: '⬜ Open', posts: '🔳 Rows', ring: '⭕ R
 // The things you can put in a room. They are drawn in themes.js.
 export const THINGS = list({ fir: '🎄 Fir trees', snowfir: '🌲 Snowy trees', gifts: '🎁 Presents', cane: '🍭 Candy canes', blocks: '🧸 Toy blocks', shelf: '🗄️ Toy shelves', machine: '⚙️ Machines', drum: '🥁 Drums', bunk: '🛏️ Bunk beds', target: '🎯 Targets', ice: '🧊 Ice blocks', crystal: '💎 Crystals', penguin: '🐧 Penguins', rock: '🪨 Rocks', stump: '🪵 Tree stumps', lamp: '💡 Lamps', bauble: '🔴 Giant baubles', dead: '*🪾 Dead trees', knot: '*🪢 Root knots', shroom: '*🍄 Glowing mushrooms', bramble: '*🌿 Brambles', pod: '*🥚 Creepy pods', rot: '*🪵 Rotten stumps' });
 // What can be in a treasure chest. "up" makes you stronger until the end of the level.
-export const LOOT = { hearts: ['heart', 'heart'], stars: ['star'], item: ['item'], snowball: ['item:snowball'], bomb: ['item:bomb'], boomerang: ['item:boomerang'], shield: ['item:shield'], heartitem: ['item:heart'], treesword: ['item:treesword'], friend: ['friend'], bigheart: ['up:heart'], strong: ['up:sword'], tough: ['up:tough'], feast: ['heart', 'item', 'star'] };
-const TREASURE = list({ none: '➖ Nothing', hearts: '💖 Hearts', stars: '⭐ Stars', item: '🎲 Any special item', snowball: '❄️ Magic Snowball', bomb: '🍬 Bomb', boomerang: '🪃 Boomerang', shield: '🌟 Star Shield', heartitem: '💝 Christmas Heart', treesword: '🎄 Tree Sword', friend: '⛄ Snowman friend', bigheart: '❤️ Bigger heart', strong: '💪 Stronger weapon', tough: '🧱 Tougher elf', feast: '🎉 A feast!' });
+export const LOOT = { hearts: ['heart', 'heart'], stars: ['star'], item: ['item'], snowball: ['item:snowball'], bomb: ['item:bomb'], boomerang: ['item:boomerang'], shield: ['item:shield'], heartitem: ['item:heart'], treesword: ['item:treesword'], friend: ['friend'], bigheart: ['up:heart'], strong: ['up:sword'], tough: ['up:tough'], feast: ['heart', 'item', 'star'], spell: ['spell'] };
+const TREASURE = list({ none: '➖ Nothing', hearts: '💖 Hearts', stars: '⭐ Stars', item: '🎲 Any special item', snowball: '❄️ Magic Snowball', bomb: '🍬 Bomb', boomerang: '🪃 Boomerang', shield: '🌟 Star Shield', heartitem: '💝 Christmas Heart', treesword: '🎄 Tree Sword', friend: '⛄ Snowman friend', bigheart: '❤️ Bigger heart', strong: '💪 Stronger weapon', tough: '🧱 Tougher elf', feast: '🎉 A feast!', spell: '🔮 A new spell' });
 const SPACE = [{ key: 'look', label: 'This room looks like', type: 'pick', of: { same: { icon: '🟰', name: 'The rest' }, ...THEME_LIST } }, { key: 'layout', label: 'Shape', type: 'pick', of: LAYOUTS }, { key: 'things', label: 'Things in the room (up to 5)', type: 'many', of: THINGS, least: 0, most: 5 }, { key: 'amount', label: '🌳 How many more', type: 'slide', from: 0, to: 24 }];
 export const ROOM = [...SPACE, { key: 'chest', label: 'Treasure chest, there from the start', type: 'pick', of: { ...TREASURE, trick: { icon: '😈', name: 'A trick! It bites', dark: true } } }, { key: 'prize', label: 'Prize when the room is clear', type: 'pick', of: TREASURE }], BOSS_ROOM = SPACE;
 export const ROOM_1 = { look: 'same', layout: 'open', things: [], amount: 2, chest: 'none', prize: 'hearts' };
-export const LIMITS = { monsters: 99, bosses: 99, levels: 99, rooms: 20, inRoom: 20 };
+export const LIMITS = { heroes: 12, monsters: 99, bosses: 99, levels: 99, rooms: 20, inRoom: 20 };
 
 // ------------------------------------------------------ names and surprises ---
 export const pick = L => L[Math.floor(Math.random() * L.length)];
@@ -169,13 +171,13 @@ export function clean(form, d, base) {
 export function surprise(form, d, kind) {
   const out = { ...d }; for (const f of form) { if (!f.key) continue;
     if (f.type === 'name') out[f.key] = someName(kind); if (f.type === 'pick') out[f.key] = pick(Object.keys(f.of).filter(() => true)); if (f.type === 'color') out[f.key] = pick(f.of);
-    if (f.type === 'slide') { const [a, b] = { hero: { health: [80, 220], strength: [8, 22], speed: [80, 150], tough: [0, 4] }, monster: { size: [60, 160], health: [15, 90], strength: [3, 14], speed: [2, 7] }, boss: { size: [110, 180], health: [150, 600], strength: [6, 18], speed: [3, 7] }, level: { getUps: [1, 4], amount: [0, 12] } }[kind][f.key]; out[f.key] = round(f, a + Math.random() * (b - a)); }
+    if (f.type === 'slide') { const [a, b] = { hero: { health: [80, 220], strength: [8, 22], speed: [80, 150], tough: [0, 4], mana: [80, 160] }, monster: { size: [60, 160], health: [15, 90], strength: [3, 14], speed: [2, 7] }, boss: { size: [110, 180], health: [150, 600], strength: [6, 18], speed: [3, 7] }, level: { getUps: [1, 4], amount: [0, 12] } }[kind][f.key]; out[f.key] = round(f, a + Math.random() * (b - a)); }
     if (f.type === 'many') { const n = f.least + Math.floor(Math.random() * (Math.min(f.most, kind === 'boss' ? 5 : 2) - f.least + 1)), L = Object.keys(f.of).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(q => q[1]); out[f.key] = L.slice(0, Math.max(n, kind === 'boss' ? 3 : n)); }
   } return out;
 }
 
 // ---------------------------------------------------------- to begin with ---
-export const HERO_1 = { name: 'Pip', hat: 'hood', face: 'smile', coat: 'tunic', pattern: 'buttons', back: 'cape', color: 0xff8a1f, color2: 0x1f9a4c, skin: 0xffd2ad, weapon: 'sword', made: 'candy', power: 'none', health: 100, strength: 10, speed: 100, tough: 0, item: 'snowball', gift: 'plain', friend: 'no' };
+export const HERO_1 = { name: 'Pip', hat: 'hood', face: 'smile', coat: 'tunic', pattern: 'buttons', back: 'cape', color: 0xff8a1f, color2: 0x1f9a4c, skin: 0xffd2ad, weapon: 'sword', made: 'candy', power: 'none', health: 100, strength: 10, speed: 100, tough: 0, item: 'snowball', gift: 'plain', friend: 'no', spells: [], mana: 100 };
 const BASE_LOOK = { body: 'round', head: 'none', eyes: 'two', mouth: 'smile', top: 'none', arms: 'hands', legs: 'feet', back: 'none', skin: 'plain', color: 0x7ed957, color2: 0x1f9a4c };
 export const MONSTER_1 = { ...BASE_LOOK, name: 'Monster', size: 100, health: 30, strength: 6, speed: 4, move: 'chase', attacks: ['bite'], talents: [], drops: 'some' };
 export const BOSS_1 = { ...BASE_LOOK, name: 'Boss', size: 140, health: 300, strength: 10, speed: 4, attacks: ['smash', 'stomp', 'charge'], angry: 'fast' };
@@ -196,13 +198,20 @@ export const STARTER = {
   ],
 };
 
+// The baddies and bosses from the main game. You can put them in a level as they are, but you cannot change them.
+const NAMES = { santaSwing: 'Grumpy Santa', santaThrow: 'Present Santa', elfSword: 'Sword Elf', elfBow: 'Bow Elf', elfBauble: 'Bauble Elf', splitSanta: 'Splitting Santa', miniSanta: 'Mini Santa', snowThrow: 'Snowball Snowman', snowIce: 'Icy Snowman', snowShield: 'Shield Snowman', treeBauble: 'Bauble Tree', treeStar: 'Star Tree', treeSpin: 'Spinning Tree', giftHop: 'Hopping Present', crossCard: 'Cross Card', thornpup: 'Thornpup', thornhound: 'Thornhound', sporecap: 'Sporecap', dreamling: 'Dreamling' };
+const DARK = ['thornpup', 'thornhound', 'sporecap', 'dreamling', 'gnarlwick', 'mamaBramble', 'nightwhisper', 'krampus'];
+const asIs = (L, name) => Object.entries(L).map(([id, o]) => ({ id, ready: id, dark: DARK.includes(id), name: name(id, o), health: o.hp, strength: o.damage, speed: (o.speed - 0.8) / 0.4, talents: o.splits ? ['splits'] : [], angry: o.phases === 2 ? 'yes' : 'no' }));
+export const GAME_MONSTERS = asIs(MINIONS, id => NAMES[id] || id), GAME_BOSSES = asIs(BOSSES, (id, o) => o.name);
+export const allMonsters = designs => [...designs.monsters, ...GAME_MONSTERS], allBosses = designs => [...designs.bosses, ...GAME_BOSSES];
+
 // How hard does it look? Works out how long each fight takes, and how much it would hurt.
 // 0 to 5 chillies. It is only a guess: clever playing beats any number.
 export function chillies(level, designs, players) {
   const heroes = designs.heroes.slice(0, players), dps = heroes.reduce((n, h) => { const w = WEAPONS[h.weapon], m = MADE_OF[h.made]; return n + h.strength * w.damage * (m.damage || 1) / (0.5 * w.wait * (m.wait || 1)) * 0.4 * (h.power === 'none' ? 1.15 : 1.25); }, 0), life = heroes.reduce((n, h) => n + h.health * (0.6 + h.speed / 250), 0) * (players === 1 ? 1 + level.getUps * 0.5 : 1.8), tough = heroes.reduce((n, h) => n + h.tough, 0) / players;
   const hurt = s => Math.max(1, s - tough); let pain = 0;
-  for (const r of level.rooms) { let hp = 0, hit = 0; for (const [id, n] of Object.entries(r.monsters)) { const m = designs.monsters.find(q => q.id === id); if (!m || !n) continue; hp += n * m.health * (m.talents.includes('splits') ? 1.6 : 1) * (m.talents.includes('shield') ? 1.3 : 1); hit += n ** 0.75 * hurt(m.strength) * (0.6 + m.speed / 12) * 0.13; } pain += hp / dps * hit * 0.6 - (hp ? 10 : 0); pain = Math.max(0, pain); }
-  const b = designs.bosses.find(q => q.id === level.boss); if (b) pain += b.health / dps * hurt(b.strength) * (0.6 + b.speed / 12) * 0.11 * (b.angry === 'no' ? 1 : 1.15);
+  for (const r of level.rooms) { let hp = 0, hit = 0; for (const [id, n] of Object.entries(r.monsters)) { const m = allMonsters(designs).find(q => q.id === id); if (!m || !n) continue; hp += n * m.health * (m.talents.includes('splits') ? 1.6 : 1) * (m.talents.includes('shield') ? 1.3 : 1); hit += n ** 0.75 * hurt(m.strength) * (0.6 + m.speed / 12) * 0.13; } pain += hp / dps * hit * 0.6 - (hp ? 10 : 0); pain = Math.max(0, pain); }
+  const b = allBosses(designs).find(q => q.id === level.boss); if (b) pain += b.health / dps * hurt(b.strength) * (0.6 + b.speed / 12) * 0.11 * (b.angry === 'no' ? 1 : 1.15);
   if (level.danger !== 'none') pain *= 1.2; const k = pain / life; return [0.2, 0.6, 1.2, 2.4, 4.8].filter(q => k > q).length;
 }
 export const HOW_HARD = ['Very easy', 'Easy', 'Just right', 'Hard', 'Very hard', 'Can anybody win this?'];

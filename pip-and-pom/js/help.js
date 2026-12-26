@@ -63,6 +63,8 @@ export const HELP = {
   sound: ['Plays a sound.'],
   safe: ['A whole job: gets out of the red shapes, and looks for hearts or runs when its health is low.'],
   magic: ['A whole job: uses the special item when it is ready and there is a good reason.'],
+  wizard: ['A whole job: picks a good spell, if it knows one and has the mana.'],
+  cast: ['Does a spell. Your elf must know it (Special powers) and have enough mana. Mana comes back slowly.', [B('if', { c: { c: 'can', s: 'fire' }, in: [B('cast', { s: 'fire' })] })]],
   things: ['A whole job: picks up an item if it has none, then hearts and stars, and opens chests.'],
   mate: ['A whole job: helps the other elf up when they are down.'],
   pickup: ['Walks to an item on the floor and takes it. If it already has one, it swaps.', [B('if', { c: { c: 'has', i: 'none' }, in: [B('pickup', { i: 'any' })] })]],

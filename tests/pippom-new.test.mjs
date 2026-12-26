@@ -52,7 +52,7 @@ check('clues for the dark door: a whisper on arrival, purple lights, and roots o
 });
 check('winning without finding the door says that there is one; after finding it, it does not', '&ending&players=1', async p => {
   await p.evaluate(() => { while (g.state !== 'victory') g.step(1 / 60); }); assert.match(await p.textContent('#win-secret'), /there is a secret/); assert.doesNotMatch(await p.textContent('#win-secret'), /[Ff]orest|floor 4/);
-  await p.evaluate(() => { g.found = g.darkWon = true; g.state = 'playing'; g.win(); }); assert.ok(!await p.isVisible('#win-secret'));
+  await p.evaluate(() => { g.found = g.darkWon = true; g.state = 'playing'; g.win(); }); const text = await p.textContent('#win-secret'); assert.doesNotMatch(text, /there is a secret|dark door/); assert.match(text, /Play again/);
 });
 check('the last boss: a hat for its second half, a film, then Krampus; losing starts again at Krampus', '&floor=8&players=2', async p => {
   const r = await p.evaluate(() => { const B = g.boss, r = B.room, out = [B.p.hat.visible]; for (const q of Object.values(g.world.rooms)) if (q !== r) empty(q); g.puzzle.solved = true; g.players.forEach((q, i) => { q.x = r.x + i; q.z = r.z + 3; q.safe = 99; }); step(0.5); B.hurt(B.maxHp * 0.6, 'sword', 0, 0); step(0.2); out.push(B.p.hat.visible, B.phase); step(3); g.players.forEach(q => { q.safe = 99; }); B.invincible = false; B.hurt(9999, 'sword', 0, 0); let n = 0; while (g.state !== 'ending' && n++ < 1500) { g.step(1 / 60); g.hud.menus.forEach((m, i) => { if (m) g.hud.pick(i); }); } out.push(g.state); return out; }); assert.deepEqual(r, [false, true, 2, 'ending']);
