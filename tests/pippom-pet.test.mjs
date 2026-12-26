@@ -50,6 +50,10 @@ check('Master Santa and Krampus want the cat, once, and only if you have one', '
     g.startFloor(4, '', 0, null); out.push(meet(false)[0]); g.startFloor(4, '', 0, null); out.push(meet(true)); g.startFloor(4, '', 0, null); out.push(meet(true)[0]); g.startFloor(7, 'krampus', 0, null); out.push(meet(true)[0]); return out; });
   assert.deepEqual(r, [0, [2, true], 0, 2]); for (const n of ['santa-5', 'krampus-7']) assert.ok((await p.request.get(`${BASE}/pip-and-pom/sound/${n}.wav`)).ok());
 });
+check('links to try things: a replay, the cat, magic, a level and the boss, without touching the save', '&floor=5&players=1&again&cat&magic&level=15&boss', async p => {
+  const r = await p.evaluate(() => { const said = [], toast = g.hud.toastAll; g.hud.toastAll = function (t, ...q) { said.push(t); return toast.call(this, t, ...q); }; const [s] = g.stats; step(1.5); const at = [g.won, s.level, g.pets.length, s.spells.length, s.weapons.length, g.players[0].room.id, g.boss.state]; step(4); g.players[0].gainXp(0); return [...at, s.level, said.some(t => /CUTE/.test(t)), Object.keys(localStorage).filter(k => /save/.test(k)).length]; });
+  assert.deepEqual(r, [true, 15, 1, 6, 4, 'boss', 'fight', 15, true, 0]);
+});
 if (LOOK) check('pictures of every animal and hat', '', async p => {
   await p.evaluate(async () => { const { ANIMALS, PETS, PET_1 } = await import('./js/parts.js'), hats = Object.keys(PETS.find(f => f.key === 'wears').of), necks = ['bell', 'scarf', 'lights', 'none'], colors = [0xff8a1f, 0xb97a4e, 0xd9b8ff, 0xff8a1f, 0x2f6bff, 0xb97a4e, 0x7ed957], box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;z-index:999;background:#fff;display:flex;flex-wrap:wrap;gap:6px;padding:8px';
     Object.keys(ANIMALS).forEach((animal, i) => [0, 1].forEach(k => { const im = new Image(); im.style.cssText = 'width:130px;height:130px'; im.src = W.face({ ...PET_1, animal, color: colors[i], wears: hats[(i * 2 + k + 1) % hats.length], neck: necks[(i + k) % 4] }, false, 0); box.append(im); })); document.body.append(box); }); await p.waitForTimeout(400); await shot(p, 'pet-all');

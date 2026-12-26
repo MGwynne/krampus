@@ -40,7 +40,8 @@ The clues: a whisper when floor 4 starts, fairy lights that turn purple, and dar
 
 The spec is `docs/PIP-AND-POM-SPEC.md`. Every number is in `pip-and-pom/js/config.js` and the maps are in
 `floors.js`. It borrows three.js, the fonts and a few models from `game/`, so keep the folders side by side.
-To look around without touching the save: `?floor=3`, `&players=1`, `&outfit=ginger`, `&mode=extreme`, `&friend`. The secret floors are 6, 7 and 8, and
+To look around without touching the save: `?floor=3`, `&players=1`, `&outfit=ginger`, `&mode=extreme`, `&friend`, `&again` (as if you have won before),
+`&cat`, `&magic`, `&level=15`, and `&boss` (start in the boss's room). The secret floors are 6, 7 and 8, and
 `?floor=8&stage=krampus` is the last battle. To watch only the ending film: `?ending` or `?ending&players=1`,
 `?ending=dark` for the film in the Tanglewood, and `?ending=krampus` for the last film of all.
 The voices of Master Santa and Krampus were made with `tools/make-voice.py` (espeak-ng), and are in `pip-and-pom/sound/`.
