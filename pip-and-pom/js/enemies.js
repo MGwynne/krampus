@@ -84,7 +84,7 @@ export class Enemy {
     if (this.hp <= 0) this.defeat();
   }
   freeze(seconds) { if (this.state === 'dying' || this.state === 'sleep') return; this.cold = seconds; this.cancel(); this.paint.freeze(true); this.game.fx.text(this.x, 1.9, this.z, 'Brrr!', 'ice'); }
-  doze(seconds) { if (this.state === 'dying' || this.state === 'sleep') return; this.nap = seconds; this.cancel(); this.game.fx.text(this.x, 1.9, this.z, 'Zzz...', 'ice'); }
+  doze(seconds, text = 'Zzz...') { if (this.state === 'dying' || this.state === 'sleep') return; this.nap = seconds; this.jig = text !== 'Zzz...'; this.cancel(); this.game.fx.text(this.x, 1.9, this.z, text, 'ice'); }
   slide(dt) { if (Math.hypot(this.pushX, this.pushZ) < 0.2) return; this.game.world.move(this, this.pushX * dt, this.pushZ * dt); this.pushX *= 0.84; this.pushZ *= 0.84; this.stayHome(); this.root.position.set(this.x, this.y, this.z); }
   stayHome() { const { room: r, radius: q } = this; this.x = Math.max(r.x0 - 0.5 + q, Math.min(r.x1 + 0.5 - q, this.x)); this.z = Math.max(r.z0 - 0.5 + q, Math.min(r.z1 + 0.5 - q, this.z)); }
   defeat() {
@@ -106,6 +106,7 @@ export class Enemy {
     if (this.type === 'giftHop') { if (state === 'sleep') { p.head.rotation.x = 0; p.body.rotation.x = 0; p.body.position.y = -0.18; } else { p.head.rotation.x = -(wind ? 0.9 * wind : this.moving ? 0.25 + s * 0.2 : 0.2); p.body.position.y = this.moving ? Math.abs(s) * 0.22 : 0; } }      // asleep, it is only a present
     if (p.legs && wind) { p.body.position.y = -0.12 * wind; if (p.jaw) p.jaw.rotation.x = 0.6 * wind; } if (p.tail) p.tail.rotation.z = Math.sin(this.walk * 1.5) * 0.3; if ((this.cfg.floats || ['card', 'dream'].includes(this.cfg.family))) p.body.position.y = 0.12 + Math.sin(this.walk * 0.9) * 0.09;
     if (this.spin > 0) { this.spin -= dt * 2.2; p.body.rotation.y = this.spin * 12; } else p.body.rotation.y = 0;
+    if (this.nap > 0 && this.jig) { root.rotation.y += Math.sin(t * 9) * 0.5; root.rotation.z = Math.sin(t * 9) * 0.22; root.position.y += Math.abs(Math.sin(t * 9)) * 0.25; if (p.armL) p.armL.rotation.x = p.armR.rotation.x = -2.6 + Math.sin(t * 18) * 0.4; } else root.rotation.z = 0;      // they have to dance
     if (p.star) p.star.rotation.y += dt * (wind || state === 'leap' ? 14 : 1.5);
   }
 }

@@ -138,7 +138,10 @@ const EMMANUEL = 'E4 G4 B4 B4 B4 A4 C5 B4 A4 G4:3 A4 B4 G4 E4 G4 A4 F#4 E4 D4 E4
 const JOY = 'D5:2 C#5:1.5 B4:0.5 A4:3 G4 F#4:2 E4:2 D4:3 A4 B4:3 B4 C#5:3 C#5 D5:4 D5 D5 C#5 B4 A4 A4:1.5 G4:0.5 F#4 D5 D5 C#5 B4 A4 A4:1.5 G4:0.5 F#4';
 // Not a carol: a slow, creeping tune made up for the Tanglewood.
 const CREEP = 'D4:1.5 F4:0.5 E4 A3 C4:1.5 Bb3:0.5 A3:2 D4 E4 F4 G#4 A4:3 -:1 Bb4:1.5 A4:0.5 F4 D4 E4:1.5 F4:0.5 C#4:2 D4 A3 F4 E4 D4:3 -:1';
+// Made up for the Spanish world: four steps down, the way a guitar player from the south likes it.
+const OLE = 'E5:0.5 F5:0.5 E5 D5:0.5 C5:0.5 A4:2 A4:0.5 B4:0.5 C5 B4:0.5 A4:0.5 G4:2 F4:0.5 G4:0.5 A4 C5:0.5 B4:0.5 A4 G4 G#4:0.5 A4:0.5 B4 G#4 E4:2 E5:0.5 E5:0.5 G5 F5:0.5 E5:0.5 F5 E5 D5:0.5 E5:0.5 F5 E5:0.5 D5:0.5 E5 D5 C5:0.5 D5:0.5 E5 D5:0.5 C5:0.5 D5 C5 B4:0.5 C5:0.5 D5 C5:0.5 B4:0.5 E4:2';
 const SONGS = {
+  spain:   { tune: parse(OLE), bass: parse('A2 E3:0.5 E3:0.5 A2 E3 G2 D3:0.5 D3:0.5 G2 D3 F2 C3:0.5 C3:0.5 F2 C3 E2 B2:0.5 B2:0.5 E2 G#2'), beat: 0.33, wave: 'triangle' },
   // Jingle Bells, but somebody has dropped it
   glitch:  { tune: parse(JINGLE.replace(/B4/g, 'Bb4').replace(/E5/g, 'Eb5').replace(/A4/g, 'G#4')), bass: parse('G2:0.5 G3:0.5 G2:0.5 G3:0.5 G2:0.5 G3:0.5 F2:0.5 F3:0.5 Eb2:0.5 Eb3:0.5 Eb2:0.5 Eb3:0.5 D2:0.5 D3:0.5 D2:0.5 F#3:0.5'), beat: 0.24, wave: 'square' },
   // The Carol of the Bells, by candlelight

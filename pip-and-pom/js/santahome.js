@@ -24,7 +24,7 @@ import { ROPES, drawRing } from './ring.js';
 import { sfx, music } from './audio.js';
 
 const SIZE = [17, 13], RED = 0xb81f3a, GOLD = 0xffc93c, PARTY = [0xff4b5c, 0xffc93c, 0x4be07a, 0x4da6ff, 0xffffff];
-const KINDS_OF = { baddie: { icon: '🧌', name: 'Baddies', text: 'From the five floors', from: GAME_MONSTERS, is: o => !o.dark && !o.glitch }, wood: { icon: '🌿', name: 'Tanglewood', text: 'The dark ones', from: GAME_MONSTERS, is: o => o.dark }, glitch: { icon: '👾', name: 'Glitch world', text: 'Robots, bugs and pop-ups', from: GAME_MONSTERS, is: o => o.glitch }, boss: { icon: '👑', name: 'Bosses', text: 'All of them!', from: GAME_BOSSES, is: () => true } };
+const KINDS_OF = { baddie: { icon: '🧌', name: 'Baddies', text: 'From the five floors', from: GAME_MONSTERS, is: o => !o.dark && !o.glitch && !o.spanish }, spanish: { icon: '🪅', name: 'Spanish world', text: 'Churros and piñatas', from: GAME_MONSTERS, is: o => o.spanish }, wood: { icon: '🌿', name: 'Tanglewood', text: 'The dark ones', from: GAME_MONSTERS, is: o => o.dark }, glitch: { icon: '👾', name: 'Glitch world', text: 'Robots, bugs and pop-ups', from: GAME_MONSTERS, is: o => o.glitch }, boss: { icon: '👑', name: 'Bosses', text: 'All of them!', from: GAME_BOSSES, is: () => true } };
 const EVERYBODY = [...GAME_MONSTERS, ...GAME_BOSSES];
 
 export class SantaHome extends House {

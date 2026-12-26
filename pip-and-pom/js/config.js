@@ -30,7 +30,7 @@ export const xpFor = level => 100 + 150 * (level - 1) + 12 * Math.max(0, level -
 
 // The usual level on each floor, the first time you play. Play again with a higher level, and the baddies are stronger too:
 // see growth() in game/js/stronger.js. On a floor you have never finished you may be a few levels ahead before that starts.
-export const USUAL = [1, 2, 4, 6, 9, 11, 14, 17, 19, 21, 23, 25, 27], SPARE = 5;
+export const USUAL = [1, 2, 4, 6, 9, 11, 14, 17, 19, 21, 23, 25, 27, 9, 10, 11, 12, 14], SPARE = 5;
 
 export const ITEMS = {
   snowball: { name: 'Magic Snowball', text: 'Throw it at them!', icon: '❄️', wait: 3, damage: 22 },
@@ -104,6 +104,9 @@ export const OUTFITS = {
   tornado: { name: 'Tornado Suit', text: 'Your hits throw baddies up in the air, and shots are blown back', icon: '🌪️', speed: 1.15 },
   storm: { name: 'Lightning Suit', text: 'Every hit jumps on to two more baddies. Zap!', icon: '⚡', sword: 1.15, speed: 1.08 },
   ghost: { name: 'Ghost Suit', text: 'Boo! Normal baddies cannot touch you: everything goes right through. But ghosts can!', icon: '👻' },
+  // Only in the Spanish world, behind the flag
+  king: { name: 'Three Kings Cloak', text: 'Hearts help you more, and you get more stars', icon: '🤴', heal: 1.6, xp: 1.25 },
+  sombrero: { name: 'Sombrero Suit', text: 'Every 4th swing you shake your maracas, and everybody has to dance!', icon: '💃', sword: 1.35, every: 4, range: 3.4, time: 2 },
   santa: { name: 'Santa Suit', text: 'You get more stars', icon: '🎅', xp: 1.25 },          // from the real Santa: see sack.js
 };
 export const OUTFIT_ORDER = ['explorer', 'master', 'reindeer', 'snowman', 'ginger', 'guardian'];
@@ -111,6 +114,7 @@ export const AGAIN_ORDER = ['toy', 'pirate', 'clock', 'frost', 'dragon', 'unicor
 export const DARK_ORDER = ['lantern', 'mushroom', 'bramble', 'moth', 'owl', 'krampus'];
 export const GLITCH_ORDER = ['robot', 'sock', 'jet', 'arcade', 'glitch'];
 export const GHOST_ORDER = ['flame', 'blizzard', 'tornado', 'storm', 'ghost']; // from the ghosts of the bosses, in ghost mode
+export const SPAIN_ORDER = ['king', 'sombrero'];                                                 // only in the Spanish world
 export const GAME_ORDER = ['santa'];                                                           // won in the extra games
 
 // brain: swing = walk up and hit, lob = throw something that lands on a marked spot,
@@ -148,6 +152,19 @@ export const MINIONS = {
   lagGhost: { family: 'lag', brain: 'swing', hp: 95, damage: 16, speed: 2.4, windup: 0.75, rest: 1.1, xp: 30, radius: 0.42, lag: 0.8, floats: true, colors: [0x8a7bff, 0x39f3ff, 0xff3fd0] },
   cursor: { family: 'cursor', brain: 'pounce', hp: 90, damage: 16, speed: 2.6, windup: 0.8, rest: 1.3, xp: 30, radius: 0.4, blast: 1.1, leap: 5.5, floats: true, colors: [0xffffff, 0x171230] },
   invader: { family: 'invader', brain: 'shoot', hp: 85, damage: 12, speed: 2.4, windup: 0.75, rest: 1.6, xp: 30, radius: 0.45, what: 'pixel', shotSpeed: 6, fan: 2, circles: true, floats: true, colors: [0x4dffb0, 0xffffff] },
+  // the Spanish world. Their looks are in spain.js.
+  churro: { family: 'churro', brain: 'roll', hp: 48, damage: 9, speed: 2, windup: 0.9, rest: 1.5, xp: 18, radius: 0.42, leap: 5.5, colors: [0xd9964a, 0xffffff] },
+  turroncito: { family: 'turron', brain: 'lob', hp: 50, damage: 8, speed: 1.5, windup: 0.6, rest: 2.3, xp: 18, radius: 0.42, what: 'almendra', blast: 1.2, colors: [0xfff1dc, 0xa8632f] },
+  castanuela: { family: 'clack', brain: 'pounce', hp: 46, damage: 8, speed: 2.4, windup: 0.8, rest: 1.3, xp: 19, radius: 0.4, blast: 1.05, leap: 3.4, colors: [0xb3202f, 0xffc93c] },
+  pinata: { family: 'pinata', brain: 'pounce', hp: 58, damage: 9, speed: 2.3, windup: 0.8, rest: 1.4, xp: 20, radius: 0.45, blast: 1.1, leap: 3.6, splits: 'caramelo', colors: [0xff5fa8, 0xffc93c, 0x39c8e8] },
+  caramelo: { family: 'sweet', brain: 'swing', hp: 16, damage: 5, speed: 2.8, windup: 0.6, rest: 1.1, xp: 7, radius: 0.3, size: 0.8, colors: [0xff5fa8, 0xffc93c] },
+  abanico: { family: 'fan', brain: 'spin', hp: 56, damage: 9, speed: 2, windup: 0.9, rest: 1.5, xp: 20, radius: 0.42, blast: 1.8, colors: [0xe2273b, 0xffc93c] },
+  tioncito: { family: 'log', brain: 'lob', hp: 60, damage: 9, speed: 1.6, windup: 0.8, rest: 2.3, xp: 21, radius: 0.45, what: 'present', blast: 1.25, colors: [0x8a5a34, 0xe2273b] },
+  cactus: { family: 'cactus', brain: 'shoot', hp: 58, damage: 9, speed: 1.3, windup: 0.85, rest: 2, xp: 21, radius: 0.4, what: 'espina', shotSpeed: 5.5, fan: 3, colors: [0x2f9d5a, 0xffffff] },
+  camellito: { family: 'camel', brain: 'shoot', hp: 66, damage: 10, speed: 2.2, windup: 0.8, rest: 1.8, xp: 23, radius: 0.48, what: 'baba', shotSpeed: 5.5, circles: true, colors: [0xd9b07a, 0xe2273b] },
+  racimo: { family: 'grape', brain: 'swing', hp: 72, damage: 10, speed: 1.9, windup: 0.8, rest: 1.2, xp: 23, radius: 0.45, splits: 'uvita', colors: [0x7a2f8a, 0x23a558] },
+  uvita: { family: 'grape', brain: 'swing', hp: 20, damage: 6, speed: 2.7, windup: 0.6, rest: 1.1, xp: 8, radius: 0.3, size: 0.8, colors: [0x7a2f8a, 0x23a558] },
+  campanita: { family: 'bell', brain: 'spin', hp: 64, damage: 10, speed: 2.3, windup: 0.85, rest: 1.5, xp: 23, radius: 0.42, blast: 1.75, floats: true, colors: [0xffc93c, 0xffffff] },
   snake: { family: 'snake', brain: 'snake', hp: 480, damage: 15, speed: 2.4, windup: 1, rest: 1, xp: 90, radius: 0.5, colors: [0x4be07a, 0xe2273b] },
 };
 
@@ -165,6 +182,11 @@ export const BOSSES = {
   washer: { name: 'The Sock Machine', hp: 1450, xp: 330, radius: 1.05, speed: 1.6, damage: 19, colors: [0xf3f6fc, 0xe2273b] },
   santa2: { name: 'Santa 2.0', hp: 1900, xp: 400, radius: 1.05, speed: 1.9, damage: 20, phases: 2, change: ['Santa 2.0 is now Santa 2.1!', 'New: rocket boots. Still no presents, only socks.'], colors: [0xe2273b, 0x39f3ff] },
   kingPixel: { name: 'King Pixel', hp: 1750, xp: 420, radius: 1.15, speed: 2, damage: 20, colors: [0xff3fd0, 0xffc93c] },
+  donTurron: { name: 'Don Turrón', hp: 480, xp: 180, radius: 1, speed: 1.6, damage: 12, colors: [0xfff1dc, 0xa8632f] },
+  granPinata: { name: 'La Gran Piñata', hp: 560, xp: 210, radius: 1.05, speed: 1.9, damage: 12, colors: [0xff5fa8, 0xffc93c] },
+  granTio: { name: 'El Gran Tió', hp: 660, xp: 240, radius: 1.05, speed: 1.7, damage: 13, colors: [0x8a5a34, 0xe2273b] },
+  reyCamello: { name: 'El Rey Camello', hp: 760, xp: 270, radius: 1, speed: 2.1, damage: 14, colors: [0xd9b07a, 0xffc93c] },
+  medianoche: { name: 'Doña Medianoche', hp: 1200, xp: 420, radius: 1.05, speed: 1.9, damage: 15, phases: 3, change: ['¡Son las once!|It is eleven o\'clock!', '¡Más música! ¡Más rápido!|More music! Faster!'], change2: ['¡Medianoche!|Midnight!', '¡Doce campanadas y doce uvas!|Twelve bells and twelve grapes!'], colors: [0xe2273b, 0xffffff, 0xffc93c] },
   gameOver: { name: 'GAME OVER', hp: 2700, xp: 600, radius: 1.05, speed: 1.9, damage: 21, phases: 3, change: ['LEVEL 2!', 'It says: "That was only the easy bit!"'], change2: ['CONTINUE? 3... 2... 1...', 'It put another coin in!'], colors: [0x39f3ff, 0xff3fd0] },
 };
 

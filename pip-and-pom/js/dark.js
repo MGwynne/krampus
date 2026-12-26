@@ -50,6 +50,21 @@ export function addTile(game, m) {
   tile.use = () => { if (tile.open) { game.enterGlitch(); return; } tile.open = true; game.glitchFound = true; game.save(); sfx('bzzt'); sfx('portal'); game.fx.bump(0.3, m); game.fx.explosion(m.x, m.z, 1.6, C); game.hud.banner('The floor is broken!', 'Something down there says "BEEP".', 4); };
   return game.addThing(tile);
 }
+// The way into the Spanish world: a flag on the wall of floor 3. It waves, although there is no wind, and it says hello.
+export function addFlag(game, m) {
+  const put = o => { game.scene.add(o); game.extras.push(o); return o; }, bar = (w, h, d, color, x, y, z) => { const q = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshLambertMaterial({ color })); q.position.set(m.x + x, y, m.z + z); return put(q); }; bar(0.09, 2.5, 0.09, 0xffc93c, -0.72, 1.25, -0.36); bar(0.17, 0.17, 0.17, 0xffe27a, -0.72, 2.55, -0.36);
+  const strips = Array.from({ length: 12 }, (_, i) => [[0xc8102e, 0.24, 1.98], [0xffc72c, 0.48, 1.62], [0xc8102e, 0.24, 1.26]].map(([c, h, y]) => { const q = bar(0.125, h, 0.05, c, -0.62 + i * 0.12, y, -0.36); q.userData.y = y; return q; })), flag = { x: m.x, z: m.z, room: m.room, open: false, secret: true, flag: true, range: 1.5, t: 0 };
+  flag.tick = dt => {
+    flag.t += dt; const near = Math.min(...game.players.map(p => Math.hypot(p.x - m.x, p.z - m.z))), wild = flag.open ? 2.2 : near < 4 ? 1.4 : 1; strips.forEach((L, i) => L.forEach(q => { q.position.z = m.z - 0.34 + Math.sin(flag.t * 3.2 * wild - i * 0.55) * 0.012 * i; q.position.y = q.userData.y + Math.sin(flag.t * 3.2 * wild - i * 0.55) * 0.006 * i; }));
+    if (!flag.open && m.room.cleared && near < 4 && !flag.hi) { flag.hi = true; sfx('drum1'); game.after(0.3, () => sfx('drum2')); game.fx.text(m.x, 2.9, m.z, '¡Hola!', 'xp'); } if (flag.open && Math.random() < dt * 9) game.fx.burst(m.x, 1.4, m.z + 0.1, { n: 1, colors: [0xc8102e, 0xffc72c, 0xffffff], speed: 1.6, up: 3, grav: 1, life: 1.2 });
+  };
+  flag.label = () => (!m.room.cleared ? '' : flag.open ? 'Go behind the flag!' : 'A flag? Say "¡Hola!"');
+  flag.use = () => {
+    if (!game.spainOpen) { sfx('no'); game.hud.toastAll('"¡Hasta luego!" says the flag. That means: see you later! (Save Christmas first.)', 5); return; } if (flag.open) { game.enterSpain(); return; }
+    flag.open = true; flag.range = 1.8; game.spainFound = true; game.save(); sfx('solve'); sfx('drum1'); game.fx.bump(0.2, m); game.fx.explosion(m.x, m.z, 1.6, [0xc8102e, 0xffc72c, 0xffffff]); game.hud.banner('¡Hola, elfos!', 'There is a door behind the flag, and you can hear guitars...', 4);
+  };
+  return game.addThing(flag);
+}
 function makeSwirl() {
   const g = new T.Group(), flat = (geo, color, z, opacity) => { const q = new T.Mesh(geo, new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, side: T.DoubleSide })); q.position.z = z; return q; };
   g.add(flat(new T.CircleGeometry(0.86, 32), 0x120c2c, 0, 1)); for (let k = 0; k < 3; k++) { const layer = new T.Group(); for (let i = 0; i < 3; i++) { const arc = flat(new T.RingGeometry(0.24 + k * 0.19, 0.33 + k * 0.19, 24, 1, i * 2.09, 1.4), [0x5a3fa8, 0xb48cff, 0x5cffd8][k], 0.02 + k * 0.01, 0.75); layer.add(arc); } g.add(layer); } g.scale.y = 1.25; return g;

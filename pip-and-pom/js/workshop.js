@@ -100,7 +100,7 @@ export class Workshop {
   }
   // Sections that fold up: your own, then the ones from the main game. The heading says what you picked inside, even when it is shut.
   folds(key, mine, ready, one, picked, extra = []) {
-    this.shut ??= {}; return [['mine', '✏️ Your own', mine], ['game', '🎄 From the main game', ready.filter(q => !q.dark)], ['dark', '🌀 From the Tanglewood', ready.filter(q => q.dark)]].map(([id, name, L]) => {
+    this.shut ??= {}; return [['mine', '✏️ Your own', mine], ['game', '🎄 From the main game', ready.filter(q => !q.dark && !q.spanish)], ['dark', '🌀 From the Tanglewood', ready.filter(q => q.dark)], ['spanish', '🇪🇸 From the Spanish world', ready.filter(q => q.spanish)]].map(([id, name, L]) => {
       const k = key + id, box = make('div', 'shelf'), row = make('div', 'opts'), has = L.some(q => picked(q)); this.shut[k] ??= id !== 'mine' && !has;
       const b = this.button('', 'shelf-top', () => { this.shut[k] = !this.shut[k]; draw(); }), draw = () => { b.textContent = `${this.shut[k] ? '▸' : '▾'} ${name} (${L.length})${L.map(picked).filter(Boolean).map(t => ' · ' + t).join('')}`; b.setAttribute('aria-expanded', String(!this.shut[k])); row.hidden = this.shut[k]; };
       row.append(...L.map(q => one(q, draw)), ...(id === 'mine' ? extra : [])); box.append(b, row); draw(); return box;

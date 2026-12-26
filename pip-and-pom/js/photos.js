@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 import * as T from '../../game/lib/three.module.js';
 import { BOSSES, MINIONS } from './config.js';
-import { FLOORS, GLITCH, MAIN } from './floors.js';
+import { FLOORS, GLITCH, SPAIN, MAIN } from './floors.js';
 import { GAME_BOSSES, GAME_MONSTERS } from './parts.js';
 import { progress } from './extras.js';
 import { person } from './models.js';
@@ -24,6 +24,9 @@ const FACTS = {
   robotElf: 'Runs on batteries. Batteries not included.', sockBot: 'It has 4,012 socks, and no feet.', loader: 'Nearly ready... nearly ready... nearly ready...', bug: 'Somebody forgot a bracket, and then there was this.', miniBug: 'It is not a bug. It is a small bug.', popup: 'You are our one millionth elf! Click here! (Do not click there.)', lagGhost: 'It is here. No, there. No, h', cursor: 'Is lost without its mouse.', invader: 'Goes left. Goes down a bit. Goes right. Is very proud of it.', snake: 'Has never once eaten a vegetable. An apple is a fruit.',
   megaElf: 'Ate all his sprouts, and then everybody else\'s.', smallSanta: 'Do NOT call him small.', snowman: 'Has been on holiday to the fridge.', reindeer: 'The nose is a real light bulb.', masterSanta: 'Practises his evil laugh in the bath.', gnarlwick: 'Is older than Christmas, and just as wrinkly.', mamaBramble: 'Gives very prickly hugs.', nightwhisper: 'Whispers at night. Mostly about cheese.', krampus: 'Is scared of glitter.',
   foreman: 'Has a clipboard. Nobody knows what is on it.', washer: 'This is where all your other socks went.', santa2: 'New and improved! (He is not improved.)', kingPixel: 'Has only got 64 pixels, and is proud of every one.', gameOver: 'Always wants the last word.',
+  churro: 'Tastes best with hot chocolate. Is very worried about hot chocolate.', turroncito: 'Has broken eleven teeth. None of them were his.', castanuela: 'Clack! That means hello. Clack clack! That means run.', pinata: 'Full of sweets. Would like you NOT to know that.', caramelo: 'Sticks to your teeth, on purpose.', abanico: 'Is her own biggest fan.',
+  tioncito: 'A log who poops presents. This is a real Christmas thing. Really!', cactus: 'Nobody has ever hugged him twice.', camellito: 'Can spit over a house. Has done it.', racimo: 'They never agree about which way to walk.', uvita: 'Would like to be wine when he grows up. He never will.', campanita: 'Goes "talán" all night. The neighbours have moved.',
+  donTurron: 'So hard that knives are scared of him.', granPinata: 'Has seven points, and every one of them is about sweets.', granTio: 'Eats all of December, and then... stand back.', reyCamello: 'Carried a king once. Now he thinks that he is one.', medianoche: 'Has never, ever been late.',
   cat: 'Did not say you could take a picture. Looks lovely anyway.', snowfriend: 'Said "cheese". Then ate some.', pip: 'Put a mince pie in each pocket today.', pom: 'Can do eleven hops on one leg.',
 };
 export const PEOPLE = [...GAME_MONSTERS.map(o => ({ id: o.id, name: o.name })), ...GAME_BOSSES.map(o => ({ id: o.id, name: o.name, boss: true })), { id: 'cat', name: 'The cat' }, { id: 'snowfriend', name: 'Your snowman' }, { id: 'pip', name: 'Pip' }, { id: 'pom', name: 'Pom' }].map(o => ({ ...o, fact: FACTS[o.id] }));
@@ -32,8 +35,8 @@ const BOO = ['Has been practising this face all night.', 'Went through a wall. F
 export const GHOSTS = PEOPLE.filter(o => MINIONS[o.id] || BOSSES[o.id]).map((o, i) => ({ ...o, id: o.id + '-ghost', of: o.id, name: `Ghost of ${o.name}`, fact: BOO[i % BOO.length] }));
 const BY = Object.fromEntries([...PEOPLE, ...GHOSTS].map(o => [o.id, o])), count = L => L.filter(o => pages()[o.id]).length;
 // Where to look for somebody who is not in the book yet. The secret places stay secret.
-const HINTS = { miniSanta: 'Jumps out of a Splitting Santa', miniBug: 'Jumps out of a big bug', cat: 'Your pet', snowfriend: 'Call your snowman', pip: 'Take one when two of you play', pom: 'Take one when two of you play' };
-const where = (id, game) => { if (HINTS[id]) return HINTS[id]; const i = FLOORS.findIndex(f => f.boss === id || Object.values(f.minions).includes(id)); return i < 0 ? 'Keep looking!' : i < MAIN ? `On floor ${i + 1}` : i < GLITCH ? game.darkBest ? 'In the Tanglewood' : 'Somewhere secret' : game.glitchBest ? 'In the glitch world' : 'Somewhere secret'; };
+const HINTS = { miniSanta: 'Jumps out of a Splitting Santa', miniBug: 'Jumps out of a big bug', caramelo: 'Jumps out of a piñata', uvita: 'Jumps out of a bunch of grapes', cat: 'Your pet', snowfriend: 'Call your snowman', pip: 'Take one when two of you play', pom: 'Take one when two of you play' };
+const where = (id, game) => { if (HINTS[id]) return HINTS[id]; const i = FLOORS.findIndex(f => f.boss === id || Object.values(f.minions).includes(id)); return i < 0 ? 'Keep looking!' : i < MAIN ? `On floor ${i + 1}` : i < GLITCH ? game.darkBest ? 'In the Tanglewood' : 'Somewhere secret' : i >= SPAIN ? game.spainFound ? 'In the Spanish world' : 'Somewhere far away' : game.glitchBest ? 'In the glitch world' : 'Somewhere secret'; };
 
 let book = null; const pages = () => { if (!book) { try { book = JSON.parse(localStorage.getItem(KEY)); } catch { /* private mode, or a broken save */ } if (!book || typeof book !== 'object' || Array.isArray(book)) book = {}; for (const [k, v] of Object.entries(book)) if (!BY[k] || !/^data:image\/(jpeg|png);base64,[\w+/=]+$/.test(v?.p)) delete book[k]; } return book; };
 export const Photos = { shot: (...a) => shot(...a), snap: (...a) => snap(...a), showBook: (...a) => showBook(...a), taken: () => Object.keys(pages()).length };

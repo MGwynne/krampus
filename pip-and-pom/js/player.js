@@ -104,6 +104,11 @@ export class Player {
     const { game } = this, o = OUTFITS.krampus; sfx('spin'); sfx('growl'); game.fx.ring(this.x, this.z, o.range, 0xff5a1f, 0.35); for (let i = 0; i < 12; i++) { const a = i * 0.524; game.fx.burst(this.x + Math.sin(a) * o.range * 0.85, 0.7, this.z + Math.cos(a) * o.range * 0.85, { n: 3, colors: [0xc0c8d4, 0xff7a2f, 0x8a4fd1], speed: 1.6, up: 2 }); }
     for (const e of [...game.enemies]) if (e.state !== 'dying' && Math.hypot(e.x - this.x, e.z - this.z) < o.range + e.radius) e.hurt(this.s.sword * this.might * o.damage, 'item', this.x, this.z, 9);
   }
+  // The Sombrero Suit: you shake your maracas, and every baddie near you has to dance. They cannot do anything else.
+  maracas() {
+    const { game } = this, o = OUTFITS.sombrero, C = [0xe2273b, 0xffc93c, 0x23a558, 0xffffff]; sfx('drum1'); game.after(0.12, () => sfx('drum3')); game.after(0.24, () => sfx('drum2')); game.fx.ring(this.x, this.z, o.range, 0xffc93c, 0.5); game.fx.text(this.x, 2.3, this.z, '¡Olé!', 'xp'); for (let i = 0; i < 10; i++) { const a = i * 0.628; game.fx.burst(this.x + Math.sin(a) * o.range * 0.7, 0.6, this.z + Math.cos(a) * o.range * 0.7, { n: 2, colors: C, speed: 2, up: 4 }); }
+    for (const e of game.enemies) if (e.state !== 'dying' && e.state !== 'sleep' && Math.hypot(e.x - this.x, e.z - this.z) < o.range + e.radius) e.doze(e.isBoss ? o.time * 0.6 : o.time, '♪ ♫');
+  }
   // The Glitch Suit: a copy of you jumps out. It runs from baddie to baddie for a while, and nobody can hurt it.
   copy() {
     const { game } = this, o = OUTFITS.glitch, { root, p } = heroModel(this.i, HEROES[this.i].color, 'glitch'), C = [0x39f3ff, 0xff3fd0, 0xffffff]; let x = this.x, z = this.z, wait = 0.15, n = 0; sfx('bzzt'); game.fx.burst(x, 0.8, z, { n: 24, colors: C, speed: 4 }); game.fx.text(x, 2.1, z, 'Copy!', 'xp');
@@ -116,6 +121,7 @@ export class Player {
     if (this.role) { this.role.attack(this); return; }
     if (this.outfit === 'glitch' && (this.copies = (this.copies || 0) + 1) % OUTFITS.glitch.every === 0) this.copy();
     if (this.outfit === 'krampus' && (this.chains = (this.chains || 0) + 1) % OUTFITS.krampus.every === 0) this.chain();
+    if (this.outfit === 'sombrero' && (this.shakes = (this.shakes || 0) + 1) % OUTFITS.sombrero.every === 0) this.maracas();
     if (this.arms && !(this.tree > 0)) { useWeapon(this); return; }
     this.swingWait = PLAYER.swordWait; this.swing = 0.2; this.flip = !this.flip; sfx('swing');
     const { game } = this, big = this.tree > 0 && ITEMS.treesword, o = OUTFITS[this.outfit], long = o.reach || 1, reach = (big ? big.reach : PLAYER.swordReach) * long, wide = (big ? big.radius : PLAYER.swordRadius) * long, fire = this.outfit === 'dragon' && (this.swings = (this.swings || 0) + 1) % o.every === 0, x = this.x + Math.sin(this.angle) * reach, z = this.z + Math.cos(this.angle) * reach; game.fx.slash(this.x, this.z, this.angle, this.flip);

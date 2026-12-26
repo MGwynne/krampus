@@ -21,14 +21,14 @@ const spot = c => { const g = new T.Group(); const m = new T.Mesh(new T.CircleGe
 
 export function makePuzzle(game) { return new PUZZLES[game.floor.puzzle.type](game); }
 
-class Puzzle {
+export class Puzzle {
   constructor(game) { this.game = game; this.solved = false; this.world = game.world; this.cfg = game.floor.puzzle; this.setup(); const d = this.door = this.world.doors.find(q => q.lock), a = d.a; game.addThing({ x: d.x + (a.x - d.x) * 0.09, z: d.z + (a.z - d.z) * 0.12, range: 1.9, label: () => this.solved || !a.cleared ? '' : this.hasKey ? 'Unlock' : 'Locked', use: () => { if (this.hasKey) this.solve(); else { sfx('no'); game.hud.toastAll(this.cfg.goal + '!'); } } }); }
   put(obj, x, z, y = 0) { obj.position.set(x, y, z); this.game.scene.add(obj); this.game.extras.push(obj); return obj; }
   solve() { if (this.solved) return; this.solved = true; sfx('solve'); this.game.puzzleSolved(); }
   update() {}
   icons() { return ''; }
 }
-const PUZZLES = {
+export const PUZZLES = {                         // spain.js adds five more
   // Floor 1: one of three presents has the key in it.
   key: class extends Puzzle {
     setup() {
