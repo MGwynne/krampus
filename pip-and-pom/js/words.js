@@ -6,6 +6,7 @@
 import { progress, keepProgress } from './extras.js';
 import { ITEMS, UPGRADES, SPELLS, OUTFITS } from './config.js';
 import { WEAPONS } from './parts.js';
+import { VERBS, WHO, notes } from './frases.js';
 import * as sound from './audio.js';
 const { sfx } = sound;
 
@@ -91,14 +92,14 @@ export function quiz(game, p, ids, done, quit = () => {}) {
     if (k === ids.length) { done(); return; }
     const w = WORDS[ids[k]], n = knows(w.id), kin = Object.values(WORDS).filter(q => q.group === w.group && q !== w && !not.includes(q.id)), more = kin.length + not.length < 2 ? Object.values(WORDS).filter(q => q.group !== w.group) : [], cards = shuffle([w, ...shuffle([...kin, ...more]).slice(0, 3 - Math.min(2, not.length))]), hear = n >= 4 && k % 2 === 1 && canSpeak(), read = !hear && n >= 2;
     if (!read) speak(w.es);
-    game.hud.choose(p.i, { title: read ? w.icon : hear ? '🔊' : w.es, sub: read ? '¿Cómo se dice?|How do you say it?' : hear ? '¿Qué oyes?|What do you hear?' : '¿Qué es?|What is it?', cards: cards.map(q => ({ id: q.id, icon: read ? '' : q.icon, name: read ? q.es : '', text: '' })), at: -1, slow: true, onMark: c => { if (read) speak(WORDS[c.id].es); }, onClose: quit, onPick: c => {
+    game.hud.choose(p.i, { title: read ? w.icon : hear ? '🔊' : w.es, sub: read ? '¿Cómo se dice?|How do you say it?' : hear ? '¿Qué oyes?|What do you hear?' : '¿Qué es?|What is it?', cards: cards.map(q => ({ id: q.id, ok: q === w, icon: read ? '' : q.icon, name: read ? q.es : '', text: '' })), at: -1, slow: true, onMark: c => { if (read) speak(WORDS[c.id].es); }, onClose: quit, onPick: c => {
       if (c.id === w.id) { sfx('solve'); learn(game, w.id); game.hud.toast(p.i, `¡Muy bien! ${hint(w)}|Very good! ${w.en}`, 2.2); if (read) speak(w.es); ask(k + 1); } else { sfx('no'); learn(game, w.id, -1); const q = WORDS[c.id]; game.hud.toast(p.i, `¡Casi! Eso es ${hint(q)}. Busca: ${w.es}|Nearly! That is ${q.en}. Look for: ${w.en}`, 4); ask(k, [...not, c.id]); }
     } });
   }; ask(0);
 }
 // Somebody asks you something, and you choose what to say.
 export function chat(game, p, talk, done, quit = () => {}) {
-  const me = t => t.replace('Pip', p.name), ask = not => { speak(talk.ask.split('|')[0]); game.hud.choose(p.i, { title: talk.ask.split('|')[0], sub: fresh(talk.ask) ? talk.ask.split('|')[1] : '¿Qué dices?|What do you say?', cards: shuffle(talk.say.filter((_, i) => !not.includes(i)).map((s, i) => ({ id: talk.say.indexOf(s), icon: s[2], name: me(s[0]), text: not.length ? me(s[1]) : '' }))), at: -1, slow: true, onMark: c => speak(me(talk.say[c.id][0])), onClose: quit, onPick: c => {
+  const me = t => t.replace('Pip', p.name), ask = not => { speak(talk.ask.split('|')[0]); game.hud.choose(p.i, { title: talk.ask.split('|')[0], sub: fresh(talk.ask) ? talk.ask.split('|')[1] : '¿Qué dices?|What do you say?', cards: shuffle(talk.say.filter((_, i) => !not.includes(i)).map((s, i) => ({ id: talk.say.indexOf(s), ok: s === talk.say[0], icon: s[2], name: me(s[0]), text: not.length ? me(s[1]) : '' }))), at: -1, slow: true, onMark: c => speak(me(talk.say[c.id][0])), onClose: quit, onPick: c => {
     const s = talk.say[c.id]; if (c.id === 0) { sfx('solve'); done(); } else { sfx('no'); game.hud.toast(p.i, `¡Ja, ja! «${me(s[0])}» no es la respuesta.|That means "${me(s[1])}". Try again!`, 4); ask([...not, c.id]); }
   } }); }; ask([]);
 }
@@ -112,4 +113,7 @@ export function lesson(game, p, floor, done) {
 export function showWords(game) {
   const $ = id => document.getElementById(id), n = learned().length, all = Object.values(WORDS); $('words-n').textContent = `${n} / ${all.length}`; $('words-say').textContent = canSpeak() ? 'Tap a word to hear it. The stars show how well you know it.' : 'The stars show how well you know it. (This browser has no Spanish voice, so it cannot say the words.)';
   $('words-list').replaceChildren(...all.map(w => { const b = document.createElement('button'), k = knows(w.id), put = (tag, t) => { b.append(Object.assign(document.createElement(tag), { textContent: t })); }; b.className = 'word' + (k >= 3 ? ' got' : ''); b.dataset.word = w.id; put('span', w.icon); put('b', w.es); put('small', w.en); put('i', '★'.repeat(Math.min(3, k)) + '☆'.repeat(3 - Math.min(3, k))); b.onclick = () => { sfx('menu'); speak(w.es); }; return b; }));
+  // Then the verbs, and what you know about the thief.
+  for (const v of Object.values(VERBS)) { const b = document.createElement('button'); b.className = 'word verb'; b.innerHTML = `<b>${v.es[0]}</b><small>${v.name}</small>` + v.es.map((q, i) => `<small>${WHO[i][0]} <strong>${q}</strong></small>`).join(''); b.onclick = () => { sfx('menu'); speak(v.es.map((q, i) => `${WHO[i][0].split(' ')[0]} ${q}`).join(', ')); }; $('words-list').append(b); }
+  const c = progress.caso; $('words-case').textContent = c?.got && !c.solved ? '🔍 El ladrón: ' + notes(c, c.got).join(' ') : ''; $('words-case').hidden = !$('words-case').textContent;
 }

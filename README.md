@@ -48,7 +48,12 @@ on the wall near a door, and say hello. It opens once Christmas has been saved. 
 need them: fetch three red stars, hit the piñata on the left, give the hungry log the milk, answer the camels, and open the gold doors.
 A wrong answer only gives a hint, it never hurts. The bosses shout a word, and you run to the right picture. The small English under the
 Spanish goes away after a few visits. 🇪🇸 My Spanish words on the title page shows every word, and says it if the device has a Spanish voice.
-It is the Spanish of Spain. The words and what the game says are in `words.js`, and the characters and puzzles in `spain.js`.
+There is a mystery as well: somebody stole the Christmas Star. Inspector Gazpacho has one clue on every floor. Fill in the missing verb, read
+about the six people, cross off who it cannot be, and name the thief on the last floor. It is somebody else every time. The gold doors, the camels
+and the bells ask for whole sentences: the missing word, the right form of the verb (yo soy, tú eres), or the words in the right order. The donkey shows one verb on
+each floor, and the last one is about yesterday. A wrong answer says why it is wrong.
+It is the Spanish of Spain. The words and what the game says are in `words.js`, the sentences, verbs and the mystery in `frases.js` (easy to add to), and
+the characters and puzzles in `spain.js`.
 
 **Ghost mode:** beat Master Santa once more after Krampus is beaten, and everybody comes back as a ghost. A button on the title page turns
 ghost mode on and off, and it uses the same saved game. A faded ghost cannot be hit with a sword, but magic, special items, bells, cocoa and

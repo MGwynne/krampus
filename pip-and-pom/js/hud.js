@@ -25,7 +25,7 @@ export class HUD {
   botPressed(i) { const b = this.halves[i].bot; b.classList.remove('look'); void b.offsetWidth; b.classList.add('look'); }
   // In the Spanish world everything is in Spanish: 'español|English'. The English is small, and only there the first few times.
   tell(box, text) { const [es, en] = this.game.words(text); box.textContent = es; if (en) box.append(el('en', en)); }
-  toast(i, text, time = 3.2) { const q = this.halves[i]; this.tell(q.toast, text); q.toastTime = time; q.toast.classList.add('on'); }
+  toast(i, text, time = 3.2) { const q = this.halves[i]; this.tell(q.toast, text); q.last = { text, at: performance.now() }; q.toastTime = time; q.toast.classList.add('on'); }
   toastAll(text, time) { this.toast(0, text, time); this.toast(1, text, time); }
   banner(title, text = '', time = 3) { this.bannerBox.innerHTML = '<h2></h2><p></p>'; this.tell(this.bannerBox.firstChild, title); this.tell(this.bannerBox.lastChild, text); this.bannerBox.classList.add('on'); this.bannerTime = time; }
   flash(i) { const f = this.halves[i].flash; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
@@ -33,9 +33,11 @@ export class HUD {
 
   // -------------------------------------------------------- picking a card ---
   // Each player picks in their own half, with their own keys (or by tapping).
-  choose(i, { title, sub = '', cards, at = 0, onPick, onClose, slow, onMark }) {      // slow: the first tap only chooses (and says the word), the second one takes it
+  choose(i, { title, sub = '', cards, at = 0, onPick, onClose, slow, onMark, talk = slow }) {      // slow: the first tap only chooses (and says the word), the second one takes it
     const q = this.halves[i], m = this.menus[i] = { cards, at, onPick, onClose, onMark, slow, ready: performance.now() + (this.game.manual ? 0 : onClose ? 150 : 650) };
-    q.panel.innerHTML = `<h2></h2><p></p><div class="cards ${cards.length > 3 ? 'many' : ''}"></div><p class="how"></p>`; const W = t => this.game.words(t)[0]; q.panel.classList.toggle('talk', !!slow); this.tell(q.panel.querySelector('h2'), title); this.tell(q.panel.querySelector('p'), sub); q.panel.querySelector('.how').innerHTML = touching() ? slow ? 'Toca para oír. Toca otra vez para elegir. <small>(Tap to hear it, tap again to choose it.)</small>' : W('Tap one!') : `<kbd>${this.game.input.name(i, 'left')}</kbd> <kbd>${this.game.input.name(i, 'right')}</kbd> ${W('choose')} &nbsp; <kbd>${this.game.input.name(i, 'attack')}</kbd> ${W('take it')}${onClose ? ` &nbsp; <kbd>${this.game.input.name(i, 'wardrobe')}</kbd> ${W('close')}` : ''}`;
+    q.panel.innerHTML = `<h2></h2><p></p><div class="cards ${cards.length > 3 ? 'many' : ''}"></div><p class="how"></p>`; const W = t => this.game.words(t)[0]; q.panel.classList.toggle('talk', !!talk); q.panel.classList.toggle('long', !!talk && (W(title).length > 14 || title.includes('___')));
+    // What was just said (why an answer was wrong, say) moves into the question, where you can read it.
+    if (talk && q.last && performance.now() - q.last.at < 60) { const n = el('why'); this.tell(n, q.last.text); q.panel.querySelector('.cards').before(n); q.toast.classList.remove('on'); q.toastTime = 0; } q.last = null; this.tell(q.panel.querySelector('h2'), title); this.tell(q.panel.querySelector('p'), sub); q.panel.querySelector('.how').innerHTML = touching() ? slow ? 'Toca para oír. Toca otra vez para elegir. <small>(Tap to hear it, tap again to choose it.)</small>' : W('Tap one!') : `<kbd>${this.game.input.name(i, 'left')}</kbd> <kbd>${this.game.input.name(i, 'right')}</kbd> ${W('choose')} &nbsp; <kbd>${this.game.input.name(i, 'attack')}</kbd> ${W('take it')}${onClose ? ` &nbsp; <kbd>${this.game.input.name(i, 'wardrobe')}</kbd> ${W('close')}` : ''}`;
     cards.forEach((c, k) => { const b = document.createElement('button'); b.className = 'card'; b.innerHTML = '<span></span><b></b><small></small>'; b.children[0].textContent = c.icon; b.children[1].textContent = W(c.name); b.children[2].textContent = W(c.text); b.onclick = () => { if (slow && m.at !== k) { m.at = k; this.mark(i); return; } m.at = k; this.pick(i); }; q.panel.querySelector('.cards').append(b); });
     q.panel.classList.remove('hidden'); this.mark(i);
   }
