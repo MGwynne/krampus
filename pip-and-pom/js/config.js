@@ -44,6 +44,8 @@ export const ITEMS = {
 // The snowman who comes to help. You learn it from a level-up card (from level 3), or from The Snowman's chest.
 export const FRIEND = { fromLevel: 3, time: 10, wait: 22, throwEvery: 1.1, damage: 8, better: 4, range: 8, speed: 3.6, most: 3 };
 
+// A pet helps a little, but only for fun: a small hit now and then, never more than a part (most) of yours.
+export const PET = { damage: 2, level: 0.35, most: 0.3, wait: 2.6 };
 // Magic. You start to find it when you play again: see AGAIN_GIFTS. damage = times your own strength.
 export const MANA = { back: 4.5, level: 5 };                                    // mana that comes back every second, and how much more you can hold for each level
 export const SPELLS = {

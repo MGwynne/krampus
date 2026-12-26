@@ -4,7 +4,7 @@
 
 Needs espeak-ng (a free speaking program), numpy and scipy. The game does not need any of them:
 it only plays the finished files in pip-and-pom/sound/. If you change a line here, change its
-words and times in pip-and-pom/js/ending.js, darkfilm.js or finalfilm.js too.
+words and times in pip-and-pom/js/ending.js, darkfilm.js, finalfilm.js or pet.js too.
 """
 import subprocess, sys, tempfile
 from pathlib import Path
@@ -18,11 +18,13 @@ LINES = {                                        # words, speed, pitch (0 is the
     'santa-2': ('Hoe. [[_:120]] Hoe. [[_:120]] Hoe. [[_:350]] You think this is the end?', 112, 0),
     'santa-3': ('I will return! [[_:400]] When the snow falls again, [[_:150]] I will rise! [[_:150]] again!', 108, 0),
     'santa-4': ('Wait. [[_:150]] What are you doing? [[_:250]] No! No! Not the candy canes!', 150, 22),
+    'santa-5': ('Hoe hoe! [[_:200]] What a cute [[_:80]] little cat! [[_:350]] When I win, [[_:150]] that cat is mine!', 122, 4),
     'krampus-1': ('You broke [[_:350]] my mask.', 100, 12),
     'krampus-2': ('Surprise! [[_:250]] It was me, [[_:80]] all along. [[_:250]] Kram-puss!', 122, 0),
     'krampus-3': ('Hah! [[_:80]] Hah! [[_:200]] I always [[_:80]] come back!', 116, 0),
     'krampus-4': ('You can not [[_:80]] stop me!', 118, 0),
     'krampus-5': ('Hey! [[_:200]] Put me down!', 135, 22),
+    'krampus-7': ('Aww! [[_:200]] A fluffy kitty! [[_:350]] I want it. [[_:200]] It will sleep on my throne!', 122, 4),
     'krampus-6': ('[[n@U::::::::]]!', 80, 60),
 }
 

@@ -31,7 +31,8 @@ Every level takes longer than the one before. On replays each floor also has a s
 
 Magic and new weapons start on the second game: the chests on floors 1, 3 and 5 hold three new things each time (`AGAIN_GIFTS` in `config.js`),
 from a wand and Magic Missile up to Time Stop. Spells (`spells.js`) use mana, the purple bar. C (Pip) or O (Pom) does a spell, X or I
-picks the next one. The wardrobe changes your weapon. There are new costumes on replays too, and in the secret floors.
+picks the next one. The wardrobe changes your weapon. On floor 2 of the second game there is a cat (`pet.js`). It follows its elf, helps a
+little, and cannot be hurt. Walk up to it and press USE to stroke it; the wardrobe puts it away and brings it back. There are new costumes on replays too, and in the secret floors.
 
 **Spoiler:** there are three secret floors, called the Tanglewood. The way in is on floor 4, in the room to the left of the
 start. Clear that room, then look at the top wall for a purple crack that flickers between two trees, and press USE.
@@ -55,7 +56,7 @@ order of the levels, and starts new ones. "All levels" plays them one after anot
 here or on another device.
 
 A game has up to 12 heroes. 👥 "Who plays?" (`team.js`) picks the two who play, their costumes, and who is in charge: a player or code.
-Heroes can have spells and mana. Every baddie and boss from the main game can be put in a level too, just as it is.
+Heroes can have spells and mana. Each hero can have a pet: choose the animal, its hat, its numbers and its magic, or give it code. Every baddie and boss from the main game can be put in a level too, just as it is.
 
 Elves, monsters and bosses can run on code: the 🧩 Code page snaps blocks together by tapping (`brain.js` is the blocks and what
 they do, `coder.js` is how they look, `help.js` is the words behind ❓, and

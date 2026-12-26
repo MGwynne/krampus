@@ -9,7 +9,7 @@ const check = (name, fn, size = { width: 1000, height: 700 }) => test(name, asyn
     window.play = () => { W.tab = 'levels'; W.play(); }; }); };
   try { await p.goto(`${BASE}/pip-and-pom/?manual`); await p.load(); await fn(p); assert.deepEqual(errors, []); } finally { await c.close(); }
 });
-const open = p => p.click('#btn-workshop'), tab = (p, n) => p.click(`#shop-tabs button:nth-child(${n + 1})`);
+const open = p => p.click('#btn-workshop'), tab = (p, n) => p.click(`#shop-tabs button:nth-child(${n > 1 ? n + 2 : n + 1})`);
 
 const drawer = { 'repeat': 'If', 'when': 'If', 'attack': 'Do', 'use my special item': 'Do', 'walk to my target': 'Move', 'get out of the red': 'Move', 'hit and run': 'Big' };
 const code = async p => { await open(p); await p.click('#shop-pages button:has-text("Code")'); }, add = async (p, t) => { await p.click(`.code-tab:has-text("${drawer[t]}")`); await p.click(`.code-bar button:has-text("${t}")`); };
@@ -78,7 +78,7 @@ check('a robot friend: one normal screen for you, the other elf on its own code,
 for (const move of ['walk', 'hop', 'zigzag', 'circle', 'blink', 'shy']) check(`the blocks do what a monster that moves by "${move}" does by itself`, async p => {
   const r = await p.evaluate(async move => { const { nowCode } = await import('./js/brain.js'), out = []; g.count = 1;
     for (const attacks of [['bite'], ['snowball'], ['pounce', 'present']]) { const m = W.designs.monsters[0], row = []; for (const coded of [false, true]) { let hits = 0, far = 0, n = 0; Object.assign(m, { move, attacks, talents: [], speed: 5, code: undefined }); if (coded) m.code = { on: true, does: nowCode('monster', m) };
-      for (let k = 0; k < 3; k++) { play(); const e = g.enemies.find(q => q.design?.id === m.id), q = g.players[0], R = e.room; q.s.maxHealth = q.s.health = 1e6; g.enemies = [e, g.boss]; const at = g.world.freeSpot(R.x, R.z, 0.4); step(0.05); q.x = at.x; q.z = at.z; e.x = R.x + 4; e.z = R.z; step(0.05); g.wake(R); const act = e.act; e.act = function (w) { hits++; act.call(this, w); }; for (let i = 0; i < 1200; i++) { q.x = at.x; q.z = at.z; g.step(1 / 60); if (i > 200) { far += Math.hypot(e.x - q.x, e.z - q.z); n++; } } } row.push([hits, +(far / n).toFixed(1)]); } out.push([attacks.join(), ...row]); } return out; }, move);
+      const tries = move === 'circle' ? 7 : 3; for (let k = 0; k < tries; k++) { play(); const e = g.enemies.find(q => q.design?.id === m.id), q = g.players[0], R = e.room; q.s.maxHealth = q.s.health = 1e6; g.enemies = [e, g.boss]; const at = g.world.freeSpot(R.x, R.z, 0.4); step(0.05); q.x = at.x; q.z = at.z; e.x = R.x + 4; e.z = R.z; step(0.05); g.wake(R); const act = e.act; e.act = function (w) { hits++; act.call(this, w); }; for (let i = 0; i < 1200; i++) { q.x = at.x; q.z = at.z; g.step(1 / 60); if (i > 200) { far += Math.hypot(e.x - q.x, e.z - q.z); n++; } } } row.push([hits, +(far / n).toFixed(1)]); } out.push([attacks.join(), ...row]); } return out; }, move);
   console.log(move, JSON.stringify(r)); for (const [what, a, c] of r) { assert.ok(c[0] > a[0] * 0.6 && c[0] < a[0] * 1.6, `${what}: ${a[0]} attacks, or ${c[0]} with blocks`); assert.ok(Math.abs(a[1] - c[1]) < (what.includes(',') ? 2.2 : 1.3), `${what}: ${a[1]} away, or ${c[1]} with blocks`); }
 });
 

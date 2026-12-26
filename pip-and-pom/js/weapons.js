@@ -30,7 +30,8 @@ export function useWeapon(player) {
   for (const e of [...game.enemies]) { const near = [1, 0.5].some(k => Math.hypot(e.x - player.x - Math.sin(player.angle) * far * k, e.z - player.z - Math.cos(player.angle) * far * k) < wide * (k < 1 ? 0.7 : 1) + e.radius); if (near && e.state !== 'dying') { e.hurt(damage, 'sword', player.x, player.z, w.push); hit(e); } }
 }
 
-function magic(player, e, damage) {
+// The magic of a weapon, or of a pet.
+export function magic(player, e, damage) {
   const { game } = player, { power } = player.arms, now = game.clock, alive = e.state !== 'dying' && !e.invincible;
   if (power === 'hug') { player.hugs = (player.hugs || 0) + damage * 0.12; if (player.hugs >= 1) { player.heal(Math.floor(player.hugs)); player.hugs %= 1; } }
   if (power === 'boom' && (player.booms = (player.booms || 0) + 1) % 3 === 0) { game.fx.explosion(e.x, e.z, 1.7, [0xff5fa8, 0xffc93c, 0xffffff]); sfx('boom'); for (const q of [...game.enemies]) if (q.state !== 'dying' && q !== e && dist(q, e) < 1.7 + q.radius) q.hurt(damage * 0.8, 'item', e.x, e.z, 8); if (alive) e.hurt(damage * 0.8, 'item', player.x, player.z, 8); }

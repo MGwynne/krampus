@@ -148,12 +148,28 @@ const TREASURE = list({ none: '➖ Nothing', hearts: '💖 Hearts', stars: '⭐ 
 const SPACE = [{ key: 'look', label: 'This room looks like', type: 'pick', of: { same: { icon: '🟰', name: 'The rest' }, ...THEME_LIST } }, { key: 'layout', label: 'Shape', type: 'pick', of: LAYOUTS }, { key: 'things', label: 'Things in the room (up to 5)', type: 'many', of: THINGS, least: 0, most: 5 }, { key: 'amount', label: '🌳 How many more', type: 'slide', from: 0, to: 24 }];
 export const ROOM = [...SPACE, { key: 'chest', label: 'Treasure chest, there from the start', type: 'pick', of: { ...TREASURE, trick: { icon: '😈', name: 'A trick! It bites', dark: true } } }, { key: 'prize', label: 'Prize when the room is clear', type: 'pick', of: TREASURE }], BOSS_ROOM = SPACE;
 export const ROOM_1 = { look: 'same', layout: 'open', things: [], amount: 2, chest: 'none', prize: 'hearts' };
-export const LIMITS = { heroes: 12, monsters: 99, bosses: 99, levels: 99, rooms: 20, inRoom: 20 };
+export const LIMITS = { heroes: 12, pets: 20, monsters: 99, bosses: 99, levels: 99, rooms: 20, inRoom: 20 };
+
+// ------------------------------------------------------------------ pets ---
+// says = what you read when you stroke it, and noise = what you hear.
+export const ANIMALS = {
+  cat: { icon: '🐱', name: 'Cat', says: ['Prrr...', 'Prrrrrr!', 'Meow!', 'Mrrp?'], noise: 'purr' }, dog: { icon: '🐶', name: 'Dog', says: ['Woof!', 'Wag wag wag!', 'Again! Again!'], noise: 'bark' }, bunny: { icon: '🐰', name: 'Bunny', says: ['Sniff sniff!', 'Boing!', 'Squeak!'], noise: 'chirp' },
+  fox: { icon: '🦊', name: 'Fox', says: ['Yip yip!', 'Prrr-yip!', 'Hee hee!'], noise: 'chirp' }, penguin: { icon: '🐧', name: 'Penguin', says: ['Honk!', 'Flap flap!', 'Brrr-happy!'], noise: 'chirp' }, deer: { icon: '🦌', name: 'Baby reindeer', says: ['Snuffle...', 'Jingle!', 'Hoof bump!'], noise: 'bells' }, dragon: { icon: '🐲', name: 'Baby dragon', says: ['Rrrr-purr!', 'Puff!', '*tiny roar*'], noise: 'growl' },
+};
+export const PETS = [
+  { title: 'Looks' }, { key: 'name', label: 'Name', type: 'name' }, { key: 'animal', label: 'What is it?', type: 'pick', of: ANIMALS },
+  { key: 'wears', label: 'Hat', type: 'pick', of: list({ none: '➖ No hat', santa: '🎅 Santa hat', elf: '🧝 Elf hat', crown: '👑 Crown', party: '🥳 Party hat', top: '🎩 Top hat', antlers: '🦌 Antlers', witch: '🧙 Wizard hat', bow: '🎀 Bow' }) },
+  { key: 'neck', label: 'Round its neck', type: 'pick', of: list({ none: '➖ Nothing', bell: '🔔 Bell', scarf: '🧣 Scarf', lights: '🎄 Fairy lights' }) },
+  { key: 'color', label: 'Colour', type: 'color', of: [...COLORS, ...SKINS.filter(c => !COLORS.includes(c))] }, { key: 'color2', label: 'Second colour', type: 'color', of: [...COLORS, ...SKINS.filter(c => !COLORS.includes(c))] }, { key: 'size', label: '📏 Size', type: 'slide', from: 50, to: 250, by: 10, unit: '%' },
+  { title: 'Numbers' }, { key: 'strength', label: '💪 Strength', type: 'slide', from: 0, to: 100 }, { key: 'quick', label: '⚡ How quickly it attacks', type: 'slide', from: 1, to: 10 }, { key: 'speed', label: '👟 Speed', type: 'slide', from: 1, to: 10 },
+  { title: 'What it does' }, { key: 'attack', label: 'Attack', type: 'pick', of: { paws: { icon: '🐾', name: 'Pounce' }, snowball: { icon: '❄️', name: 'Throws snowballs' }, star: { icon: '⭐', name: 'Shoots stars' }, flame: { icon: '🔥', name: 'Breathes fire' } } }, { key: 'power', label: 'Magic', type: 'pick', of: POWERS },
+];
+export const PET_1 = { name: 'Mittens', animal: 'cat', wears: 'santa', neck: 'bell', color: 0xff8a1f, color2: 0xf6fbff, size: 100, strength: 3, quick: 2, speed: 6, attack: 'paws', power: 'none' };
 
 // ------------------------------------------------------ names and surprises ---
 export const pick = L => L[Math.floor(Math.random() * L.length)];
 const FIRST = ['Slimy', 'Grumpy', 'Wobbly', 'Captain', 'Hairy', 'Sir', 'Stinky', 'Tiny', 'Mega', 'Spooky', 'Jolly', 'Soggy', 'Crunchy', 'Doctor', 'Sneaky', 'Bouncy'], LAST = ['Bob', 'Fang', 'Pickle', 'Gloop', 'Sprout', 'Chomp', 'Noodle', 'Bauble', 'Crumb', 'Wiggles', 'Turnip', 'Snot', 'Pudding', 'Claw', 'Mittens', 'Boom'], PLACES = ['Cave', 'Castle', 'Kingdom', 'Dungeon', 'Party', 'Swamp', 'Factory', 'Maze'];
-export const someName = kind => kind === 'hero' ? pick(LAST) : kind === 'level' ? `${pick(FIRST)} ${pick(PLACES)}` : `${pick(FIRST)} ${pick(LAST)}`;
+export const someName = kind => ['hero', 'pet'].includes(kind) ? pick(LAST) : kind === 'level' ? `${pick(FIRST)} ${pick(PLACES)}` : `${pick(FIRST)} ${pick(LAST)}`;
 const round = (f, v) => Math.max(f.from, Math.min(f.to, Math.round(v / (f.by || 1)) * (f.by || 1)));
 // Make sure a design has a sensible answer to every question, whatever was saved.
 export function clean(form, d, base) {
@@ -171,7 +187,7 @@ export function clean(form, d, base) {
 export function surprise(form, d, kind) {
   const out = { ...d }; for (const f of form) { if (!f.key) continue;
     if (f.type === 'name') out[f.key] = someName(kind); if (f.type === 'pick') out[f.key] = pick(Object.keys(f.of).filter(() => true)); if (f.type === 'color') out[f.key] = pick(f.of);
-    if (f.type === 'slide') { const [a, b] = { hero: { health: [80, 220], strength: [8, 22], speed: [80, 150], tough: [0, 4], mana: [80, 160] }, monster: { size: [60, 160], health: [15, 90], strength: [3, 14], speed: [2, 7] }, boss: { size: [110, 180], health: [150, 600], strength: [6, 18], speed: [3, 7] }, level: { getUps: [1, 4], amount: [0, 12] } }[kind][f.key]; out[f.key] = round(f, a + Math.random() * (b - a)); }
+    if (f.type === 'slide') { const [a, b] = { hero: { health: [80, 220], strength: [8, 22], speed: [80, 150], tough: [0, 4], mana: [80, 160] }, pet: { size: [70, 150], strength: [1, 6], quick: [1, 4], speed: [4, 8] }, monster: { size: [60, 160], health: [15, 90], strength: [3, 14], speed: [2, 7] }, boss: { size: [110, 180], health: [150, 600], strength: [6, 18], speed: [3, 7] }, level: { getUps: [1, 4], amount: [0, 12] } }[kind][f.key]; out[f.key] = round(f, a + Math.random() * (b - a)); }
     if (f.type === 'many') { const n = f.least + Math.floor(Math.random() * (Math.min(f.most, kind === 'boss' ? 5 : 2) - f.least + 1)), L = Object.keys(f.of).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(q => q[1]); out[f.key] = L.slice(0, Math.max(n, kind === 'boss' ? 3 : n)); }
   } return out;
 }
@@ -184,6 +200,7 @@ export const BOSS_1 = { ...BASE_LOOK, name: 'Boss', size: 140, health: 300, stre
 export const LEVEL_1 = { name: 'My level', theme: 'snow', size: 'normal', danger: 'none', getUps: 2, cards: 'yes' };
 export const STARTER = {
   heroes: [HERO_1, { ...HERO_1, name: 'Pom', color: 0x2f6bff, color2: 0x8a4fd1, hat: 'witch', back: 'angel', weapon: 'wand', made: 'star', power: 'zap' }],
+  pets: [{ ...PET_1, id: 'p1' }, { ...PET_1, id: 'p2', name: 'Pudding', animal: 'penguin', wears: 'elf', neck: 'scarf', color: 0x2f6bff, attack: 'snowball' }],
   monsters: [
     { ...MONSTER_1, id: 'm1', name: 'Slimy Bob', eyes: 'three', mouth: 'teeth', arms: 'none', legs: 'slime', skin: 'warts', move: 'hop', talents: ['splits'] },
     { ...MONSTER_1, id: 'm2', name: 'Mega Spider', body: 'bug', eyes: 'many', mouth: 'fangs', arms: 'none', legs: 'spider', skin: 'stripes', color: 0x3a3244, color2: 0xe2273b, health: 45, strength: 8, speed: 5, attacks: ['pounce', 'bite'] },
@@ -205,10 +222,11 @@ const asIs = (L, name) => Object.entries(L).map(([id, o]) => ({ id, ready: id, d
 export const GAME_MONSTERS = asIs(MINIONS, id => NAMES[id] || id), GAME_BOSSES = asIs(BOSSES, (id, o) => o.name);
 export const allMonsters = designs => [...designs.monsters, ...GAME_MONSTERS], allBosses = designs => [...designs.bosses, ...GAME_BOSSES];
 
+const petHelp = (designs, h) => { const p = designs.pets?.find(q => q.id === h.pet); return p ? p.strength * p.quick / 2.6 * 0.5 : 0; };
 // How hard does it look? Works out how long each fight takes, and how much it would hurt.
 // 0 to 5 chillies. It is only a guess: clever playing beats any number.
 export function chillies(level, designs, players) {
-  const heroes = designs.heroes.slice(0, players), dps = heroes.reduce((n, h) => { const w = WEAPONS[h.weapon], m = MADE_OF[h.made]; return n + h.strength * w.damage * (m.damage || 1) / (0.5 * w.wait * (m.wait || 1)) * 0.4 * (h.power === 'none' ? 1.15 : 1.25); }, 0), life = heroes.reduce((n, h) => n + h.health * (0.6 + h.speed / 250), 0) * (players === 1 ? 1 + level.getUps * 0.5 : 1.8), tough = heroes.reduce((n, h) => n + h.tough, 0) / players;
+  const heroes = designs.heroes.slice(0, players), dps = heroes.reduce((n, h) => { const w = WEAPONS[h.weapon], m = MADE_OF[h.made]; return n + petHelp(designs, h) + h.strength * w.damage * (m.damage || 1) / (0.5 * w.wait * (m.wait || 1)) * 0.4 * (h.power === 'none' ? 1.15 : 1.25); }, 0), life = heroes.reduce((n, h) => n + h.health * (0.6 + h.speed / 250), 0) * (players === 1 ? 1 + level.getUps * 0.5 : 1.8), tough = heroes.reduce((n, h) => n + h.tough, 0) / players;
   const hurt = s => Math.max(1, s - tough); let pain = 0;
   for (const r of level.rooms) { let hp = 0, hit = 0; for (const [id, n] of Object.entries(r.monsters)) { const m = allMonsters(designs).find(q => q.id === id); if (!m || !n) continue; hp += n * m.health * (m.talents.includes('splits') ? 1.6 : 1) * (m.talents.includes('shield') ? 1.3 : 1); hit += n ** 0.75 * hurt(m.strength) * (0.6 + m.speed / 12) * 0.13; } pain += hp / dps * hit * 0.6 - (hp ? 10 : 0); pain = Math.max(0, pain); }
   const b = allBosses(designs).find(q => q.id === level.boss); if (b) pain += b.health / dps * hurt(b.strength) * (0.6 + b.speed / 12) * 0.11 * (b.angry === 'no' ? 1 : 1.15);

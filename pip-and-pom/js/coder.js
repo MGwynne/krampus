@@ -69,7 +69,7 @@ export function codePage(shop, design, kind) {
   const D = shop.designs, mine = D.blocks, vars = D.vars, who = { kind, design, mine, vars }, adv = !!shop.advanced, hero = kind === 'hero', first = make('div', 'field'), row = make('div', 'opts'), code = design.code, out = [first], again = () => { shop.save(); shop.show(); };
   first.append(make('h4', '', hero ? 'Who plays this elf?' : 'What tells it what to do?'), row);
   const start = L => { if (hero) shop.trust(design); design.code = cleanCode({ on: true, does: copy(L) }, kind, design, mine, vars); shop.cursor = null; again(); };
-  const ready = hero ? READY.hero : { '🔍 What it does by itself': nowCode(kind, design), ...READY[kind] }, begin = hero && D.heroes.indexOf(design) >= 1 ? READY.hero['🤝 Helper'] : Object.values(ready)[0];
+  const ready = hero ? READY.hero : { '🔍 What it does by itself': nowCode(kind, design), ...READY[kind] }, begin = kind === 'pet' ? nowCode(kind, design) : hero && D.heroes.indexOf(design) >= 1 ? READY.hero['🤝 Helper'] : Object.values(ready)[0];
   row.append(shop.option({ icon: hero ? '🎮' : '🎲', name: hero ? 'You do' : 'It does it by itself' }, !code?.on, () => { if (hero) shop.trust(design); if (code) code.on = false; again(); }), shop.option({ icon: '🤖', name: 'Your code' }, !!code?.on, () => { if (hero) shop.trust(design); if (code) { code.on = true; again(); } else start(begin); }), shop.button('❓', 'opt help-me', () => showHelp(shop)));
   // One button to read it as JavaScript, and one for more blocks.
   const views = make('div', 'opts field'), js = !!shop.script, both = () => views.append(shop.button('🧩 Blocks', 'opt' + (js ? '' : ' chosen'), () => { shop.script = false; shop.show(); }), shop.button('{ } JavaScript', 'opt' + (js ? ' chosen' : ''), () => { shop.script = true; shop.show(); })), read = L => { const e = make('div', 'field'); e.append(drawScript(L, who), make('p', 'tip', 'This is only to read. Go back to 🧩 Blocks to change it.')); return e; };
@@ -109,8 +109,8 @@ export function codePage(shop, design, kind) {
   };
   const page = make('div', 'field'); page.append(make('h4', '', 'Your code. Tap ＋ to choose where the next block goes'), draw(code.does, who, 0, tap)); out.push(from, page);
 
-  // The blocks you made yourself. Every elf, monster and boss in this game can use them.
-  const tidyAll = () => { D.blocks = cleanMine(D.blocks, D.vars); for (const [L, k] of [[D.heroes, 'hero'], [D.monsters, 'monster'], [D.bosses, 'boss']]) for (const d of L) if (d.code) d.code = cleanCode(d.code, k, d, D.blocks, D.vars); shop.cursor = null; sfx('menu'); again(); };
+  // The blocks you made yourself. Every elf, pet, monster and boss in this game can use them.
+  const tidyAll = () => { D.blocks = cleanMine(D.blocks, D.vars); for (const [L, k] of [[D.heroes, 'hero'], [D.monsters, 'monster'], [D.bosses, 'boss'], [D.pets, 'pet']]) for (const d of L) if (d.code) d.code = cleanCode(d.code, k, d, D.blocks, D.vars); shop.cursor = null; sfx('menu'); again(); };
   const newVar = () => { if (vars.length >= MOST_VARS) return full(); let n = 1; while (vars.some(v => v.id === 'v' + n)) n++; vars.push({ id: 'v' + n, name: `number ${n}` }); again(); };
   if (adv) {
     const V = make('div', 'field'), row = make('div', 'opts'); V.append(make('h4', '', '📦 My variables'), make('p', 'tip', 'A variable remembers a number. Everybody has their own, unless you tap 👤 to share it. It starts at 0.'), row);
@@ -157,12 +157,12 @@ export class LiveCode {
   toggle() { this.on = !this.on; sfx('menu'); this.button.classList.toggle('on', this.on); }
   reset() { [...this.signs.flat(), ...this.marks].forEach(m => m.classList.add('hidden')); this.on = false; this.who = null; this.shown = null; this.views = []; this.button.classList.remove('on'); }
   // Everybody with code who is awake in a room with an elf in it: the elves first, then every monster, one by one.
-  all() { const { players, enemies } = this.game, rooms = players.map(p => p.room); return [...players, ...enemies.filter(e => e.state !== 'dying' && e.state !== 'sleep' && rooms.includes(e.room))].filter(q => q.brain); }
+  all() { const { players, enemies } = this.game, rooms = players.map(p => p.room); return [...players, ...this.game.pets, ...enemies.filter(e => e.state !== 'dying' && e.state !== 'sleep' && rooms.includes(e.room))].filter(q => q.brain); }
   next(k) { const L = this.all(); if (L.length) this.who = L[(L.indexOf(this.who) + k + L.length) % L.length]; sfx('menu'); }
   // Which one is nearest to your finger?
   tapped(x, y) {
     const { game } = this; let best = null, low = 60;
-    this.views.forEach(v => { if (!v || x < v.left || x > v.left + v.width) return; for (const q of [...game.players, ...game.enemies]) { if (q.state === 'dying' || q.state === 'sleep') continue; const at = v.toScreen(q.x, q.isBoss ? 1.4 : 0.7, q.z), d = Math.hypot(at.x + v.left - x, at.y - y) - (q.isBoss ? 40 : 0); if (at.seen && d < low) { low = d; best = q; } } });
+    this.views.forEach(v => { if (!v || x < v.left || x > v.left + v.width) return; for (const q of [...game.players, ...game.pets, ...game.enemies]) { if (q.state === 'dying' || q.state === 'sleep') continue; const at = v.toScreen(q.x, q.isBoss ? 1.4 : 0.7, q.z), d = Math.hypot(at.x + v.left - x, at.y - y) - (q.isBoss ? 40 : 0); if (at.seen && d < low) { low = d; best = q; } } });
     if (!best) return; if (best.brain) { this.who = best; sfx('menu'); } else game.fx.text(best.x, best.tall || 1.9, best.z, 'No code', 'xp');
   }
   // game.js tells us how each half of the screen is drawn, so the 🧩 can sit on top of the one you picked.

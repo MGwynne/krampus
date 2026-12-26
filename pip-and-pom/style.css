@@ -110,3 +110,5 @@ body:not(.keys) :is(#workshop, #team) .picked:not(.chosen) { border-color: trans
 body.stopped::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(rgba(120, 100, 220, .12) 35%, rgba(70, 40, 170, .5)); }
 /* sections that fold up, in the Workshop */
 .shelf { margin: 0 0 8px; } .shelf .opts { margin-top: 6px; } .shelf .opts[hidden] { display: none; } #workshop .shelf-top { display: block; width: 100%; text-align: left; padding: 8px 12px; border-radius: 12px; border: 3px solid #d8d2ea; background: #f4f0ff; font-weight: 700; font-size: 15px; color: var(--ink); }
+/* seven tabs have to fit next to the round buttons */
+@media (min-aspect-ratio: 1/1) and (max-width: 1130px) { #workshop #shop-tabs button { padding: 6px 8px; font-size: 14px; } #shop-tabs { gap: 4px; } }

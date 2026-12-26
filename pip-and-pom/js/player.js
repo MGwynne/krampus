@@ -17,7 +17,7 @@ import * as T from '../../game/lib/three.module.js';
 
 const DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 export const LEAN = -0.22;                        // everybody leans back a little, so you can see their faces
-export const newStats = () => ({ health: PLAYER.health, maxHealth: PLAYER.health, sword: PLAYER.sword, power: 1, wait: 1, tough: 0, xp: 0, level: 1, item: null, friend: 0, outfit: 'plain', outfits: ['plain'], weapon: 'sword', weapons: ['sword'], spells: [], spell: null, mana: 100 });
+export const newStats = () => ({ health: PLAYER.health, maxHealth: PLAYER.health, sword: PLAYER.sword, power: 1, wait: 1, tough: 0, xp: 0, level: 1, item: null, friend: 0, outfit: 'plain', outfits: ['plain'], weapon: 'sword', weapons: ['sword'], spells: [], spell: null, mana: 100, pet: false, petAway: false });
 
 const QUIET = { held: [], dir: null, take: () => false, down: () => false };      // the keys do nothing for an elf who has code
 
@@ -75,7 +75,7 @@ export class Player {
     if (input.take('swap')) this.nextSpell();
     if (input.take('friend')) this.callFriend();
     if (input.take('jingle')) this.jingle();
-    if (input.take('use')) { if (this.near) this.near.use(this); else if (this.outfit === 'reindeer' && this.dashWait <= 0) this.startDash(); }
+    if (input.take('use')) { if (this.near) this.near.use(this); else if (this.petNear) this.petNear.pat(this); else if (this.outfit === 'reindeer' && this.dashWait <= 0) this.startDash(); }
     const other = this.mate; if (other?.down && this.near == null && input.down('use') && Math.hypot(other.x - this.x, other.z - this.z) < REVIVE.range) { this.helping = other; other.beingHelped = dt; }
     if (input.take('wardrobe')) game.openWardrobe(this);
     this.animate(dt);

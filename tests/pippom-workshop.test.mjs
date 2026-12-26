@@ -9,7 +9,7 @@ const check = (name, fn, size = { width: 1000, height: 700 }, more = {}, saved =
   const c = await b.newContext({ viewport: size, ...more }), p = await c.newPage(), errors = []; p.setDefaultTimeout(12000); p.on('pageerror', e => errors.push(e.message)); if (saved) await p.addInitScript(s => { for (const [k, v] of Object.entries(s)) if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, saved);
   p.load = async () => { await p.waitForFunction(() => window.pippom); await p.evaluate(setup); }; try { await p.goto(`${BASE}/pip-and-pom/?manual`); await p.load(); await fn(p); assert.deepEqual(errors, []); } finally { await c.close(); }
 });
-const tab = (p, n) => p.click(`#shop-tabs button:nth-child(${n + 1})`), page = (p, n) => p.click(`#shop-pages button:nth-child(${n})`);
+const tab = (p, n) => p.click(`#shop-tabs button:nth-child(${n > 1 ? n + 2 : n + 1})`), page = (p, n) => p.click(`#shop-pages button:nth-child(${n})`);
 
 check('design an elf and a monster: it is still there after a reload, and the saved game is not touched', async p => {
   await p.evaluate(() => { g.stats[0].level = 7; g.startFloor(2); g.title(); }); const saved = () => p.evaluate(() => JSON.stringify([1, 2].map(n => localStorage.getItem('pip-and-pom-save-' + n)))), first = await saved();
