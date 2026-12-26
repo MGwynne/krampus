@@ -67,6 +67,11 @@ export class Game {
   // Two elves, and one of them runs on code? Then the other one gets the whole screen and all the keys.
   setAlone(i) { this.alone = i; this.input.only = i ?? (this.solo ? 0 : null); document.body.classList.toggle('solo', this.solo || i !== null); document.body.classList.toggle('alone1', i === 1); }
   setCount(n, then = () => this.title()) { this.count = n; this.input.solo = n === 1; try { localStorage.setItem(COUNT, n); } catch { /* private mode */ } document.body.classList.toggle('solo', n === 1); then(); }
+  // A line on the floor, drawn by somebody's pen. The oldest dots go first.
+  trail(x, z, color) {
+    const MOST = 900; let d = this.dots; if (!d || !this.extras.includes(d)) { d = this.dots = new T.InstancedMesh(new T.CircleGeometry(0.11, 10).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false }), MOST); d.count = 0; d.next = 0; d.frustumCulled = false; this.extras.push(d); this.scene.add(d); }
+    d.setMatrixAt(d.next, new T.Matrix4().makeTranslation(x, 0.035, z)); d.setColorAt(d.next, new T.Color(color)); d.next = (d.next + 1) % MOST; d.count = Math.max(d.count, d.next || MOST); d.instanceMatrix.needsUpdate = true; d.instanceColor.needsUpdate = true;
+  }
   after(seconds, fn) { this.timers.push({ t: seconds, fn }); }
 
   // -------------------------------------------------------------- the rules ---
@@ -119,7 +124,7 @@ export class Game {
   // A level from the Workshop. It never touches the saved game.
   // When you play all the levels, the elves take what they won into the next one (mine.stats).
   playMine(mine) {
-    this.mine = mine; this.stage = ''; this.stats = mine.stats?.length === this.count ? JSON.parse(JSON.stringify(mine.stats)) : mine.designs.heroes.slice(0, this.count).map(heroStats); this.stats.forEach((s, i) => { s.health = s.maxHealth; if (mine.stats) s.design = { ...s.design, code: mine.designs.heroes[i].code }; }); const bots = this.stats.map(s => !!s.design.code?.on); this.setAlone(this.count === 2 && bots[0] !== bots[1] ? bots.indexOf(false) : null); this.live.reset(); this.coded = [...this.stats.map(s => s.design), ...mine.designs.monsters.filter(m => mine.level.rooms.some(r => r.monsters[m.id] > 0)), mine.designs.bosses.find(b => b.id === mine.level.boss)].some(d => d?.code?.on); this.pending = [...(mine.pending || [0, 0])]; this.getUps = mine.level.getUps; this.build(-1, makeFloor(mine.level, mine.designs)); this.state = 'playing'; this.screen(null); document.body.classList.add('in-game'); this.input.letGo();
+    this.mine = mine; this.shared = {}; this.stage = ''; this.stats = mine.stats?.length === this.count ? JSON.parse(JSON.stringify(mine.stats)) : mine.designs.heroes.slice(0, this.count).map(heroStats); this.stats.forEach((s, i) => { s.health = s.maxHealth; if (mine.stats) s.design = { ...s.design, code: mine.designs.heroes[i].code }; }); const bots = this.stats.map(s => !!s.design.code?.on); this.setAlone(this.count === 2 && bots[0] !== bots[1] ? bots.indexOf(false) : null); this.live.reset(); this.coded = [...this.stats.map(s => s.design), ...mine.designs.monsters.filter(m => mine.level.rooms.some(r => r.monsters[m.id] > 0)), mine.designs.bosses.find(b => b.id === mine.level.boss)].some(d => d?.code?.on); this.pending = [...(mine.pending || [0, 0])]; this.getUps = mine.level.getUps; this.build(-1, makeFloor(mine.level, mine.designs)); this.state = 'playing'; this.screen(null); document.body.classList.add('in-game'); this.input.letGo();
     this.hazards = new Hazards(this); this.puzzle = noPuzzle; this.music = this.floor.dark ? 'dark' : 'dungeon'; const { rooms } = this.world, X = this.world.mark('X'); this.boss = new MyBoss(this, this.floor.boss, X.x, X.z, X.room); this.enemies.push(this.boss); this.scene.add(this.boss.root);
     for (const [id, def] of Object.entries(this.floor.rooms)) { const room = rooms[id]; spots(this.world, room, def.monsters.length, def).forEach((s, k) => this.addEnemy(def.monsters[k], s.x, s.z, room)); room.prize = def.prize; const h = room.marks.find(m => m.ch === 'h'); if (def.chest === 'trick') this.addChest(h, [], false, false, () => { this.after(0.3, () => { const e = this.addEnemy('giftHop', h.x, h.z + 0.6, room); e.set('walk'); sfx('bark'); this.hud.toastAll('It was a trick! Look out!'); }); }); else if (LOOT[def.chest]) this.addChest(h, LOOT[def.chest]); }
     for (const r of Object.values(rooms)) if (!this.enemies.some(e => e.room === r)) { this.clearRoom(r, true); this.givePrize(r); }
@@ -144,7 +149,7 @@ export class Game {
   }
   addEnemy(type, x, z, room) { const e = isDesign(type) ? new Monster(this, type, x, z, room) : new Enemy(this, type, x, z, room); this.enemies.push(e); this.scene.add(e.root); return e; }
   enemyDefeated(e) {
-    this.enemies = this.enemies.filter(q => q !== e); if (e.isBoss) return; if (!this.mine || this.mine.level.cards === 'yes') this.players.forEach(p => p.gainXp(e.cfg.xp)); if (e.cfg.xp) this.fx.text(e.x, 1.1, e.z, `+${e.cfg.xp} ⭐`, 'xp');
+    this.players.forEach(p => { if (p.brain && p.room === e.room) p.brain.wins++; }); this.enemies = this.enemies.filter(q => q !== e); if (e.isBoss) return; if (!this.mine || this.mine.level.cards === 'yes') this.players.forEach(p => p.gainXp(e.cfg.xp)); if (e.cfg.xp) this.fx.text(e.x, 1.1, e.z, `+${e.cfg.xp} ⭐`, 'xp');
     const leaves = e.design?.drops; if (!leaves || leaves === 'some') { if (Math.random() < HEART_DROP.chance) this.drop('heart', e.x, e.z); } else if (e.cfg.xp) (leaves === 'lots' ? ['heart', 'star', 'item'] : leaves === 'none' ? [] : [leaves]).forEach((k, i) => this.drop(k, e.x + i * 0.8 - 0.4, e.z, { id: k === 'item' ? pick(Object.keys(ITEMS)) : undefined })); this.after(0.05, () => { if (!e.room.cleared && !e.room.boss && !this.enemies.some(q => q.room === e.room)) this.clearRoom(e.room); });
   }
   bossDefeated(b) {

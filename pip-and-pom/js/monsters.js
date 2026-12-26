@@ -37,7 +37,7 @@ export class Monster extends Enemy {
     }
     if (this.brain && this.state === 'walk' && !(this.flee > 0)) { this.y = 0; this.brain.step(dt); return; }      // it has code
     if (this.state === 'walk') { this.y = 0; if (who && this.special(dt, who)) return; } else if (this.state !== 'leap') this.y = 0;
-    super.think(dt, who);
+    super.think(dt, this.state === 'windup' && this.straight ? this.straight : who);
   }
   special(dt, who) {
     const { game, design: d } = this;
@@ -83,6 +83,7 @@ export class MyBoss extends Boss {
     super(game, 'mine', x, z, room, { name: d.name, design: d, colors: [d.color, d.color2], hp: d.health, damage: d.strength, speed: tiles(d.speed), radius: Math.min(1.3, bodyWidth(d) * scale), xp: 100, helpers: game.floor.helpers, phases: d.angry === 'no' ? 1 : 2, change: hat ? [`${d.name} found a hat!`, 'Ho ho... oh no.'] : dark ? [`${d.name} turns dark!`, 'Watch the ground!'] : [`${d.name} is furious!`, 'Watch out!'], fury: hat || dark ? 1.2 : 1.4, moves: [moves, hat ? [BOSS_MOVES.presents, ...moves] : dark ? [BOSS_MOVES.roots, ...moves, BOSS_MOVES.dizzy] : moves] });
   }
   get brain() { const { design } = this.cfg; return design.code?.on ? this.mind ??= new Brain(this, 'boss', design) : null; }
+  think(dt) { super.think(dt); if (this.state === 'fight') this.brain?.draw(); }
   *play() { if (this.brain) yield* this.brain.main(); else yield* super.play(); }
   makeModel() { const m = monsterDesign(this.cfg.design, bossScale(this.cfg.design)); m.p.hat.visible = false; return m; }
   nextPhase() { super.nextPhase(); if (this.cfg.design.angry === 'hat') { this.p.hat.visible = true; sfx('bells'); } if (this.cfg.design.angry === 'dark') { this.game.fx.explosion(this.x, this.z, 3, [0x3a2a7a, 0xb48cff, 0x5cffd8]); sfx('howl'); } }

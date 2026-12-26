@@ -10,7 +10,7 @@ import * as T from '../../game/lib/three.module.js';
 import { HERO, MONSTER, BOSS, LEVEL, ROOM, BOSS_ROOM, ROOM_1, LAYOUTS, THINGS, LIMITS, HERO_1, MONSTER_1, BOSS_1, LEVEL_1, STARTER, HOW_HARD, clean, surprise, someName, chillies, pick } from './parts.js';
 import { heroDesign, monsterDesign } from './makers.js';
 import { oneRoom, spots } from './custom.js';
-import { cleanCode, cleanMine, openMine } from './brain.js';
+import { MOST_VARS, cleanCode, cleanMine, cleanVars, openMine } from './brain.js';
 import { codePage } from './coder.js';
 import { World } from './world.js';
 import { chest } from './models.js';
@@ -26,21 +26,21 @@ const make = (tag, cls = '', text = '') => { const e = document.createElement(ta
 const newId = L => { let n = 1; while (L.some(q => q.id === 'n' + n)) n++; return 'n' + n; };
 const cleanRoom = (r, monsters) => ({ ...clean(ROOM, r, ROOM_1), monsters: Object.fromEntries(Object.entries(r?.monsters || {}).filter(([id, n]) => monsters.some(m => m.id === id) && n > 0).map(([id, n]) => [id, Math.min(LIMITS.inRoom, Math.round(n))])) });
 // A design, with its code if it has any.
-const whole = (key, d, or, mine) => { const out = clean(TABS[key].form, d, or), code = key !== 'levels' && cleanCode(d?.code, TABS[key].kind, out, mine); return code ? { ...out, code } : out; };
+const whole = (key, d, or, mine, vars) => { const out = clean(TABS[key].form, d, or), code = key !== 'levels' && cleanCode(d?.code, TABS[key].kind, out, mine, vars); return code ? { ...out, code } : out; };
 // Check everything that was saved, so an old or broken save can never stop the game.
 export function tidy(s) {
-  s ||= STARTER; const blocks = cleanMine(s.blocks);
-  const list = (key, or) => { const L = Array.isArray(s?.[key]) && s[key].length ? s[key] : STARTER[key]; return L.slice(0, TABS[key].most || 2).map((d, i) => ({ id: 'x' + i, ...whole(key, d, or, blocks) })); };
-  const heroes = [0, 1].map(i => whole('heroes', s?.heroes?.[i], STARTER.heroes[i], blocks)), monsters = list('monsters', MONSTER_1), bosses = list('bosses', BOSS_1), from = Array.isArray(s?.levels) && s.levels.length ? s.levels : STARTER.levels;
+  s ||= STARTER; const vars = cleanVars(s.vars || [{ id: 'v1', name: 'counter' }]), blocks = cleanMine(s.blocks, vars);
+  const list = (key, or) => { const L = Array.isArray(s?.[key]) && s[key].length ? s[key] : STARTER[key]; return L.slice(0, TABS[key].most || 2).map((d, i) => ({ id: 'x' + i, ...whole(key, d, or, blocks, vars) })); };
+  const heroes = [0, 1].map(i => whole('heroes', s?.heroes?.[i], STARTER.heroes[i], blocks, vars)), monsters = list('monsters', MONSTER_1), bosses = list('bosses', BOSS_1), from = Array.isArray(s?.levels) && s.levels.length ? s.levels : STARTER.levels;
   const levels = list('levels', LEVEL_1).map((l, i) => ({ ...l, boss: bosses.some(b => b.id === from[i].boss) ? from[i].boss : bosses[0].id, rooms: (Array.isArray(from[i].rooms) && from[i].rooms.length ? from[i].rooms : [{}]).slice(0, LIMITS.rooms).map(r => cleanRoom(r, monsters)), bossRoom: clean(BOSS_ROOM, from[i].bossRoom, ROOM_1) }));
-  return { name: gameName(s.name), ...(/^g\w+$/.test(s.gid) ? { gid: s.gid } : {}), heroes, monsters, bosses, levels, blocks };
+  return { name: gameName(s.name), ...(/^g\w+$/.test(s.gid) ? { gid: s.gid } : {}), heroes, monsters, bosses, levels, blocks, vars };
 }
 
 export class Workshop {
   constructor(game) {
     addEventListener('pointerdown', () => document.body.classList.remove('keys'), true);                      // the ring round a button is only for people who use keys
     $('shop-file').onchange = e => { this.upload(e.target.files[0]); e.target.value = ''; };
-    this.game = game; this.tab = 'heroes'; this.at = { heroes: 0, monsters: 0, bosses: 0, levels: 0 }; this.page = { heroes: 0, monsters: 0, bosses: 0, levels: 0 }; this.room = 0; this.t = 0; this.faces = new Map(); this.designs = tidy(read(SAVE)); if (this.designs.gid) this.store();
+    this.game = game; this.tab = 'heroes'; this.at = { heroes: 0, monsters: 0, bosses: 0, levels: 0 }; this.page = { heroes: 0, monsters: 0, bosses: 0, levels: 0 }; this.room = 0; this.t = 0; try { this.advanced = localStorage.getItem('pip-and-pom-advanced') === 'yes'; } catch { /* private mode */ } this.faces = new Map(); this.designs = tidy(read(SAVE)); if (this.designs.gid) this.store();
     const s = this.scene = new T.Scene(); s.background = new T.Color(0xbfe0f5); s.add(this.light = new T.HemisphereLight(0xffffff, 0xb09ad9, 2)); const sun = new T.DirectionalLight(0xfff6e0, 2.4); sun.position.set(-4, 8, 7); s.add(sun); this.sky = s.background.clone(); this.camera = new T.PerspectiveCamera(28, 1, 0.1, 250);
     const stand = (r, y, c) => { const m = new T.Mesh(new T.CylinderGeometry(r, r * 1.04, 0.16, 48), new T.MeshLambertMaterial({ color: c })); m.position.y = y; return m; }; this.stand = new T.Group(); this.stand.add(stand(1, -0.08, 0xffffff), stand(1.1, -0.24, 0xe2273b)); this.turn = new T.Group(); s.add(this.stand, this.turn);
     const tap = (id, fn) => { $(id).onclick = () => { unlock(); sfx('menu'); fn(); }; }; for (const n of [1, 2]) tap('shop-' + n, () => game.setCount(n, () => this.show())); tap('shop-play', () => this.play()); tap('shop-all', () => this.playAll());
@@ -151,7 +151,7 @@ export class Workshop {
 
   // ------------------------------------------------------------- saving to a file ---
   // A level takes its monsters and its boss with it. A game takes everything.
-  pack() { if (this.tab === 'games') { const { gid, ...design } = this.designs; return { game: 'Pip & Pom Workshop', version: 1, kind: 'game', design }; } const D = this.designs, alone = q => (q.code ? { ...q, code: { ...q.code, does: openMine(q.code.does, D.blocks) } } : q), d = alone(this.design), { kind } = TABS[this.tab]; return { game: 'Pip & Pom Workshop', version: 1, kind, design: d, ...(kind === 'level' ? { monsters: D.monsters.filter(m => d.rooms.some(r => r.monsters[m.id] > 0)).map(alone), bosses: D.bosses.filter(b => b.id === d.boss).map(alone) } : {}) }; }
+  pack() { if (this.tab === 'games') { const { gid, ...design } = this.designs; return { game: 'Pip & Pom Workshop', version: 1, kind: 'game', design }; } const D = this.designs, alone = q => (q.code ? { ...q, code: { ...q.code, does: openMine(q.code.does, D.blocks) } } : q), d = alone(this.design), { kind } = TABS[this.tab]; return { game: 'Pip & Pom Workshop', version: 1, kind, design: d, ...(JSON.stringify([d, D.monsters, D.bosses]).includes('"v') ? { vars: D.vars } : {}), ...(kind === 'level' ? { monsters: D.monsters.filter(m => d.rooms.some(r => r.monsters[m.id] > 0)).map(alone), bosses: D.bosses.filter(b => b.id === d.boss).map(alone) } : {}) }; }
   download() {
     const name = `${this.design.name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'design'}.${TABS[this.tab].kind}.json`, file = new File([JSON.stringify(this.pack(), null, 1)], name, { type: 'application/json' });
     if (navigator.standalone && navigator.canShare?.({ files: [file] })) { navigator.share({ files: [file] }).catch(() => {}); return; }      // opened from the home screen of an iPad, there are no downloads, but there is "Save to Files"
@@ -161,15 +161,20 @@ export class Workshop {
   unpack(f) {
     if (f?.kind === 'game' && f.game === 'Pip & Pom Workshop' && Array.isArray(f.design?.levels)) { this.stash(); const n = tidy({ ...f.design, gid: 'g' + Date.now().toString(36) + 'f' }); this.designs = n; n.name = this.onlyName(n.name); this.tab = 'games'; this.use(n, `${n.name} is ready! 🎮`); return; }
     const D = this.designs, [key, tab] = Object.entries(TABS).find(([, t]) => t.kind === f?.kind && t.kind !== 'game') || []; if (!key || f.game !== 'Pip & Pom Workshop' || typeof f.design !== 'object' || !f.design) throw 0; const same = (a, b) => JSON.stringify({ ...a, id: 0 }) === JSON.stringify({ ...b, id: 0 });
-    if (key === 'heroes') { D.heroes[this.tab === 'heroes' ? this.at.heroes : 0] = whole('heroes', f.design, HERO_1); this.tab = 'heroes'; }
+    if (key === 'heroes') { D.heroes[this.tab === 'heroes' ? this.at.heroes : 0] = whole('heroes', this.adopt(f), HERO_1, D.blocks, D.vars); this.tab = 'heroes'; }
     else {
-      const packs = key === 'levels' ? tidy({ monsters: f.monsters, bosses: f.bosses, levels: [f.design] }) : tidy({ [key]: [f.design] }), map = {}, plan = []; let room = { monsters: LIMITS.monsters - D.monsters.length, bosses: LIMITS.bosses - D.bosses.length, levels: LIMITS.levels - D.levels.length };
+      const design = this.adopt(f), packs = key === 'levels' ? tidy({ monsters: f.monsters, bosses: f.bosses, levels: [design], vars: D.vars }) : tidy({ [key]: [design], vars: D.vars }), map = {}, plan = []; let room = { monsters: LIMITS.monsters - D.monsters.length, bosses: LIMITS.bosses - D.bosses.length, levels: LIMITS.levels - D.levels.length };
       // Monsters you already have are used again, and not added twice. Nothing is added unless everything fits.
       for (const k of key === 'levels' ? ['monsters', 'bosses'] : [key]) for (const d of packs[k]) { const have = key === 'levels' && D[k].find(q => same(q, d)); if (have) map[k + d.id] = have.id; else { plan.push([k, d]); room[k]--; } } if (key === 'levels') room.levels--;
       if (Object.values(room).some(n => n < 0)) throw 'Your Workshop is full! Put something in the bin first.'; for (const [k, d] of plan) { const old = d.id; D[k].push({ ...d, id: map[k + old] = newId(D[k]) }); }
       if (key === 'levels') { const [l] = packs.levels; D.levels.push({ ...l, id: newId(D.levels), boss: map['bosses' + l.boss], rooms: l.rooms.map(r => ({ ...r, monsters: Object.fromEntries(Object.entries(r.monsters).map(([id, n]) => [map['monsters' + id], n])) })) }); } this.tab = key; this.at[key] = D[key].length - 1; this.room = 0;
     }
     this.show(true); this.say(`${f.design.name} is ready! ${tab.icon}`);
+  }
+  // Code from another game uses other variables. Use the ones here with the same name, or make them.
+  adopt(f) {
+    const D = this.designs, map = {}, all = JSON.stringify([f.design, f.monsters, f.bosses]); for (const v of cleanVars(f.vars)) { if (!all.includes(`"${v.id}"`)) continue; let have = D.vars.find(q => q.name === v.name); if (!have && D.vars.length < MOST_VARS) { let n = 1; while (D.vars.some(q => q.id === 'v' + n)) n++; have = { ...v, id: 'v' + n }; D.vars.push(have); } map[v.id] = (have || D.vars[0])?.id; }
+    const walk = o => (Array.isArray(o) ? o.map(walk) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, q]) => [k, (k === 'k' || k === 'v') && Object.hasOwn(map, q) ? map[q] : walk(q)])) : o); if (f.monsters) f.monsters = walk(f.monsters); if (f.bosses) f.bosses = walk(f.bosses); return walk(f.design);
   }
   say(text) { const e = $('shop-say'); e.textContent = text; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
   // A little photo for the buttons. Only taken again when the design looks different.
