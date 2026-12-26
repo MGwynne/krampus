@@ -4,7 +4,7 @@
 // There is ONE world with ONE list of enemies, chests and doors. Two cameras look at it,
 // one for each elf (or one camera, when playing alone). game.state is always one of:
 //   title, playing, cards (level-up), paused, fallen (everybody is down),
-//   ending (a film, see ending.js and darkfilm.js), victory
+//   ending (a film, see ending.js, darkfilm.js and finalfilm.js), victory
 //
 // Floors 1 to 5 are the story. Floors 6 to 8 are the Tanglewood, behind the dark door (dark.js).
 //
@@ -24,6 +24,7 @@ import { chest, thing, person } from './models.js';
 import { HUD } from './hud.js';
 import { Ending } from './ending.js';
 import { DarkFilm } from './darkfilm.js';
+import { FinalFilm } from './finalfilm.js';
 import { addDoor, addLanterns, Hazards } from './dark.js';
 import { Input, ACTIONS, LABELS } from './input.js';
 import { inside, pick } from '../../game/js/actor.js';
@@ -129,8 +130,8 @@ export class Game {
   nextFloor() { this.pickups.filter(q => ['outfit', 'friend'].includes(q.kind)).forEach(q => this.collect(this.players[q.owner], q)); sfx('bells'); this.startFloor(this.floorIndex + 1); }
   checkAllDown() { if (this.players.every(p => p.down && !p.napping) && this.state === 'playing') { this.state = 'fallen'; music(''); this.after(1.6, () => { if (this.state === 'fallen') this.screen('fallen'); }); } }
   whiteOut() { $('fade').classList.remove('go'); void $('fade').offsetWidth; $('fade').classList.add('go'); }
-  // The Tanglewood is finished. Krampus is gone, and so is the dark.
-  finishDark() { this.darkWon = true; this.stage = ''; this.finished(); this.save(this.won ? 0 : this.homeFloor()); this.hud.close(0); this.hud.close(1); this.hud.clear(); this.input.letGo(); music('victory'); sfx('level'); this.win(); }
+  // The Tanglewood is finished. It is saved first, in case somebody closes the game during the film.
+  finishDark() { this.darkWon = true; this.stage = ''; this.finished(); this.save(this.won ? 0 : this.homeFloor()); this.roll(() => new FinalFilm(this, () => this.win())); }
   homeFloor() { return Math.min(MAIN - 1, this.best || 0); }
   finished() { const m = MODE_ORDER[this.easiest]; if (m && !this.beaten.includes(m)) { this.opened = m === 'hard' && !this.canPlay('extreme'); this.beaten.push(m); if (!this.sandbox) keep(BEATEN, this.beaten.join()); } }
   startKrampus() {
@@ -139,10 +140,13 @@ export class Game {
     r.cleared = false; r.awake = false; this.boss = new Boss(this, 'krampus', r.x, r.z - 2, r); this.enemies.push(this.boss); this.scene.add(this.boss.root); this.state = 'playing'; this.screen(null); this.input.letGo(); this.whiteOut();
   }
   film() {
-    const dark = this.floorIndex === LAST; if (!dark) { this.won = true; this.finished(); this.save(0); } this.hud.close(0); this.hud.close(1); this.hud.clear(); this.input.letGo(); this.screen(null); this.ending = dark ? new DarkFilm(this, () => this.startKrampus()) : new Ending(this, () => this.win()); this.state = 'ending'; document.body.classList.add('film'); this.whiteOut();
+    const dark = this.floorIndex === LAST; if (!dark) { this.won = true; this.finished(); this.save(0); } this.roll(() => dark ? new DarkFilm(this, () => this.startKrampus()) : new Ending(this, () => this.win()));
+  }
+  roll(film) {
+    this.hud.close(0); this.hud.close(1); this.hud.clear(); this.input.letGo(); this.screen(null); this.ending = film(); this.state = 'ending'; document.body.classList.add('film'); this.whiteOut();
   }
   win() { if (this.state === 'victory') return; this.state = 'victory'; const dark = this.floorIndex === LAST; $('win-title').innerHTML = dark ? 'You beat <span>the dark!</span>' : 'You saved <span>Christmas!</span>';
-    $('win-story').textContent = dark ? `Krampus is gone, and the Tanglewood is only a wood.${this.won ? '' : ' But Master Santa is still waiting in his fortress!'}` : 'Master Santa is gone... and it is Christmas! Presents for everybody!';
+    $('win-story').textContent = dark ? `Krampus is nothing but glitter, and the Tanglewood is only a wood.${this.won ? '' : ' But Master Santa is still waiting in his fortress!'}` : 'Master Santa is gone... and it is Christmas! Presents for everybody!';
     // Never found the dark door? Say that there is one, but not where.
     const tell = [!dark && !this.found && '🌀 Psst... there is a secret! Somewhere, on one of the floors, a dark door is hidden. Look for something that flickers purple.', !dark && this.found && !this.darkWon && '🌀 The Tanglewood is still waiting behind the dark door...', this.opened && '⚡ Extreme is open!'].filter(Boolean); this.opened = false; $('win-secret').textContent = tell.join(' '); $('win-secret').hidden = !tell.length;
     $('win-text').textContent = this.stats.map((s, i) => `${HEROES[i].name}: level ${s.level}, ${s.outfits.length - 1} of 6 outfits`).join('   ·   '); this.screen('victory'); }
@@ -257,8 +261,8 @@ export class Game {
 }
 
 const game = window.pippom = new Game(), q = new URLSearchParams(location.search); game.manual = q.has('manual');
-if (q.has('floor') || q.has('ending')) { game.save = () => {}; game.sandbox = true; if (MODES[q.get('mode')]) game.modeName = q.get('mode'); if (q.has('players')) { game.count = q.get('players') === '1' ? 1 : 2; game.input.solo = game.solo; document.body.classList.toggle('solo', game.solo); } game.stats = game.fresh(); if (q.has('outfit')) game.stats.forEach(s => { s.outfits = ['plain', ...OUTFIT_ORDER]; if (OUTFITS[q.get('outfit')]) s.outfit = q.get('outfit'); }); if (q.has('friend')) game.stats.forEach(s => { s.friend = 1; }); game.startFloor(q.has('ending') ? (q.get('ending') === 'dark' ? LAST : MAIN - 1) : Math.min(LAST, Math.max(0, Number(q.get('floor')) - 1 || 0)), q.get('stage') || ''); }   // ?floor=3 looks around without touching the save
-if (q.has('ending')) { const go = () => { game.input.onAny = unlock; unlock(); if (!game.ending) game.film(); }; if (game.manual) go(); else { game.hud.banner('The end', 'Tap or press a key to watch', 999); game.input.onAny = go; } }      // ?ending shows only the film. Browsers want a tap before they play sound.
+if (q.has('floor') || q.has('ending')) { game.save = () => {}; game.sandbox = true; if (MODES[q.get('mode')]) game.modeName = q.get('mode'); if (q.has('players')) { game.count = q.get('players') === '1' ? 1 : 2; game.input.solo = game.solo; document.body.classList.toggle('solo', game.solo); } game.stats = game.fresh(); if (q.has('outfit')) game.stats.forEach(s => { s.outfits = ['plain', ...OUTFIT_ORDER]; if (OUTFITS[q.get('outfit')]) s.outfit = q.get('outfit'); }); if (q.has('friend')) game.stats.forEach(s => { s.friend = 1; }); game.startFloor(q.has('ending') ? (['dark', 'krampus'].includes(q.get('ending')) ? LAST : MAIN - 1) : Math.min(LAST, Math.max(0, Number(q.get('floor')) - 1 || 0)), q.get('stage') || ''); }   // ?floor=3 looks around without touching the save
+if (q.has('ending')) { const go = () => { game.input.onAny = unlock; unlock(); if (!game.ending) q.get('ending') === 'krampus' ? game.finishDark() : game.film(); }; if (game.manual) go(); else { game.hud.banner('The end', 'Tap or press a key to watch', 999); game.input.onAny = go; } }      // ?ending shows only the film. Browsers want a tap before they play sound.
 let last = performance.now(), extra = 0, slow = 0;
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000); last = now; game.input.readPads();

@@ -17,7 +17,7 @@ import { THEMES, paintRot } from './themes.js';
 import { sfx, music, say, hush } from './audio.js';
 
 export const CHANGE = 14, FIGHT = 27.5;
-const ramp = (t, a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a + (b - a) * k;
+export const ramp = (t, a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a + (b - a) * k;
 const TEAL = 0x5cffd8, VIOLET = 0xb48cff, MOON = 0xf6ecc4, FIRE = 0xff7a2c;
 const SHOTS = [
   [0, [2.6, 2.6, 8.4], [1.4, 2.2, 6.6], [0, 1.7, 0], [0, 1.5, 0]],
@@ -34,11 +34,16 @@ export class DarkFilm {
   constructor(game, onEnd) {
     this.game = game; this.onEnd = onEnd; this.t = 0; this.shake = 0; this.bolt = 0; this.talking = 0; this.own = []; this.words = document.getElementById('film-text'); this.words.textContent = '';
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(40, 1, 0.1, 160); this.fx = new Effects(this.scene, [document.createElement('div')], () => []); this.buildStage();
+    this.elves = game.stats.map((s, i) => { const m = heroModel(i, HEROES[i].color, s.outfit); m.side = game.stats.length === 1 ? 0 : i ? 1 : -1; this.scene.add(m.root); return m; });
+    this.cast(); this.plan = this.events().sort((a, b) => a[0] - b[0]); this.pose();
+  }
+  // Where the camera is, and when the film stops. finalfilm.js uses the same stage with its own.
+  get shots() { return SHOTS; }
+  get end() { return FIGHT; }
+  cast() {
     const W = this.whisper = person('nightwhisper'), K = this.krampus = person('krampus'); this.paints = [new Paint(W.root), new Paint(K.root)]; this.scene.add(W.root, K.root); K.root.visible = false;
     this.hat = thing('hat'); this.hat.scale.setScalar(1.25); this.hat.visible = false; this.scene.add(this.hat);
     this.shards = Array.from({ length: 12 }, (_, i) => { const m = new T.Mesh(this.keep(new T.SphereGeometry(0.12 + i % 3 * 0.05, 8, 6)), this.keep(new T.MeshBasicMaterial({ color: i % 4 ? MOON : VIOLET }))); m.visible = false; m.scale.z = 0.4; this.scene.add(m); const a = i * 0.524; return { m, x: Math.sin(a) * (2 + i % 3), y: 1 + i % 4, z: Math.cos(a) * (2 + i % 3) * 0.8 + 0.6 }; });
-    this.elves = game.stats.map((s, i) => { const m = heroModel(i, HEROES[i].color, s.outfit); m.side = game.stats.length === 1 ? 0 : i ? 1 : -1; this.scene.add(m.root); return m; });
-    this.plan = this.events().sort((a, b) => a[0] - b[0]); this.pose();
   }
   keep(x) { this.own.push(x); return x; }
 
@@ -87,8 +92,8 @@ export class DarkFilm {
   }
   skip() { if (this.t >= FIGHT) return; hush(); this.words.textContent = ''; this.talking = 0; this.t = FIGHT; this.plan = this.plan.filter(([at]) => at >= FIGHT); }
   draw(r, w, h) {
-    const { t, camera: c } = this, wide = w / h, n = Math.max(0, SHOTS.findLastIndex(s => t >= s[0])), s = SHOTS[n], k = ramp(t, s[0], SHOTS[n + 1]?.[0] ?? FIGHT), v = (a, b) => a.map((q, i) => mix(q, b[i], k)), at = v(s[1], s[2]), to = v(s[3], s[4]), j = () => (Math.random() - 0.5) * this.shake;
-    c.position.set(at[0] + j(), at[1] + j(), at[2] + j()); c.lookAt(...to); c.aspect = wide; c.fov = 2 * Math.atan(0.36 * Math.max(1, 1.5 / wide)) * 180 / Math.PI; c.updateProjectionMatrix(); this.sky.intensity = 1.5 + this.bolt * 4; this.sun.intensity = 1.7 + this.bolt * 2; r.setViewport(0, 0, w, h); r.setScissor(0, 0, w, h); r.render(this.scene, c);
+    const { t, camera: c } = this, wide = w / h, S = this.shots, n = Math.max(0, S.findLastIndex(s => t >= s[0])), s = S[n], k = ramp(t, s[0], S[n + 1]?.[0] ?? this.end), v = (a, b) => a.map((q, i) => mix(q, b[i], k)), at = v(s[1], s[2]), to = v(s[3], s[4]), j = () => (Math.random() - 0.5) * this.shake;
+    c.position.set(at[0] + j(), at[1] + j(), at[2] + j()); c.lookAt(...to); c.aspect = wide; c.fov = 2 * Math.atan(0.36 * Math.max(1, 1.5 / wide)) * 180 / Math.PI; c.updateProjectionMatrix(); this.sky.intensity = 1.5 + this.bolt * 4 + (this.dawn || 0); this.sun.intensity = 1.7 + this.bolt * 2; r.setViewport(0, 0, w, h); r.setScissor(0, 0, w, h); r.render(this.scene, c);
   }
   dispose() { this.over = true; hush(); this.fx.clear(); this.words.textContent = ''; this.own.forEach(x => x.dispose()); this.sun.shadow.map?.dispose(); }
 }

@@ -4,7 +4,7 @@
 
 Needs espeak-ng (a free speaking program), numpy and scipy. The game does not need any of them:
 it only plays the finished files in pip-and-pom/sound/. If you change a line here, change its
-words and times in pip-and-pom/js/ending.js or darkfilm.js too.
+words and times in pip-and-pom/js/ending.js, darkfilm.js or finalfilm.js too.
 """
 import subprocess, sys, tempfile
 from pathlib import Path
@@ -21,6 +21,9 @@ LINES = {                                        # words, speed, pitch (0 is the
     'krampus-1': ('You broke [[_:350]] my mask.', 100, 12),
     'krampus-2': ('Surprise! [[_:250]] It was me, [[_:80]] all along. [[_:250]] Kram-puss!', 122, 0),
     'krampus-3': ('Hah! [[_:80]] Hah! [[_:200]] I always [[_:80]] come back!', 116, 0),
+    'krampus-4': ('You can not [[_:80]] stop me!', 118, 0),
+    'krampus-5': ('Hey! [[_:200]] Put me down!', 135, 22),
+    'krampus-6': ('[[n@U::::::::]]!', 80, 60),
 }
 
 def speak(words, speed, pitch):
@@ -29,18 +32,19 @@ def speak(words, speed, pitch):
         rate, a = wavfile.read(d + '/v.wav')
     return resample_poly(a.astype(float) / 32768, RATE, rate)
 
-def deeper(a, by):
+def deeper(a, by, longer=False):
     """Lower the pitch but keep the timing: stretch the sound, then play it faster."""
     n, hop = 1024, 128
     _, _, S = stft(a, nperseg=n, noverlap=n - hop); at = np.arange(0, S.shape[1] - 1, 1 / by); phase = np.angle(S[:, 0]); turn = 2 * np.pi * hop * np.arange(S.shape[0]) / n; out = []
     for t in at:
         i, f = int(t), t % 1; out.append(((1 - f) * abs(S[:, i]) + f * abs(S[:, i + 1])) * np.exp(1j * phase)); d = np.angle(S[:, i + 1]) - np.angle(S[:, i]) - turn; phase = phase + turn + d - 2 * np.pi * np.round(d / 2 / np.pi)
     _, b = istft(np.array(out).T, nperseg=n, noverlap=n - hop)
+    if longer: return b                            # the same pitch, but it lasts `by` times as long
     return resample(b, len(a))                     # by < 1: a shorter stretch, played slower, is deeper
 
 for name, (words, speed, pitch) in LINES.items():
     if (OUT / f'{name}.wav').exists(): continue                       # delete a file to record it again
-    a = speak(words, speed, pitch); low = 0.84 if name != 'santa-4' else 0.95
+    a = speak(words, speed, pitch); a = deeper(a, 2.9, True) if name == 'krampus-6' else a; low = 0.84 if name != 'santa-4' else 0.95
     v = deeper(a, low) + 0.55 * deeper(a, low * 0.75); v /= abs(v).max(); v = np.tanh(v * 2.2)                       # two throats and a growl
     v = np.concatenate([v, np.zeros(RATE)]); t = np.arange(int(RATE * 1.3)) / RATE; room = np.random.default_rng(1).normal(size=len(t)) * np.exp(-t * 4.5); room[:200] = 0; echo = fftconvolve(v, room)[:len(v)]; echo /= abs(echo).max()
     v = sosfilt(butter(2, [60, 6000], 'band', fs=RATE, output='sos'), v / abs(v).max() + 0.28 * echo); v *= 0.9 / abs(v).max(); v[-3000:] *= np.linspace(1, 0, 3000)

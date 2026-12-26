@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // audio.js: all sound is made from simple beeps and noise, except for
-// the voices of Master Santa and Krampus in the two films. The music is traditional carols written as note lists. The sound maker
+// the voices of Master Santa and Krampus in the three films. The music is traditional carols written as note lists. The sound maker
 // started as a copy of the one in the Krampus game; the tunes are different.
 // ---------------------------------------------------------------------------
 let ctx = null, master, musicBus, noiseBuf;
@@ -80,6 +80,7 @@ const SOUNDS = {
   wind: () => { noise(0.9, 0.1, 420); noise(0.95, 0.12, 600, 'lowpass', 0.6); noise(0.95, 0.1, 380, 'lowpass', 1.3); tone(55, 49, 3.4, 0.16, 'sine'); },
   thunder: () => { noise(0.9, 0.4, 340); noise(0.95, 0.25, 160, 'lowpass', 0.3); tone(70, 30, 0.9, 0.3, 'sine'); },
   squeal: () => { tone(300, 1900, 1.4, 0.13, 'triangle'); tone(306, 1960, 1.4, 0.06, 'square'); },
+  scream: () => { for (let i = 0; i < 14; i++) tone(420 + i * 26 + (i % 2) * 70, 400 + i * 30 + (i % 2 ? 0 : 80), 0.24, 0.075, 'sawtooth', i * 0.17); tone(160, 340, 2.5, 0.12, 'sawtooth'); noise(0.9, 0.08, 2200, 'bandpass'); noise(0.95, 0.1, 2600, 'bandpass', 0.8); noise(0.95, 0.12, 3000, 'bandpass', 1.6); },
   firework: () => { tone(500, 1500, 0.22, 0.04, 'sine'); noise(0.4, 0.13, 2400, 'bandpass', 0.22); },
   friend: () => notes([784, 988, 1319, 1568], 0.06, 0.22, 0.12, 'triangle'),
   dizzy: () => { for (let i = 0; i < 5; i++) tone(700 + (i % 2) * 260, 500 + (i % 2) * 260, 0.13, 0.08, 'sine', i * 0.1); },
@@ -98,7 +99,7 @@ export function sfx(name) { SOUNDS[name]?.(); }
 const voices = {}; let voice = null, turn = 0;
 export function loadVoices() {
   if (!ctx) return;
-  for (const n of ['santa-1', 'santa-2', 'santa-3', 'santa-4', 'krampus-1', 'krampus-2', 'krampus-3']) voices[n] ??= fetch(new URL(`../sound/${n}.wav`, import.meta.url)).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null);
+  for (const n of ['santa-1', 'santa-2', 'santa-3', 'santa-4', 'krampus-1', 'krampus-2', 'krampus-3', 'krampus-4', 'krampus-5', 'krampus-6']) voices[n] ??= fetch(new URL(`../sound/${n}.wav`, import.meta.url)).then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => ctx.decodeAudioData(b, ok, no))).catch(() => null);
 }
 export async function say(name) {
   hush(); loadVoices(); const mine = ++turn, asked = performance.now(), sound = await voices[name];
