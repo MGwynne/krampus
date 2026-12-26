@@ -107,6 +107,10 @@ export const OUTFITS = {
   // Only in the Spanish world, behind the flag
   king: { name: 'Three Kings Cloak', text: 'Hearts help you more, and you get more stars', icon: '🤴', heal: 1.6, xp: 1.25 },
   sombrero: { name: 'Sombrero Suit', text: 'Every 4th swing you shake your maracas, and everybody has to dance!', icon: '💃', sword: 1.35, every: 4, range: 3.4, time: 2 },
+  // Mixed out of two other suits, in the washing tub in Santa's castle (tub.js). They are extra: they are not in the % of what you found
+  firenado: { name: 'Fire Tornado', text: 'Baddies fly up AND catch fire. Every 5th hit sends out a whirl of flames', icon: '🌋', mix: ['flame', 'tornado'], sword: 1.25, speed: 1.12, every: 5 },
+  snowstorm: { name: 'Snowstorm', text: 'Lightning jumps from baddie to baddie, and freezes them', icon: '🌩️', mix: ['blizzard', 'storm'], sword: 1.25, speed: 1.08 },
+  blueflame: { name: 'Spooky Blue Flame', text: 'Cold blue fire that jumps a long way. Every second ouch goes right through you', icon: '💙', mix: ['ghost', 'flame'], sword: 1.2 },
   santa: { name: 'Santa Suit', text: 'You get more stars', icon: '🎅', xp: 1.25 },          // from the real Santa: see sack.js
 };
 export const OUTFIT_ORDER = ['explorer', 'master', 'reindeer', 'snowman', 'ginger', 'guardian'];
@@ -115,6 +119,7 @@ export const DARK_ORDER = ['lantern', 'mushroom', 'bramble', 'moth', 'owl', 'kra
 export const GLITCH_ORDER = ['robot', 'sock', 'jet', 'arcade', 'glitch'];
 export const GHOST_ORDER = ['flame', 'blizzard', 'tornado', 'storm', 'ghost']; // from the ghosts of the bosses, in ghost mode
 export const SPAIN_ORDER = ['king', 'sombrero'];                                                 // only in the Spanish world
+export const MIX_ORDER = Object.keys(OUTFITS).filter(id => OUTFITS[id].mix), COSTUMES = Object.keys(OUTFITS).filter(id => id !== 'plain' && !OUTFITS[id].mix);      // COSTUMES = all the ones you can find
 export const GAME_ORDER = ['santa'];                                                           // won in the extra games
 
 // brain: swing = walk up and hit, lob = throw something that lands on a marked spot,

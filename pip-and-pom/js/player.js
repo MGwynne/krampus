@@ -132,6 +132,7 @@ export class Player {
   hurt(damage, fromX, fromZ, { snow = false, dizzy = false } = {}) {
     const { game } = this; if (this.role?.hurt) return this.role.hurt(this, damage, fromX, fromZ); if (this.outfit === 'owl') dizzy = false; if (this.down || this.safe > 0 || game.state !== 'playing') return false;
     if (this.outfit === 'ghost' && !game.haunted && !game.extra) { this.safe = 0.3; game.fx.text(this.x, 1.8, this.z, 'Whoosh!', 'ice'); game.fx.burst(this.x, 0.8, this.z, { n: 8, colors: [0xbfd8ff, 0xffffff], speed: 2 }); return false; }                          // normal baddies cannot touch a ghost
+    if (this.outfit === 'blueflame' && !game.haunted && (this.through = !this.through)) { this.safe = 0.5; game.fx.text(this.x, 1.8, this.z, 'Whoosh!', 'ice'); game.fx.burst(this.x, 0.8, this.z, { n: 12, colors: [0x2f6bff, 0xe6fbff], speed: 2 }); return false; }      // every second one
     if (this.shield > 0) { game.fx.text(this.x, 1.8, this.z, 'Ting!', 'xp'); sfx('block'); this.safe = 0.4; if (game.haunted) part('ghost').scare(this, 2.4); return false; }
     if (this.outfit === 'guardian' && this.guard) { this.guard = false; this.guardWait = OUTFITS.guardian.wait; this.safe = 0.8; game.fx.text(this.x, 1.8, this.z, 'Blocked!', 'xp'); game.fx.burst(this.x, 0.9, this.z, { n: 20, colors: [0xffc93c, 0xffffff], speed: 4 }); sfx('block'); return false; }
     if (snow && this.outfit === 'explorer') damage *= 0.5;

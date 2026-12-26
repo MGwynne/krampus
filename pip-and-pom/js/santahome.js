@@ -20,6 +20,7 @@ import { weaponModel } from './makers.js';
 import { SCENERY } from './themes.js';
 import { melt } from './build.js';
 import { part } from './later.js';
+import { Tub } from './tub.js';
 import { ROPES, drawRing } from './ring.js';
 import { sfx, music } from './audio.js';
 
@@ -35,7 +36,7 @@ export class SantaHome extends House {
     const { game: g } = this, room = (at, look, more = {}) => { const map = plainRoom(...SIZE, { layout: 'open', amount: 0 }, 4); for (const row of map) for (let c = 0; c < row.length; c++) row[c] = '.'; for (const [x, z] of more.big || []) map[z][x] = 'O'; for (const [x, z] of more.start || []) map[z][x] = '@'; return { at, look, things: more.things, map: written(map) }; };
     this.floor({ name: "Santa's castle", theme: 'fortress', size: SIZE, rooms: { boss: room([1, 0], 'fortress', { start: [[8, 8]], big: [[0, 0], [16, 0], [3, 0], [13, 0]], things: ['fir'] }), clothes: room([0, 0], 'barracks'), gold: room([2, 0], 'workshop'), ring: room([1, 1], 'barracks'), cosy: room([2, 1], 'workshop', { big: [[0, 0], [16, 0]], things: ['fir'] }) }, doors: [['boss', 'w', 'clothes'], ['boss', 'e', 'gold'], ['boss', 's', 'ring'], ['gold', 's', 'cosy']] }, this.mine(), { song: 'title' });
     this.settle(); const R = g.world.rooms; for (const d of g.world.doors) g.world.setDoor(d, true); this.gate = g.world.doors.find(d => [d.a, d.b].includes(R.ring)); this.folk = []; this.ring = R.ring; this.fight = null;
-    this.throne(R.boss); this.costumes(R.clothes, 8); this.treasure(R.gold); this.cosy(R.cosy); this.boxing(R.ring); this.mat(R.boss.x0 + 2, R.boss.z1);
+    this.throne(R.boss); this.costumes(R.clothes, 8); this.treasure(R.gold); this.cosy(R.cosy); this.boxing(R.ring); this.tub = new Tub(this, R.boss); this.mat(R.boss.x0 + 2, R.boss.z1);
     this.npc('santa2', R.clothes.x0 + 2.4, R.clothes.z1, { size: 0.55, icon: '🎅', lines: ['I LOOK AFTER THE SOCKS NOW. THERE ARE 4,012.', 'THIS SOCK HAS LOST ITS FRIEND. SO I AM ITS FRIEND.', 'I HAVE NOT CRASHED FOR SIX DAYS.'] });
     g.hud.banner("Santa's castle", 'You found everything! 100%'); if (!progress.done.house) { progress.done.house = true; this.best(1); } g.after(2.6, () => g.hud.toastAll('🥊 There is a boxing ring behind the bottom door!', 5));
   }
@@ -49,7 +50,7 @@ export class SantaHome extends House {
     this.npc('realSanta', R.x, R.z0 + 1.15, { y: 0.55, size: 0.8, sit: true, r: 0, icon: '🎅', lines: ['Ho ho ho! You found EVERYTHING. I had lost half of it myself!', 'My own chair at last. Would you like a mince pie?', `${g.players.map(p => p.name).join(' and ')}. Top of the nice list. In gold pen.`, 'Have you seen the boxing ring? I am much too old. The Snowman is not.', 'It is never too early for next Christmas.'] });
     const rug = new T.Group(); add(rug, 'raw', [2.6, 0.02, 9.4], RED, [0, 0.02, 0]); for (const k of [-1, 1]) add(rug, 'raw', [0.16, 0.03, 9.4], GOLD, [k * 1.3, 0.02, 0]); melt(rug); rug.position.set(R.x, 0, R.z + 1.6); g.scene.add(rug); g.extras.push(rug);
     for (const k of [-1, 1]) this.npc(heroModel(k < 0 ? 0 : 1, k < 0 ? 0xe2273b : 0x2f8bff, 'toy'), R.x + k * 3, R.z0 + 1.4, { size: 1.05, icon: '💂', lines: k < 0 ? ['Halt! Who goes there? Oh, it is you.', 'I have been standing here since breakfast. I LOVE it.'] : ['I am not allowed to laugh. Do not say "sprouts".', 'Pffft. You said sprouts.'] });
-    this.npc('masterSanta', R.x + 5.6, R.z + 2.4, { size: 0.42, icon: '🧹', lines: ['I sweep the floors now. Until March.', 'Do not walk there. I have just done that bit.', 'The real Santa gave me a biscuit. I am NOT crying.'] }); this.npc('reindeer', R.x - 5.6, R.z + 1.6, { size: 0.5, icon: '🦌', lines: ['*munch* *munch*', '*burp*', '(It is eating the Christmas tree.)'] });
+    this.npc('masterSanta', R.x + 3.2, R.z + 1.9, { size: 0.42, icon: '🧹', lines: ['I sweep the floors now. Until March.', 'Do not walk there. I have just done that bit.', 'The real Santa gave me a biscuit. I am NOT crying.'] }); this.npc('reindeer', R.x - 5.6, R.z + 1.6, { size: 0.5, icon: '🦌', lines: ['*munch* *munch*', '*burp*', '(It is eating the Christmas tree.)'] });
   }
   treasure(R) {
     const { game: g } = this, L = [...this.prizes(), [this.beaten.length >= EVERYBODY.length, 'bigstar', `Champion of the ring: ${this.beaten.length} of ${EVERYBODY.length} beaten`]]; L.forEach((q, i) => this.trophy(q, R.x0 + 0.9 + i % 8 * 2.17, R.z0 + 1 + Math.floor(i / 8) * 2.4));
@@ -100,6 +101,7 @@ export class SantaHome extends House {
   tick(dt) {
     const { game: g, ring: R, fight: f } = this;
     if (f) for (const e of [...g.players, ...g.enemies]) { const x = Math.max(R.x - ROPES.x, Math.min(R.x + ROPES.x, e.x)), z = Math.max(R.z - ROPES.z, Math.min(R.z + ROPES.z, e.z)); if (x !== e.x || z !== e.z) { e.x = x; e.z = z; } }                        // nobody leaves the ring
+    this.tub.tick(dt);
     for (const o of this.folk) {
       o.t += dt; o.talk -= dt; o.joy -= dt; const { p, root } = o, near = !o.crowd && !o.sit && g.players.reduce((a, b) => (Math.hypot(b.x - o.x, b.z - o.z) < Math.hypot(a.x - o.x, a.z - o.z) ? b : a)), look = near && Math.hypot(near.x - o.x, near.z - o.z) < 4 ? Math.atan2(near.x - o.x, near.z - o.z) : o.face; o.angle = turnTo(o.angle, look, dt * 5); const s = Math.sin(o.t * 2.2), hop = o.joy > 0 || (o.crowd && f?.on) ? Math.abs(Math.sin(o.t * (o.joy > 0 ? 9 : 5))) * (o.joy > 0 ? 0.35 : 0.14) : 0;
       root.position.y = o.y + hop; root.rotation.set(-0.22, o.angle, 0); if (p.head) p.head.rotation.x = o.talk > 0 ? Math.sin(o.t * 13) * 0.1 - 0.05 : s * 0.03; if (o.sit && p.legL) p.legL.rotation.x = p.legR.rotation.x = -1.4; if (p.armL && p.armR) { const up = o.joy > 0 || (o.crowd && f?.on); p.armL.rotation.x = up ? -2.6 + Math.sin(o.t * 9) * 0.3 : s * 0.05; p.armR.rotation.x = up ? -2.6 - Math.sin(o.t * 9) * 0.3 : -0.2; }

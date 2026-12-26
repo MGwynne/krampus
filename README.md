@@ -98,6 +98,8 @@ The robot lab (also 📊 in Robot Wars) lets two robots, or two versions of the 
 ### Santa's castle
 
 Find everything, all 100%, and your house turns into Santa's castle (`santahome.js`). It has a throne room with Santa back on his throne, a costume hall, a treasure room, a cosy room, and a boxing ring where you can fight any baddie or boss: a fair fight, a stronger one, three at once, or its ghost. Nothing that happens in the ring changes the saved game, except the list of who you have beaten.
+
+In the throne room is a washing tub (`tub.js`). Put two of your elemental suits in: three of the mixes make a new suit (fire and wind, snow and lightning, ghost and fire), and the others make something silly. The new suits are yours in the story too, and are extra: they are not in the %.
 To look at it without finding everything: `?game=house&hundred&players=1&cat`.
 
 ### Keeping your progress

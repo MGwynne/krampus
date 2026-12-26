@@ -5,7 +5,7 @@
 import * as T from '../../game/lib/three.module.js';
 import { add, pivot } from '../../game/js/models.js';
 import { Extra, plainRoom, written, progress, GAMES } from './extras.js';
-import { HEROES, MODES, OUTFITS } from './config.js';
+import { COSTUMES, HEROES, MODES, OUTFITS } from './config.js';
 import { heroModel, thing } from './models.js';
 import { melt } from './build.js';
 import { percent } from './safe.js';
@@ -21,8 +21,10 @@ export class House extends Extra {
   }
   // Each of these puts one part of the house in its place. Santa's castle (santahome.js) has them too, in more rooms.
   costumes(R, across = 10) {
-    const { game: g } = this, own = id => g.stats.some(s => s.outfits.includes(id));
-    Object.keys(OUTFITS).forEach((id, i) => { const x = R.x0 + (across < 10 ? 0.6 : 1) + (i % across) * 2, z = R.z0 + 1 + Math.floor(i / across) * 3, o = OUTFITS[id], has = own(id), m = has ? heroModel(0, HEROES[0].color, id).root : thing('box' + (i % 3 + 1)); this.stand(x, z, m, has ? 0.8 : 0.7, has ? 0xe2273b : 0x8f8a9a); g.addThing({ x, z: z + 0.6, range: 1.15, label: p => (!has ? '??? Not found yet' : !p.s.outfits.includes(id) ? `${o.name}: not yours yet` : p.outfit === id ? `${o.icon} You are wearing this` : `Try on ${o.name}`), use: p => { if (!p.s.outfits.includes(id)) { sfx('no'); return; } if (p.outfit !== id) { p.wear(id); g.patchSave((s, k) => { if (k === p.i && s.outfits.includes(id)) s.outfit = id; }); g.hud.toast(p.i, `${o.icon} ${o.name}: ${o.text}`, 4); } } }); });
+    ['plain', ...COSTUMES].forEach((id, i) => this.costume(id, R.x0 + (across < 10 ? 0.6 : 1) + (i % across) * 2, R.z0 + 1 + Math.floor(i / across) * 3, i));
+  }
+  costume(id, x, z, i = 0) {
+    const { game: g } = this, own = id => g.stats.some(s => s.outfits.includes(id)), o = OUTFITS[id], has = own(id), m = has ? heroModel(0, HEROES[0].color, id).root : thing('box' + (i % 3 + 1)); this.stand(x, z, m, has ? 0.8 : 0.7, has ? 0xe2273b : 0x8f8a9a); g.addThing({ x, z: z + 0.6, range: 1.15, label: p => (!has ? '??? Not found yet' : !p.s.outfits.includes(id) ? `${o.name}: not yours yet` : p.outfit === id ? `${o.icon} You are wearing this` : `Try on ${o.name}`), use: p => { if (!p.s.outfits.includes(id)) { sfx('no'); return; } if (p.outfit !== id) { p.wear(id); g.patchSave((s, k) => { if (k === p.i && s.outfits.includes(id)) s.outfit = id; }); g.hud.toast(p.i, `${o.icon} ${o.name}: ${o.text}`, 4); } } });
   }
   prizes() {
     const { game: g } = this; return [[g.won, 'bigstar', 'You saved Christmas!'], [g.darkWon, 'hat', 'You beat Krampus!'], [g.glitchWon, 'snowball', 'You beat GAME OVER!'], ...Object.keys(MODES).map(m => [g.beaten.includes(m), 'star', `Finished on ${MODES[m].name}`]), ...Object.keys(PRIZE).filter(id => GAMES[id]).map(id => [progress.done[id] || progress.best[id], PRIZE[id], `${GAMES[id].name}${id === 'tower' ? `: floor ${progress.best.tower}` : id === 'sleigh' ? `: ${progress.best.sleigh} points` : id === 'castle' ? `: level ${progress.best.castle}` : ''}`])];
