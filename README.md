@@ -67,8 +67,8 @@ To look at one without touching a saved game: `?game=castle&players=1&cat` (`hou
 
 ### The camera and the monster book
 
-The chest of the first boss you beat has a camera in it. Look through your elf's eyes, face a baddie, and press Z (Pip), J (Pom) or 📷. Up to three stars for a good picture. The monster book (`photos.js`, on the title page and the pause page) keeps the best one of everybody, with a silly fact; whoever is missing is a shadow, with a hint.
-All 47 pictures together are about half a megabyte. They are in "Save to a file". To try it: `?floor=1&camera`.
+The chest of the first boss you beat has a camera in it. Look through your elf's eyes, face a baddie, and press Z (Pip), J (Pom) or 📷. Up to three stars for a good picture. The monster book (`photos.js`, on the title page and the pause page) keeps the best one of everybody, with a silly fact; whoever is missing is a shadow, with a hint. In ghost mode there is a page of ghosts to collect as well, and the flash makes a faded ghost solid.
+All the pictures together are about a megabyte. They are in "Save to a file". To try it: `?floor=1&camera`.
 
 ### Santa's castle
 

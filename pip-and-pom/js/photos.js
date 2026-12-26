@@ -11,6 +11,7 @@ import * as T from '../../game/lib/three.module.js';
 import { BOSSES, MINIONS } from './config.js';
 import { FLOORS, GLITCH, MAIN } from './floors.js';
 import { GAME_BOSSES, GAME_MONSTERS } from './parts.js';
+import { progress } from './extras.js';
 import { person } from './models.js';
 import { angleTo, dist } from '../../game/js/actor.js';
 import { sfx } from './audio.js';
@@ -26,7 +27,10 @@ const FACTS = {
   cat: 'Did not say you could take a picture. Looks lovely anyway.', snowfriend: 'Said "cheese". Then ate some.', pip: 'Put a mince pie in each pocket today.', pom: 'Can do eleven hops on one leg.',
 };
 export const PEOPLE = [...GAME_MONSTERS.map(o => ({ id: o.id, name: o.name })), ...GAME_BOSSES.map(o => ({ id: o.id, name: o.name, boss: true })), { id: 'cat', name: 'The cat' }, { id: 'snowfriend', name: 'Your snowman' }, { id: 'pip', name: 'Pip' }, { id: 'pom', name: 'Pom' }].map(o => ({ ...o, fact: FACTS[o.id] }));
-const BY = Object.fromEntries(PEOPLE.map(o => [o.id, o]));
+// In ghost mode everybody can be photographed again, for the ghost page. Their name in the book is the usual one with -ghost behind it.
+const BOO = ['Has been practising this face all night.', 'Went through a wall. Forgot why.', 'You can see its dinner.', 'Says it is not scared of you. It is.', 'Weighs nothing. Still broke a chair.', 'Used to be solid. Did not like it.', 'Is only here for the snacks, which fall straight through.'];
+export const GHOSTS = PEOPLE.filter(o => MINIONS[o.id] || BOSSES[o.id]).map((o, i) => ({ ...o, id: o.id + '-ghost', of: o.id, name: `Ghost of ${o.name}`, fact: BOO[i % BOO.length] }));
+const BY = Object.fromEntries([...PEOPLE, ...GHOSTS].map(o => [o.id, o])), count = L => L.filter(o => pages()[o.id]).length;
 // Where to look for somebody who is not in the book yet. The secret places stay secret.
 const HINTS = { miniSanta: 'Jumps out of a Splitting Santa', miniBug: 'Jumps out of a big bug', cat: 'Your pet', snowfriend: 'Call your snowman', pip: 'Take one when two of you play', pom: 'Take one when two of you play' };
 const where = (id, game) => { if (HINTS[id]) return HINTS[id]; const i = FLOORS.findIndex(f => f.boss === id || Object.values(f.minions).includes(id)); return i < 0 ? 'Keep looking!' : i < MAIN ? `On floor ${i + 1}` : i < GLITCH ? game.darkBest ? 'In the Tanglewood' : 'Somewhere secret' : game.glitchBest ? 'In the glitch world' : 'Somewhere secret'; };
@@ -46,7 +50,7 @@ export function shot(game, i) {
   for (const e of everybody(game, i)) {
     const d = dist(p, e), size = Math.max(0.6, e.size || 1) * (e.isBoss ? 1.5 : 1); if (d > FAR || d < 0.7) continue; at.set(e.x, size * 0.75, e.z).applyMatrix4(cam.matrixWorldInverse); if (at.z > -0.2) continue; at.applyMatrix4(cam.projectionMatrix); if (Math.abs(at.x) > 0.75 || Math.abs(at.y) > 0.95) continue;
     if (game.world.reach(p.x, p.z, angleTo(p, e), 0.12, d) < d - (e.radius || 0.4) - 0.4) continue;                       // something is in the way
-    const stars = 1 + (Math.abs(at.x) < 0.3 ? 1 : 0) + (d < 2.4 + size * 2.2 ? 1 : 0), score = stars * 10 - Math.abs(at.x) * 6 - d + (e.isBoss ? 3 : 0); if (!best || score > best.score) best = { id: e.type, e, d, size, stars, score, x: at.x, y: at.y };
+    const stars = 1 + (Math.abs(at.x) < 0.3 ? 1 : 0) + (d < 2.4 + size * 2.2 ? 1 : 0), score = stars * 10 - Math.abs(at.x) * 6 - d + (e.isBoss ? 3 : 0); if (!best || score > best.score) best = { id: e.ghost ? e.type + '-ghost' : e.type, e, d, size, stars, score, x: at.x, y: at.y };
   }
   return best;
 }
@@ -56,10 +60,11 @@ export function snap(game, i) {
   game.snapping = true; game.renderer.setScissorTest(true); game.drawFirst(i, left, vw, h, 0); game.snapping = false;            // once more, without your hand in the way
   const s = shot(game, i); if (!s) { game.hud.toast(i, '📷 Nobody is in the picture! Turn to face somebody.', 2.5); return null; }
   const tall = Math.max(h * 0.3, Math.min(h, vw * H / W, h * 2.1 * s.size / s.d)), wide = tall * W / H, cx = (s.x + 1) / 2 * vw, cy = (1 - s.y) / 2 * h, x = Math.max(0, Math.min(vw - wide, cx - wide / 2)), y = Math.max(0, Math.min(h - tall, cy - tall / 2));
-  const c = make('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(src, (left + x) * k, y * k, wide * k, tall * k, 0, 0, W, H); const url = c.toDataURL('image/jpeg', 0.72), B = pages(), old = B[s.id], isNew = !old, better = !old || s.stars >= old.s; p.safe = Math.max(p.safe, 1);
+  if (s.e.ghost) s.e.lit = Math.max(s.e.lit || 0, 3);                                            // the flash makes a ghost solid
+  const c = make('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(src, (left + x) * k, y * k, wide * k, tall * k, 0, 0, W, H); const url = c.toDataURL('image/jpeg', 0.72), B = pages(), old = B[s.id], isNew = !old, better = !old || s.stars >= old.s, set = s.e.ghost ? GHOSTS : PEOPLE; p.safe = Math.max(p.safe, 1);
   if (better) { B[s.id] = { p: url, s: s.stars }; if (!game.sandbox) try { localStorage.setItem(KEY, JSON.stringify(B)); } catch { if (old) B[s.id] = old; else delete B[s.id]; game.hud.toast(i, 'This device is full, so the picture could not be kept.', 4); return null; } }
-  q.polaroid?.remove(); const o = q.polaroid = make('div', '', 'polaroid'), img = make('img'); img.src = url; img.alt = ''; o.append(img, make('b', BY[s.id].name), make('span', '⭐'.repeat(s.stars)), make('small', isNew ? `New! ${taken()} of ${PEOPLE.length} in your book` : better ? 'In your book!' : 'The old one was better')); q.root.append(o); setTimeout(() => o.remove(), 2600); sfx(isNew ? 'good' : 'menu');
-  if (isNew && taken() === PEOPLE.length) game.after(1, () => { sfx('level'); game.hud.toastAll('📖 The monster book is FULL! You are the best photographer in the North Pole!', 7); }); return s;
+  q.polaroid?.remove(); const o = q.polaroid = make('div', '', 'polaroid'), img = make('img'); img.src = url; img.alt = ''; o.append(img, make('b', BY[s.id].name), make('span', '⭐'.repeat(s.stars)), make('small', isNew ? `New! ${count(set)} of ${set.length} in your book` : better ? 'In your book!' : 'The old one was better')); q.root.append(o); setTimeout(() => o.remove(), 2600); sfx(isNew ? 'good' : 'menu');
+  if (isNew && count(set) === set.length) game.after(1, () => { sfx('level'); game.hud.toastAll(`📖 The ${s.e.ghost ? 'ghost page' : 'monster book'} is FULL! You are the best photographer in the North Pole!`, 7); }); return s;
 }
 
 // ---------------------------------------------------------------- the book ---
@@ -71,11 +76,11 @@ function shadow(game, id) {
   const box = new T.Box3().setFromObject(root), mid = box.getCenter(new T.Vector3()), far = Math.max(box.max.x - box.min.x, box.max.y - box.min.y) * 2.7 + 0.6; cam.position.set(mid.x, mid.y + far * 0.12, mid.z + far); cam.lookAt(mid); const px = new Uint8Array(N * N * 4), was = r.getClearAlpha(), test = r.getScissorTest(); r.setScissorTest(false); r.setClearAlpha(0); r.setRenderTarget(rt); r.clear(); r.render(s, cam); r.readRenderTargetPixels(rt, 0, 0, N, N, px); r.setRenderTarget(null); r.setClearAlpha(was); r.setScissorTest(test);
   const c = make('canvas'), g = c.getContext('2d'); c.width = c.height = N; const d = g.createImageData(N, N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = (y * N + x) * 4, b = ((N - 1 - y) * N + x) * 4; d.data[a] = 58; d.data[a + 1] = 49; d.data[a + 2] = 112; d.data[a + 3] = px[b + 3]; } g.putImageData(d, 0, 0); rt.dispose(); ink.dispose(); return (shadows[id] = c.toDataURL());
 }
-export function showBook(game) {
-  const B = pages(), n = ++round, todo = []; $('album-n').textContent = `${taken()} of ${PEOPLE.length}`; $('album-say').textContent = taken() ? 'Tap a picture to read about it.' : 'Look through your eyes 👁, face somebody, and press 📷';
-  $('album-list').replaceChildren(...PEOPLE.map(o => {
-    const f = B[o.id], b = make('button', '', 'photo-card' + (f ? '' : ' none')), img = make('img'); img.alt = ''; b.dataset.who = o.id; if (f) img.src = f.p; else todo.push([o.id, img]);
-    b.append(img, make('b', f ? o.name : '???'), make('small', f ? '⭐'.repeat(Math.max(1, Math.min(3, f.s || 1))) : where(o.id, game))); b.onclick = () => { sfx(f ? 'menu' : 'no'); if (f) one(o, f); }; return b;
+export function showBook(game, ghosts = false) {
+  const B = pages(), n = ++round, todo = [], L = ghosts ? GHOSTS : PEOPLE, tab = (text, to) => { const b = make('button', text, to === ghosts ? 'chosen' : ''); b.onclick = () => { sfx('menu'); showBook(game, to); }; return b; }; $('album-n').textContent = `${count(L)} of ${L.length}`; $('album-tabs').hidden = !progress.ghost && !game.ghosts && !count(GHOSTS); $('album-tabs').replaceChildren(tab('🧌 Everybody', false), tab('👻 Ghosts', true)); $('album-say').textContent = count(L) ? 'Tap a picture to read about it.' : ghosts ? 'Turn on ghost mode, and catch them with the camera!' : 'Look through your eyes 👁, face somebody, and press 📷';
+  $('album-list').replaceChildren(...L.map(o => {
+    const f = B[o.id], b = make('button', '', 'photo-card' + (f ? '' : ' none')), img = make('img'); img.alt = ''; b.dataset.who = o.id; if (f) img.src = f.p; else todo.push([o.of || o.id, img]);
+    b.append(img, make('b', f ? o.name : '???'), make('small', f ? '⭐'.repeat(Math.max(1, Math.min(3, f.s || 1))) : where(o.of || o.id, game))); b.onclick = () => { sfx(f ? 'menu' : 'no'); if (f) one(o, f); }; return b;
   })); $('album-one').hidden = true; $('album-list').hidden = false;
   const next = () => { const t = todo.shift(); if (!t || n !== round || game.open !== 'album') return; const url = shadow(game, t[0]); if (url) t[1].src = url; else t[1].remove(); setTimeout(next, 8); }; setTimeout(next, 30);       // one at a time, so that the page is there at once
 }
