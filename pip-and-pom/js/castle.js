@@ -9,6 +9,7 @@ import { newStats } from './player.js';
 import { ROLES } from './baddies.js';
 import { Enemy } from './enemies.js';
 import { person, thing } from './models.js';
+import { coil } from './glitch.js';
 import { angleTo, dist, turnTo, pick } from '../../game/js/actor.js';
 import { sfx } from './audio.js';
 
@@ -19,6 +20,7 @@ const GUARDS = {
   santaThrow: { icon: '🎁', name: 'Present Santa', text: 'BOOM, for a crowd', cost: 40, near: 4.6, damage: 15, wait: 2.1, lob: 'present', wide: 1.4 },
   treeSpin: { icon: '🎄', name: 'Spinning Tree', text: 'Hits all who pass', cost: 35, near: 2.1, damage: 9, wait: 1.1 },
   thornhound: { icon: '🐺', name: 'Thornhound', text: 'One huge bite', cost: 55, near: 2.4, damage: 42, wait: 2.3, bite: true },
+  snake: { icon: '🐍', name: 'Snake', text: 'Slithers up and down the path', cost: 45, near: 2.6, damage: 9, wait: 0.6, crawls: 2.4 },
 };
 const BIGGER = 3, grown = (n, l) => n * (1 + (l - 1) * 0.65), price = g => Math.round(GUARDS[g.type].cost * (0.7 + g.lv * 0.5));
 const ARMY = { p: { type: 'elfPip', hp: 26, speed: 1.35, sweets: 5 }, q: { type: 'elfPom', hp: 18, speed: 2.1, sweets: 5 }, g: { type: 'elfGinger', hp: 70, speed: 1, sweets: 9, size: 1.05 }, m: { type: 'elfMaster', hp: 48, speed: 1.5, sweets: 8 }, X: { type: 'giantPip', hp: 420, speed: 0.75, sweets: 40, takes: 4, radius: 0.8 }, Y: { type: 'giantPom', hp: 420, speed: 0.95, sweets: 40, takes: 4, radius: 0.8 } };
@@ -45,6 +47,7 @@ class Raider extends Enemy {
 class Guard {
   constructor(castle, pad, type) { Object.assign(this, { castle, pad, type, x: pad.x, z: pad.z, lv: 1, wait: 0.4, angle: 0, t: 0, act: 0, radius: 0.4, paid: GUARDS[type].cost }); const { root, p } = person(type); this.root = root; this.p = p; castle.game.scene.add(root); castle.game.extras.push(root); }
   get o() { return GUARDS[this.type]; }
+  leave() { this.castle.game.scene.remove(this.root); }
   update(dt) {
     const { castle, o, lv } = this, { game } = castle, near = o.near + (lv - 1) * 0.5, power = grown(o.damage, lv); this.t += dt; this.wait -= dt; this.act = Math.max(0, this.act - dt);
     const L = game.enemies.filter(e => e.state !== 'dying' && dist(e, this) < near + e.radius).sort((a, b) => b.gone - a.gone), e = L[0]; if (e) this.angle = turnTo(this.angle, angleTo(this, e), dt * 10);
@@ -56,6 +59,24 @@ class Guard {
     }
     const { root, p } = this, s = Math.sin(this.t * 3); root.position.set(this.x, 0.12 + Math.max(0, this.act) * 0.6, this.z); root.rotation.set(-0.22, this.angle + (this.type === 'treeSpin' ? this.act * 20 : 0), 0); root.scale.setScalar(0.85 + lv * 0.17); p.body.rotation.x = this.act; p.body.rotation.z = s * 0.04; if (p.armR) p.armR.rotation.x = -this.act * 8;
   }
+}
+// The snake does not stay on its ring. It goes back and forth along the nearest bit of the path, and bites every elf it touches.
+class Slither extends Guard {
+  constructor(...a) { super(...a); this.go = 1; this.trail = []; this.parts = []; this.bitten = new Map(); this.nest = this.coil(); this.nest.position.set(this.x, 0, this.z); this.nest.scale.setScalar(0.7); this.home = this.s = this.nearest(); }
+  coil() { const o = coil(); this.castle.game.scene.add(o); this.castle.game.extras.push(o); return o; }
+  // Steps along the path, from its beginning.
+  at(s) { const P = this.castle.path; for (let i = 0; i < P.length - 1; i++) { const d = dist(P[i], P[i + 1]); if (s <= d || i === P.length - 2) { const k = Math.max(0, Math.min(1, s / d)); return { x: P[i].x + (P[i + 1].x - P[i].x) * k, z: P[i].z + (P[i + 1].z - P[i].z) * k }; } s -= d; } return P[0]; }
+  get long() { return this.castle.path.reduce((t, a, i, P) => t + (i ? dist(a, P[i - 1]) : 0), 0); }
+  nearest() { let best = 0, far = 99; for (let s = 0; s <= this.long; s += 0.2) { const d = dist(this.at(s), this.pad); if (d < far) { far = d; best = s; } } return best; }
+  update(dt) {
+    const { castle, o, lv } = this, { game } = castle, near = o.near + (lv - 1) * 0.8, lo = Math.max(0.5, this.home - near), hi = Math.min(this.long - 0.5, this.home + near), was = this.at(this.s); this.t += dt; this.act = Math.max(0, this.act - dt);
+    this.s += this.go * o.crawls * dt; if (this.s > hi) { this.s = hi; this.go = -1; } if (this.s < lo) { this.s = lo; this.go = 1; } const now = this.at(this.s); if (dist(now, was) > 0.001) this.angle = turnTo(this.angle, angleTo(was, now), dt * 12);
+    this.trail.unshift(now); this.trail.length = Math.min(this.trail.length, 240); while (this.parts.length < 2 + lv) this.parts.push(this.coil());
+    let far = 0, i = 1; const body = [now]; for (const [k, m] of this.parts.entries()) { const want = (k + 1) * 0.55; while (i < this.trail.length && far < want) { far += dist(this.trail[i], this.trail[i - 1]); i++; } const q = this.trail[Math.min(i, this.trail.length) - 1]; body.push(q); m.position.set(q.x, 0, q.z); m.scale.setScalar((0.6 + lv * 0.1) * (1 - k * 0.07)); }
+    for (const e of [...game.enemies]) if (e.state !== 'dying' && !(this.bitten.get(e) > this.t) && body.some(q => dist(q, e) < 0.6 + e.radius)) { this.bitten.set(e, this.t + o.wait); this.act = 0.25; e.hurt(grown(o.damage, lv), 'item', e.x, e.z, 0); } for (const e of this.bitten.keys()) if (e.state === 'dying') this.bitten.delete(e);
+    this.root.position.set(now.x, this.act * 0.8, now.z); this.root.rotation.set(-0.15, this.angle + Math.sin(this.t * 9) * 0.12, 0); this.root.scale.setScalar(0.7 + lv * 0.12);
+  }
+  leave() { super.leave(); for (const o of [this.nest, ...this.parts]) this.castle.game.scene.remove(o); }
 }
 export class Castle extends Extra {
   above = true;
@@ -81,7 +102,7 @@ export class Castle extends Extra {
     const cards = d ? [...(d.lv < BIGGER ? [{ icon: '💪', name: 'Bigger!', text: can(price(d)), cost: price(d), up: true }] : []), { icon: '🍬', name: 'Send it home', text: `You get ${Math.round(d.paid * 0.7)} back`, home: true }, no] : [...Object.entries(GUARDS).map(([id, o]) => ({ id, icon: o.icon, name: o.name, text: `${o.text}. ${can(o.cost)}`, cost: o.cost })), no];
     g.hud.choose(p.i, { title: d ? GUARDS[d.type].name : 'Who stands here?', sub: `You have 🍬 ${this.sweets}`, cards, onClose: () => g.input.of(p.i).pressed.clear(), onPick: c => {
       g.input.of(p.i).pressed.clear(); if (c.cost > this.sweets) { sfx('no'); g.hud.toast(p.i, 'Not enough sweets. Every elf you stop gives you more!', 3); return; }
-      if (c.id && !q.guard) { this.sweets -= c.cost; q.guard = new Guard(this, q, c.id); this.guards.push(q.guard); sfx('friend'); g.fx.explosion(q.x, q.z, 1, [0xffc93c, 0xffffff]); } if (c.up && q.guard?.lv < BIGGER) { this.sweets -= c.cost; q.guard.paid += c.cost; q.guard.lv++; sfx('level'); g.fx.ring(q.x, q.z, 1.5, 0xffc93c, 0.5); } if (c.home && q.guard) { this.sweets += Math.round(q.guard.paid * 0.7); g.scene.remove(q.guard.root); this.guards = this.guards.filter(k => k !== q.guard); q.guard = null; sfx('pop'); }
+      if (c.id && !q.guard) { this.sweets -= c.cost; q.guard = new (GUARDS[c.id].crawls ? Slither : Guard)(this, q, c.id); this.guards.push(q.guard); sfx('friend'); g.fx.explosion(q.x, q.z, 1, [0xffc93c, 0xffffff]); } if (c.up && q.guard?.lv < BIGGER) { this.sweets -= c.cost; q.guard.paid += c.cost; q.guard.lv++; sfx('level'); g.fx.ring(q.x, q.z, 1.5, 0xffc93c, 0.5); } if (c.home && q.guard) { this.sweets += Math.round(q.guard.paid * 0.7); q.guard.leave(); this.guards = this.guards.filter(k => k !== q.guard); q.guard = null; sfx('pop'); }
     } });
   }
   tick(dt) {

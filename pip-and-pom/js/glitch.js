@@ -74,6 +74,7 @@ Object.assign(SMALL, {
 const TILES = [['####'], ['##', '##'], ['.#.', '###'], ['#..', '###'], ['.##', '##.']];
 TILES.forEach((t, i) => { SMALL['block' + i] = () => { const g = G(), c = [CYAN, GOLD, VIOLET, 0xff8a1f, 0x4be07a][i]; t.forEach((row, j) => [...row].forEach((q, k) => { if (q !== '#') return; const x = (k - (row.length - 1) / 2) * 0.62, y = (t.length - 1 - j) * 0.62 + 0.31; add(g, 'raw', [0.6, 0.6, 0.6], c, [x, y, 0]); add(g, 'raw', [0.4, 0.4, 0.62], WHITE, [x, y, 0], { glow: 0.2 }); add(g, 'raw', [0.34, 0.34, 0.64], c, [x, y, 0]); })); return g; }; });
 
+export const coil = () => SMALL.coil();
 // ---------------------------------------------------------------- the snake ---
 // It walks from tile to tile, like in the old game, and its tail follows. Eating an apple makes it a bit longer, unless you squash
 // the apple first. You can hit it anywhere, head or tail, and every hit makes it shorter.
