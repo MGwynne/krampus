@@ -25,7 +25,7 @@ export class Sack extends Extra {
   }
   tick(dt) { const { game: g } = this; if (this.santa || (this.song -= dt) > 0) return; this.song = 3.4; const b = this.box.position; if (g.players.some(p => dist(p, b) < 26)) { sfx('bells'); g.fx.text(b.x, 3.4, b.z, pick(['♪ Jingle mmmf! ♪', '♪ Fa la la mmf! ♪', 'Hello? Anybody?', '♪ Silent mmmf ♪']), 'xp'); } this.box.rotation.y += 0.12; }
   goal() { const { game: g } = this, R = g.world.rooms; return R.boss.awake ? '' : this.santa ? '🎅 Find Krampus, all of you!' : R.flip.cleared ? '🎁 That present is singing!' : '🎅 Find the real Santa'; }
-  bossGone() { const { game: g } = this; g.patchSave(s => { if (!s.outfits.includes('santa')) s.outfits.push('santa'); }); this.finish('You found <span>Santa!</span>', '"Thank you, little elves. Now I must go: I am about four hundred Christmases behind."', `${OUTFITS.santa.icon} New costume in your wardrobe: ${OUTFITS.santa.name}!`); }
+  bossGone() { const { game: g } = this; g.award('sack'); this.finish('You found <span>Santa!</span>', '"Thank you, little elves. Now I must go: I am about four hundred Christmases behind."', `${OUTFITS.santa.icon} New costume in your wardrobe: ${OUTFITS.santa.name}!`); }
   fallen() { return '"Up you get!" says Santa. "We nearly had him."'; }
 }
 // The real Santa, on your side.

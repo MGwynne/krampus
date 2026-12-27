@@ -6,6 +6,7 @@
 // A drawing is a small picture (about 15 kB) and a mask: which bits are paper doll, and which bits were cut away.
 // Everything happens on this device, and nothing is ever sent anywhere. It is in "Save to a file".
 // ---------------------------------------------------------------------------
+import { get, json, put } from './store.js';
 import * as T from '../../game/lib/three.module.js';
 import { add } from '../../game/js/models.js';
 import { melt } from './build.js';
@@ -14,13 +15,13 @@ import { drawnBy } from './makers.js';
 export const KEY = 'pip-and-pom-drawings', MOST = 12, HUNG = 6;
 const PIC = 224, CELLS = 56, B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', GOOD = d => /^d[a-z0-9]+$/.test(d?.id) && /^data:image\/jpeg;base64,[\w+/=]+$/.test(d.pic) && d.pic.length < 90000 && d.w > 0 && d.w <= CELLS && d.h > 0 && d.h <= CELLS && typeof d.mask === 'string' && d.mask.length === Math.ceil(d.w * d.h / 6);
 export const cleanDrawings = L => (Array.isArray(L) ? L.filter(GOOD).map(d => ({ id: d.id, name: String(d.name || 'My drawing').slice(0, 18), pic: d.pic, w: Math.round(d.w), h: Math.round(d.h), mask: d.mask, hung: !!d.hung })) : []);
-let list = null; const born = new Map();
-export const drawings = () => { if (!list) { let L; try { L = JSON.parse(localStorage.getItem(KEY)); } catch { /* private mode, or a broken save */ } list = cleanDrawings(L); } return list; };
+let list = null; const born = new Map(), binned = new Set();
+export const drawings = () => { if (!list) { list = cleanDrawings(json(get(KEY))); } return list; };
 export const drawing = id => drawings().find(d => d.id === id);
-export function keepDrawings() { try { localStorage.setItem(KEY, JSON.stringify(drawings())); return true; } catch { return false; } }
+export const keepDrawings = () => put(KEY, JSON.stringify(drawings()));
 export const hungUp = () => drawings().filter(d => d.hung).slice(0, HUNG);
-export function addDrawing(d) { const L = drawings(), n = { ...d, id: d.id || 'd' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), hung: L.filter(q => q.hung).length < HUNG }; L.push(n); if (!keepDrawings()) { L.pop(); return null; } return n; }
-export function dropDrawing(id) { list = drawings().filter(d => d.id !== id); keepDrawings(); const b = born.get(id); if (b) { b.geo.dispose(); b.map.dispose(); b.mat.dispose(); born.delete(id); } }
+export function addDrawing(d) { const L = drawings(); for (const q of cleanDrawings(json(get(KEY)))) if (!L.some(o => o.id === q.id) && !binned.has(q.id)) L.push(q); const n = { ...d, id: d.id || 'd' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), hung: L.filter(q => q.hung).length < HUNG }; L.push(n); if (!keepDrawings()) { L.pop(); return null; } return n; }
+export function dropDrawing(id) { binned.add(id); list = drawings().filter(d => d.id !== id); keepDrawings(); const b = born.get(id); if (b) { b.geo.dispose(); b.map.dispose(); b.mat.dispose(); born.delete(id); } }
 // Drawings that came along in a file from somebody else. The ones we have already stay as they are.
 export function meetDrawings(L) { for (const d of cleanDrawings(L)) if (!drawing(d.id) && drawings().length < MOST * 2) addDrawing(d); }
 

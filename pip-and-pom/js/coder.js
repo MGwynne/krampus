@@ -3,6 +3,7 @@
 //   codePage   the "Code" page in the Workshop, where you put blocks together by tapping
 //   LiveCode   during a game: shows the blocks, and lights up the one that is running. Off until you press 🧩.
 // ---------------------------------------------------------------------------
+import { put } from './store.js';
 import { BLOCKS, COMPARE, HAS, SPELL, MODES, MOST_MINE, MOST_VARS, PARTS, READY, SAVED, SEE, SUMS, blockName, canAdd, choices, cleanCode, cleanList, cleanMine, cleanVars, fill, isAsk, newBlock, nowCode, palette } from './brain.js';
 import { CHALLENGES, HELP } from './help.js';
 import { toScript } from './script.js';
@@ -77,7 +78,7 @@ export function codePage(shop, design, kind) {
     if (hero) { first.append(make('p', 'tip', 'With code, this elf plays by itself. Choose 2 players and give one elf code: you play the other one on the whole screen, with a robot friend.')); return out; }
     both(); const now = make('div', 'field'); now.append(make('h4', '', 'What it does now'), views, js ? read(nowCode(kind, design)) : draw(nowCode(kind, design), who, 0)); const b = make('div', 'opts'); b.append(shop.button(code ? '✏️ Go back to your code' : '✏️ Change it', 'opt', () => { if (code) { code.on = true; again(); } else start(begin); })); now.append(b); out.push(now); return out;
   }
-  both(); if (js) { out.push(views, read(code.does)); return out; } views.append(shop.button('🧪 Advanced', 'opt adv' + (adv ? ' chosen' : ''), () => { shop.advanced = !adv; try { localStorage.setItem('pip-and-pom-advanced', adv ? '' : 'yes'); } catch { /* private mode */ } if (adv && DRAWERS[shop.drawer]?.[2]) shop.drawer = 'big'; shop.show(); })); out.push(views);
+  both(); if (js) { out.push(views, read(code.does)); return out; } views.append(shop.button('🧪 Advanced', 'opt adv' + (adv ? ' chosen' : ''), () => { shop.advanced = !adv; put('pip-and-pom-advanced', adv ? '' : 'yes'); if (adv && DRAWERS[shop.drawer]?.[2]) shop.drawer = 'big'; shop.show(); })); out.push(views);
   const from = make('div', 'field'), rr = make('div', 'opts'), sure = (b, text, fn) => { if (!b.sure) { b.sure = true; b.textContent = text; return; } fn(); }; from.append(make('h4', '', 'Start from a ready-made one'), rr);
   for (const [name, L] of Object.entries(ready)) if (!/💂|🥁/.test(name) || adv) rr.append(shop.button(name, 'opt', b => sure(b, `${name}: swap it?`, () => start(L)))); rr.append(shop.button('🧹 Empty', 'opt', b => sure(b, '🧹 Really?', () => start([{ b: 'forever', in: [] }]))));
 

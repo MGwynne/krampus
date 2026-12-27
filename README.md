@@ -95,6 +95,14 @@ The robot lab (also 📊 in Robot Wars) lets two robots, or two versions of the 
 
 `stats.js` writes things down, `control.js` is the page and `charts.js` draws. It only counts from the day you first have it. Everything stays on the device, and goes along in "Save to a file". It cannot grow past about half a megabyte: when a list is full, its oldest rows are added up, so tries, wins, minutes and best times stay right and only the separate dots of long ago go. Every device keeps its own part, so opening a file never counts anything twice.
 
+### Nothing you earn is ever lost
+
+`store.js` is the only file that touches the browser's storage, and `keep.js` is the only one that reads and writes a saved game. Three things are written down apart from each other: the saved game, every item each elf has ever had, and every milestone ("beat Krampus", "opened this chest") with what it was worth. Each time the game is loaded or saved they are compared, and whatever is missing is put back. Important values are written twice, and a spare copy of everything is kept in another part of the browser (IndexedDB). An old page that is still open can only add, never take away.
+
+A new game, a cheat or going back to an older copy starts a new "run", which is exactly what was asked for. The old items wait: My progress, 🎒 Bring back. It also brings what the same elf has in the game for the other number of players.
+
+To add a reward: a line in `REWARDS`, and `game.award('its name')` where it is won. To give anything else: `give(elf, 'outfit:owl')`. `tests/pippom-keep.test.mjs` plays thousands of random histories against these rules (no browser needed, a second), and checks that no other file breaks them; `tests/pippom-safe.test.mjs` does it in the real game. Never rename an item: that would take it away from somebody.
+
 ### The Advent calendar
 
 `advent.js`. In December (from 2027) the title page has a 🗓️ Advent calendar: one door a day, with a toy, a joke or a visitor behind it. A missed door waits. Every door hangs a bauble on a tree, which also stands in your house. The doors you have opened are saved with the rest of your progress. To see it before December: My progress, Cheats, 🗓️ Look at the Advent calendar, or `?advent=5`, as if it were the 5th. Nothing you open there is kept.

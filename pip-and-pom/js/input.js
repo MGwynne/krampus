@@ -5,6 +5,7 @@
 // Ctrl and Alt are not used on purpose: one elf holding Ctrl while the other presses W would
 // close the browser tab, and web pages are not allowed to stop that.
 // ---------------------------------------------------------------------------
+import { get, json, put } from './store.js';
 import { padWays } from '../../game/js/input.js';
 
 export const ACTIONS = ['up', 'down', 'left', 'right', 'attack', 'item', 'use', 'wardrobe', 'friend', 'view', 'jingle', 'spell', 'swap', 'photo'];
@@ -28,7 +29,7 @@ class Hands {                                    // what one player is holding a
 export class Input {
   constructor() {
     this.hands = [new Hands(), new Hands()]; this.onAny = () => {}; this.onPress = () => {}; this.onKey = () => {}; this.padHeld = [new Set(), new Set()]; this.catching = null; this.keys = structuredClone(FIRST);
-    try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s?.length === 2) { const used = s.flatMap(k => Object.values(k).flat()); s.forEach((k, i) => { for (const a of ['friend', 'view', 'jingle', 'spell', 'swap', 'photo']) k[a] ??= FIRST[i][a].filter(c => !used.includes(c)); }); }      // keys saved before there was a snowman, a second view, or a Jingle Boom
+    try { const s = json(get(SAVE)); if (s?.length === 2) { const used = s.flatMap(k => Object.values(k).flat()); s.forEach((k, i) => { for (const a of ['friend', 'view', 'jingle', 'spell', 'swap', 'photo']) k[a] ??= FIRST[i][a].filter(c => !used.includes(c)); }); }      // keys saved before there was a snowman, a second view, or a Jingle Boom
       if (s?.length === 2 && s.every(k => ACTIONS.every(a => Array.isArray(k[a]) && k[a].every(c => typeof c === 'string')))) this.keys = s; } catch { /* private mode */ }
     const typing = e => e.target.matches?.('input[type=text]');                          // writing a name in the Workshop
     addEventListener('keydown', e => {
@@ -50,7 +51,7 @@ export class Input {
   find(code) { for (const i of [0, 1]) for (const a of ACTIONS) if (this.keys[i][a].includes(code)) return [i, a]; return null; }
   bind(i, action, code) { for (const k of this.keys) for (const a of ACTIONS) k[a] = k[a].filter(c => c !== code); this.keys[i][action] = [code]; this.save(); }
   reset() { this.keys = structuredClone(FIRST); this.save(); }
-  save() { try { localStorage.setItem(SAVE, JSON.stringify(this.keys)); } catch { /* private mode */ } }
+  save() { put(SAVE, JSON.stringify(this.keys)); }
   name(i, a) { return this.keys[i][a].length ? keyName(this.keys[i][a][0]) : 'none'; }
 
   // Game controllers: the first is for Pip, the second is for Pom.

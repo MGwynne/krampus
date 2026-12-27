@@ -4,6 +4,8 @@
 //   Trial               lets robots fight very fast, without drawing them, to find out who is really better
 // Every chart has a button that shows its numbers, and the last tab lets you make charts of your own.
 // ---------------------------------------------------------------------------
+import { TIMES } from './keep.js';
+import { get, json } from './store.js';
 import { MODES, MODE_ORDER, OUTFITS, SPELLS, ITEMS, HEROES } from './config.js';
 import { FLOORS, MAIN, GLITCH } from './floors.js';
 import { GAMES } from './extras.js';
@@ -60,7 +62,7 @@ const PAGES = {
     return L.length > 1 ? L : [L[0], none('Nothing in these days', NO)];
   },
   levels() {
-    const F = rows(S, 'floors').filter(fits), won = F.filter(r => r.result === 'won'), ids = [...new Set([...F.map(r => r.floor), ...FLOORS.map((_, i) => i).filter(i => older('floors', i).length)])].sort((a, b) => a - b); let saved = {}; try { saved = JSON.parse(localStorage.getItem('pip-and-pom-times')) || {}; } catch { /* none */ }
+    const F = rows(S, 'floors').filter(fits), won = F.filter(r => r.result === 'won'), ids = [...new Set([...F.map(r => r.floor), ...FLOORS.map((_, i) => i).filter(i => older('floors', i).length)])].sort((a, b) => a - b); const saved = json(get(TIMES), {});
     const old = i => (at.replay === 'all' ? Object.entries(saved).filter(([k]) => { const [p, m, f] = k.split('-'); return Number(f) === i && (at.mode === 'all' || m === at.mode) && (at.players === 'all' || p === at.players); }).map(([, v]) => Number(v)) : []), L = [filters()], bests = FLOORS.map((f, i) => { const T = won.filter(r => r.floor === i).map(r => r.seconds), all = [...T, ...old(i), ...older('floors', i).map(o => o.best)].filter(v => v > 0); return all.length && { name: floorName(i), i, value: Math.min(...all), from: Math.max(T[0] ?? 0, Math.min(...all)), tip: [`${T.length} ${T.length === 1 ? 'win' : 'wins'}`, T.length ? `first time: ${clock(T[0])}` : ''] }; }).filter(Boolean);
     if (!bests.length) return [L[0], none('How fast are you?', NO), ...others()]; const story = bests.filter(b => b.i < MAIN), pick = ids.includes(Number(at.floor)) && at.floor !== '' ? Number(at.floor) : won.at(-1)?.floor ?? bests[0].i, run = won.filter(r => r.floor === pick); let high = 1e9; const stars = []; run.forEach((r, i) => { if (r.seconds < high) { high = r.seconds; if (i) stars.push(i); } });
     if (story.length === MAIN) L.push(tiles([[clock(sum(story, b => b.value)), 'your perfect game', 'the best time of every floor, added up']]));

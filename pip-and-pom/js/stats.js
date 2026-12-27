@@ -10,6 +10,7 @@
 // Every device keeps its own part, with a counter. So a file from another iPad comes next to yours, and a file from this
 // one is never counted twice.
 // ---------------------------------------------------------------------------
+import { get, put } from './store.js';
 import { USUAL, MODE_ORDER } from './config.js';
 import { FLOORS } from './floors.js';
 
@@ -24,7 +25,6 @@ export const COLUMNS = {
 };
 export const rows = (S, list) => S[list].map(r => Object.fromEntries(COLUMNS[list].map((c, i) => [c, r[i]])));
 const blank = () => ({ n: 0, floors: [], bosses: [], games: [], fights: [], trials: [], shows: [], code: [], days: {}, months: {}, week: {}, older: {}, firsts: {}, using: {}, suits: {}, foes: {}, heat: {}, heroes: [{}, {}], bots: {}, guess: {} });
-const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
 const isObj = o => !!o && typeof o === 'object' && !Array.isArray(o), plus = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
 // A file can hold anything. Only numbers, short words and lists of those get in.

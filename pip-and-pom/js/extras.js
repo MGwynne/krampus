@@ -5,6 +5,7 @@
 // The first two open the first time you win. After that, every win opens the next ones in the list, so nobody misses any,
 // however many times they had already won. Beating Krampus opens the last two.
 // ---------------------------------------------------------------------------
+import { BLANK, join, readProgress, writeProgress } from './keep.js';
 import { newStats } from './player.js';
 import { noPuzzle, drawRoom, spots } from './custom.js';
 import { MODES } from './config.js';
@@ -12,7 +13,7 @@ import { Hazards } from './dark.js';
 import { Enemy } from './enemies.js';
 import { sfx, music } from './audio.js';
 
-const KEY = 'pip-and-pom-extras', $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id);
 export const GAMES = {
   house: { icon: '🏠', name: 'Your house', text: 'Your costumes, pets and prizes', step: 1 },
   duel: { icon: '❄️', name: 'Snowball fight', text: 'Pip against Pom!', step: 1 },
@@ -29,12 +30,13 @@ export const GAMES = {
 export const STEPS = 3;
 
 // What is open, and your records. It is kept apart from the saved game, so "New game" does not take it away.
-export const progress = { steps: 0, krampus: false, ghost: false, best: {}, done: {}, found: {}, seen: {}, words: {}, told: {}, caso: null };      // words, told: your Spanish (words.js); caso: the mystery (frases.js)
+export const progress = BLANK();      // words, told: your Spanish (words.js); caso: the mystery (frases.js). All of it is read and written in keep.js
+let unsaved = false;                                                       // the device is full: then what we know is better than what is stored
 export function loadProgress(saves) {
-  try { const p = JSON.parse(localStorage.getItem(KEY)); if (p) Object.assign(progress, { steps: Math.min(STEPS, Number(p.steps) || 0), krampus: !!p.krampus, ghost: !!p.ghost, best: p.best || {}, done: p.done || {}, found: p.found || {}, seen: p.seen || {}, words: p.words || {}, told: p.told || {}, caso: p.caso || null }); } catch { /* private mode */ }
+  const p = readProgress(); Object.assign(progress, unsaved ? join(progress, p) : p); progress.steps = Math.min(STEPS, progress.steps);
   if (saves.some(s => s?.won)) progress.steps = Math.max(1, progress.steps); if (saves.some(s => s?.darkWon)) progress.krampus = true;         // they won before any of this was here
 }
-export const keepProgress = game => { if (game.sandbox) return; try { localStorage.setItem(KEY, JSON.stringify(progress)); } catch { /* private mode */ } };
+export const keepProgress = game => { if (!game.sandbox) unsaved = !writeProgress(progress); };
 // How many times you have seen a film, so that the next time is a bit different.
 export const takeOf = (game, id, least = 0) => { const n = game.take ?? Math.max(least, progress.seen[id] || 0); progress.seen[id] = n + 1; keepProgress(game); return n; };
 export const isOpen = id => { const o = GAMES[id]; return o.krampus ? progress.krampus : progress.steps >= o.step; };

@@ -1,6 +1,8 @@
 // ---------------------------------------------------------------------------
 // player.js: one elf. Pip and Pom use exactly the same code, with their own numbers (this.s).
 // ---------------------------------------------------------------------------
+import { give, newStats } from './keep.js';
+export { newStats };
 import { PLAYER, REVIVE, SOLO, HEROES, OUTFITS, ITEMS, DIZZY, MANA, SPELLS, xpFor } from './config.js';
 import { heroModel, person, thing } from './models.js';
 import { heroDesign, weaponModel } from './makers.js';
@@ -19,7 +21,6 @@ import * as T from '../../game/lib/three.module.js';
 
 const DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 export const LEAN = -0.22;                        // everybody leans back a little, so you can see their faces
-export const newStats = () => ({ health: PLAYER.health, maxHealth: PLAYER.health, sword: PLAYER.sword, power: 1, wait: 1, tough: 0, xp: 0, level: 1, item: null, friend: 0, outfit: 'plain', outfits: ['plain'], weapon: 'sword', weapons: ['sword'], spells: [], spell: null, mana: 100, pet: false, petAway: false });
 
 // A baddie has no cape or candy cane, so it gets empty ones: then the same poses fit everybody.
 const bodyOf = type => { const { root, p } = person(type), none = () => { const g = new T.Group(); root.add(g); return g; }; p.sword ??= p.weapon || none(); p.cape ??= none(); p.armless = !p.armR; for (const k of ['legL', 'legR', 'armL', 'armR', 'head']) p[k] ??= none(); root.scale.setScalar(0.72); return { root, p }; };
@@ -50,10 +51,10 @@ export class Player {
     if (this.model) this.root.remove(this.model); const { root, p } = this.s.body ? bodyOf(this.s.body) : this.s.design ? heroDesign(this.s.design, HEROES[this.i].color) : heroModel(this.i, HEROES[this.i].color, this.outfit); this.model = root; this.p = p; if (!this.s.design && this.arms) { p.sword.clear(); p.sword.add(weaponModel(this.arms)); } this.blade = thing('treesword'); this.blade.visible = false; p.sword.add(this.blade); this.paint = new Paint(root); this.root.add(root); root.rotation.x = LEAN; if (this.outfit === 'ghost' && !this.s.design && !this.s.body) this.paint.veil('elf');
     this.s.health = Math.min(this.s.health, this.maxHealth); this.guard = true; this.guardWait = 0;
   }
-  wear(id) { if (!this.s.outfits.includes(id)) this.s.outfits.push(id); const more = id === 'ginger' && this.outfit !== 'ginger'; this.s.outfit = id; this.dress(); if (more) this.s.health += OUTFITS.ginger.health; this.game.fx.burst(this.x, 0.9, this.z, { n: 26, colors: [0xffc93c, 0xffffff, HEROES[this.i].color], speed: 3, up: 5 }); sfx('outfit'); this.cheer = 1; }
+  wear(id) { give(this.s, `outfit:${id}`); const more = id === 'ginger' && this.outfit !== 'ginger'; this.s.outfit = id; this.dress(); if (more) this.s.health += OUTFITS.ginger.health; this.game.fx.burst(this.x, 0.9, this.z, { n: 26, colors: [0xffc93c, 0xffffff, HEROES[this.i].color], speed: 3, up: 5 }); sfx('outfit'); this.cheer = 1; }
 
-  arm(id) { if (!this.s.weapons.includes(id)) this.s.weapons.push(id); this.s.weapon = id; this.dress(); this.game.hud.names(); sfx('outfit'); this.cheer = 1; }
-  learnSpell(id) { const { s } = this, first = !s.spells.length, o = SPELLS[id], key = a => this.game.input.name(this.i, a); if (!s.spells.includes(id)) s.spells.push(id); s.spell = id; this.mana = this.maxMana; this.cheer = 1; sfx('outfit'); this.game.fx.ring(this.x, this.z, 2.4, o.color, 0.6); this.game.hud.toast(this.i, first ? `🔮 You can do magic! ${o.icon} ${o.name}: press ${key('spell')}. It uses mana, the purple bar.` : `${o.icon} New spell: ${o.name}! ${o.text}. ${key('swap')} changes your spell.`, 7); }
+  arm(id) { give(this.s, `weapon:${id}`); this.s.weapon = id; this.dress(); this.game.hud.names(); sfx('outfit'); this.cheer = 1; }
+  learnSpell(id) { const { s } = this, first = !s.spells.length, o = SPELLS[id], key = a => this.game.input.name(this.i, a); give(s, `spell:${id}`); s.spell = id; this.mana = this.maxMana; this.cheer = 1; sfx('outfit'); this.game.fx.ring(this.x, this.z, 2.4, o.color, 0.6); this.game.hud.toast(this.i, first ? `🔮 You can do magic! ${o.icon} ${o.name}: press ${key('spell')}. It uses mana, the purple bar.` : `${o.icon} New spell: ${o.name}! ${o.text}. ${key('swap')} changes your spell.`, 7); }
   nextSpell() { const { s } = this; if (s.spells.length < 2) return; s.spell = s.spells[(s.spells.indexOf(s.spell) + 1) % s.spells.length]; sfx('menu'); this.game.fx.text(this.x, 1.9, this.z, SPELLS[s.spell].icon + ' ' + SPELLS[s.spell].name, 'xp'); }
 
   update(dt) {

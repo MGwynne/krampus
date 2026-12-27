@@ -7,6 +7,7 @@
 // The pictures are small (about 10 kB). There is one of each, so all of them together are about half a megabyte. They
 // are in "Save to a file", but not in the older copies that the game keeps by itself: those would hold them six times.
 // ---------------------------------------------------------------------------
+import { get, json, put } from './store.js';
 import * as T from '../../game/lib/three.module.js';
 import { BOSSES, MINIONS } from './config.js';
 import { FLOORS, GLITCH, SPAIN, MAIN } from './floors.js';
@@ -38,7 +39,7 @@ const BY = Object.fromEntries([...PEOPLE, ...GHOSTS].map(o => [o.id, o])), count
 const HINTS = { miniSanta: 'Jumps out of a Splitting Santa', miniBug: 'Jumps out of a big bug', caramelo: 'Jumps out of a piñata', uvita: 'Jumps out of a bunch of grapes', cat: 'Your pet', snowfriend: 'Call your snowman', pip: 'Take one when two of you play', pom: 'Take one when two of you play' };
 const where = (id, game) => { if (HINTS[id]) return HINTS[id]; const i = FLOORS.findIndex(f => f.boss === id || Object.values(f.minions).includes(id)); return i < 0 ? 'Keep looking!' : i < MAIN ? `On floor ${i + 1}` : i < GLITCH ? game.darkBest ? 'In the Tanglewood' : 'Somewhere secret' : i >= SPAIN ? game.spainFound ? 'In the Spanish world' : 'Somewhere far away' : game.glitchBest ? 'In the glitch world' : 'Somewhere secret'; };
 
-let book = null; const pages = () => { if (!book) { try { book = JSON.parse(localStorage.getItem(KEY)); } catch { /* private mode, or a broken save */ } if (!book || typeof book !== 'object' || Array.isArray(book)) book = {}; for (const [k, v] of Object.entries(book)) if (!BY[k] || !/^data:image\/(jpeg|png);base64,[\w+/=]+$/.test(v?.p)) delete book[k]; } return book; };
+let book = null; const pages = () => { if (!book) { book = json(get(KEY)); if (!book || typeof book !== 'object' || Array.isArray(book)) book = {}; for (const [k, v] of Object.entries(book)) if (!BY[k] || !/^data:image\/(jpeg|png);base64,[\w+/=]+$/.test(v?.p)) delete book[k]; } return book; };
 export const Photos = { shot: (...a) => shot(...a), snap: (...a) => snap(...a), showBook: (...a) => showBook(...a), taken: () => Object.keys(pages()).length };
 export const taken = () => Object.keys(pages()).length;
 
@@ -65,7 +66,7 @@ export function snap(game, i) {
   const tall = Math.max(h * 0.3, Math.min(h, vw * H / W, h * 2.1 * s.size / s.d)), wide = tall * W / H, cx = (s.x + 1) / 2 * vw, cy = (1 - s.y) / 2 * h, x = Math.max(0, Math.min(vw - wide, cx - wide / 2)), y = Math.max(0, Math.min(h - tall, cy - tall / 2));
   if (s.e.ghost) s.e.lit = Math.max(s.e.lit || 0, 3);                                            // the flash makes a ghost solid
   const c = make('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(src, (left + x) * k, y * k, wide * k, tall * k, 0, 0, W, H); const url = c.toDataURL('image/jpeg', 0.72), B = pages(), old = B[s.id], isNew = !old, better = !old || s.stars >= old.s, set = s.e.ghost ? GHOSTS : PEOPLE; p.safe = Math.max(p.safe, 1);
-  if (better) { B[s.id] = { p: url, s: s.stars }; if (!game.sandbox) try { localStorage.setItem(KEY, JSON.stringify(B)); } catch { if (old) B[s.id] = old; else delete B[s.id]; game.hud.toast(i, 'This device is full, so the picture could not be kept.', 4); return null; } }
+  if (better) { B[s.id] = { p: url, s: s.stars }; if (!game.sandbox) { for (const [k, o] of Object.entries(json(get(KEY), {}))) if (o?.p && k !== s.id && !(B[k]?.s >= o.s)) B[k] = o; } if (!game.sandbox && !put(KEY, JSON.stringify(B))) { if (old) B[s.id] = old; else delete B[s.id]; game.hud.toast(i, 'This device is full, so the picture could not be kept.', 4); return null; } }
   q.polaroid?.remove(); const o = q.polaroid = make('div', '', 'polaroid'), img = make('img'); img.src = url; img.alt = ''; o.append(img, make('b', BY[s.id].name), make('span', '⭐'.repeat(s.stars)), make('small', isNew ? `New! ${count(set)} of ${set.length} in your book` : better ? 'In your book!' : 'The old one was better')); q.root.append(o); setTimeout(() => o.remove(), 2600); sfx(isNew ? 'good' : 'menu');
   if (isNew && count(set) === set.length) game.after(1, () => { sfx('level'); game.hud.toastAll(`📖 The ${s.e.ghost ? 'ghost page' : 'monster book'} is FULL! You are the best photographer in the North Pole!`, 7); }); return s;
 }

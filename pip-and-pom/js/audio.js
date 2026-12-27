@@ -3,9 +3,10 @@
 // the voices of Master Santa and Krampus in the films (and when they see your pet). The music is traditional carols written as note lists. The sound maker
 // started as a copy of the one in the Krampus game; the tunes are different.
 // ---------------------------------------------------------------------------
+import { get, put } from './store.js';
 let ctx = null, master, musicBus, noiseBuf;
 export let muted = false;
-try { muted = localStorage.getItem('pip-and-pom-muted') === '1'; } catch { /* private mode */ }
+muted = get('pip-and-pom-muted') === '1';
 
 // Browsers only allow sound after a key press or tap.
 export function unlock() {
@@ -22,7 +23,7 @@ export function unlock() {
 }
 export function toggleMute() {
   muted = !muted;
-  try { localStorage.setItem('pip-and-pom-muted', muted ? '1' : '0'); } catch { /* private mode */ }
+  put('pip-and-pom-muted', muted ? '1' : '0');
   if (master) master.gain.value = muted ? 0 : 0.55;
   return muted;
 }

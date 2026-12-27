@@ -30,7 +30,7 @@ export class Tub {
     const { game: g, home } = this; if (this.busy > 0) return; this.busy = 1.9; sfx('dash'); g.hud.toast(p.i, 'Bubble, bubble, stir, stir...', 1.9);
     g.after(1.9, () => {
       if (g.extra !== home) return; const id = mixOf(a, b); if (!id) { const [text, colors] = OOPS[[a, b].sort().join('+')]; sfx('splat'); g.fx.burst(this.x, 1, this.z, { n: 60, colors, speed: 4, up: 5 }); g.hud.toast(p.i, `🫧 ${text}`, 5); return; }
-      const o = OUTFITS[id], fresh = !p.s.outfits.includes(id); g.patchSave((s, i) => { if (i === p.i && !s.outfits.includes(id)) s.outfits.push(id); }); p.wear(id); g.patchSave((s, i) => { if (i === p.i) s.outfit = id; }); sfx('level'); g.fx.explosion(this.x, this.z, 1.8, [0xffffff, 0xffc93c, 0x8fdcff]); g.hud.banner(`${o.icon} ${o.name}!`, fresh ? 'A brand new suit, and it is yours to keep' : 'Again!', 3); g.hud.toast(p.i, o.text, 6);
+      const o = OUTFITS[id], fresh = !p.s.outfits.includes(id); g.award(`mix:${id}`, g.stats.map((_, i) => (i === p.i ? [`outfit:${id}`] : []))); p.wear(id); g.patchSave((s, i) => { if (i === p.i) s.outfit = id; }); sfx('level'); g.fx.explosion(this.x, this.z, 1.8, [0xffffff, 0xffc93c, 0x8fdcff]); g.hud.banner(`${o.icon} ${o.name}!`, fresh ? 'A brand new suit, and it is yours to keep' : 'Again!', 3); g.hud.toast(p.i, o.text, 6);
       const q = this.shelf.find(s => s.id === id); if (!q.ready && fresh) { q.model.forEach(m => g.scene.remove(m)); g.things = g.things.filter(t => t !== q.thing); this.show(q); q.ready = true; }
     });
   }
