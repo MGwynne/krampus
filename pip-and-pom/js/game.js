@@ -439,11 +439,17 @@ export class Game {
     const all = [...this.enemies.map(e => e.root), ...this.friends.map(f => f.root), ...this.pets.map(q => q.root), ...this.players.map(p => p.model)].map(o => [o, o.rotation.x]); for (const [o, x] of all) if (Math.abs(x + 0.22) < 1e-6 || Math.abs(x + 0.16) < 1e-6) o.rotation.x = 0;
     return () => { for (const [o, x] of all) o.rotation.x = x; };
   }
+  // Everything that is as tall as you, near this player, and how far away a camera must stay to see it from the outside.
+  bigOnes(p) {
+    const L = this.enemies.map(e => ({ x: e.x, z: e.z, y: e.y, root: e.root, solid: e.isBoss, r: e.radius + (e.isBoss ? 0.32 : 0.22) })), loose = this.extra?.loose; for (const q of this.pets) if (q.big > 1.5) L.push({ x: q.x, z: q.z, root: q.root, solid: true, r: q.big * 0.62 }); for (const f of this.friends) L.push({ x: f.x, z: f.z, root: f.root, r: 0.6 }); if (p.mate && !p.mate.down) L.push({ x: p.mate.x, z: p.mate.z, root: p.mate.root, r: 0.6 });
+    if (loose?.visible) L.push({ x: loose.position.x, z: loose.position.z, y: loose.position.y - 1, root: loose, r: 1.1 }); return L.filter(q => q.root?.visible && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 3);
+  }
   drawFirst(i, left, width, h, dt) {
     const p = this.players[i], E = this.eyes[i], r = this.renderer, { world: w, scene: s } = this, t = p.room.theme, d = p.s.design, fog = s.fog; E.hold(p.p, d ? d.color : HEROES[i].color, d ? d.color2 : 0xffffff);
+    const inside = E.keepOut(p, this.bigOnes(p), (q, dx, dz) => w.move(q, dx, dz), dt).filter(o => o.visible);
     const cam = E.look(p, { aspect: width / h, swing: p.swing > 0 ? 1 - p.swing / 0.2 : 1, flip: p.flip, down: p.down, shake: this.fx.shakes[i], dt, big: this.boss?.room === p.room && !['sleep', 'dying'].includes(this.boss.state) ? this.boss : null, tilt: p.dizzy > 0 ? Math.sin(this.clock * 3) * 0.12 : 0 }), back = this.standUp();
-    w.setFirst(p); s.fog = t.dark ? new T.Fog(t.bg, 3, 24) : null; p.root.visible = false; E.show(!this.snapping); const X = Math.round(p.x), Z = Math.round(p.z); this.sun.position.set(X - 7, 20, Z + 6); this.sun.target.position.set(X, 0, Z); this.sun.target.updateMatrixWorld();
-    r.setViewport(left, 0, width, h); r.setScissor(left, 0, width, h); r.render(s, cam); E.show(false); p.root.visible = true; s.fog = fog; w.setFirst(null); back();
+    w.setFirst(p); s.fog = t.dark ? new T.Fog(t.bg, 3, 24) : null; p.root.visible = false; for (const o of inside) o.visible = false; E.show(!this.snapping); const X = Math.round(p.x), Z = Math.round(p.z); this.sun.position.set(X - 7, 20, Z + 6); this.sun.target.position.set(X, 0, Z); this.sun.target.updateMatrixWorld();
+    r.setViewport(left, 0, width, h); r.setScissor(left, 0, width, h); r.render(s, cam); E.show(false); p.root.visible = true; for (const o of inside) o.visible = true; s.fog = fog; w.setFirst(null); back();
     const goal = this.goalOf[i], mate = p.mate, room = q => q.room === p.room; drawMap(this.hud.halves[i].map, p, { solid: (x, z) => w.grid[Math.round(z)]?.[Math.round(x)] ?? 2, shapes: this.dangers.map(q => q.s), spots: [...w.doors.map(q => ({ x: q.x, z: q.z, color: q.open ? '#4dff88' : '#7a6fa5', r: 0.6 })), ...this.things.filter(q => !q.secret && q.label(p)).map(q => ({ x: q.x, z: q.z, color: '#ffe9a8' })), ...this.pickups.map(q => ({ x: q.x, z: q.z, color: '#ff8ac0', r: 0.3 })), ...this.enemies.filter(e => room(e) && e.state !== 'dying').map(e => ({ x: e.x, z: e.z, color: '#ff4b5c', r: e.isBoss ? 0.9 : 0.42 })), ...(goal ? [{ x: goal.x, z: goal.z, color: '#ffc93c', r: 0.5, always: true }] : []), ...(mate ? [{ x: mate.x, z: mate.z, color: HEROES[1 - i].css, r: 0.5, always: true }] : [])] }); return cam;
   }
   resize() { const w = innerWidth, h = innerHeight; this.size = { w, h }; this.renderer.setPixelRatio(this.retro ? Math.min(1, 200 / Math.min(w, h)) : this.quality); this.renderer.setSize(w, h, false); }

@@ -22,12 +22,35 @@ export function steer(p, held, dt, turn = 1) {
 
 // ------------------------------------------------------------- the camera ---
 export class Eyes {
-  constructor(scene) { this.camera = new T.PerspectiveCamera(70, 1, 0.08, 90); this.camera.rotation.order = 'YXZ'; this.hand = new T.Group(); this.hand.visible = false; scene.add(this.hand); this.low = 0; this.of = null; }
+  constructor(scene) { this.camera = new T.PerspectiveCamera(70, 1, 0.08, 90); this.camera.rotation.order = 'YXZ'; this.hand = new T.Group(); this.hand.visible = false; scene.add(this.hand); this.low = 0; this.of = null; this.back = { x: 0, z: 0 }; }
+  // Something big comes very close, or lands on you? Then the camera steps back from it, or you would look at its inside.
+  // Only the camera does that: you stay where you are. big: [{ x, z, r, y, root }], r = how far away the camera stays.
+  // move(body, dx, dz) stops at walls. Gives back who is still in the way (you are in a corner): do not draw those.
+  keepOut(p, big, move, dt) {
+    const at = { x: p.x, z: p.z, radius: 0.2 }, f = [Math.sin(p.angle), Math.cos(p.angle)]; for (const q of big) { q.least = q.r; if (q.solid) q.r = this.reach(q, p, f, dt); }
+    // Somebody who runs at you: step aside for where they will be in a moment.
+    const soon = big.filter(q => q.solid && dt > 0).flatMap(q => { const m = this.sizes.get(q.root), vx = (q.x - (m.x ?? q.x)) / dt, vz = (q.z - (m.z ?? q.z)) / dt, v = Math.hypot(vx, vz); m.x = q.x; m.z = q.z; return v > 3 && v < 25 ? [{ x: q.x + vx * 0.13, z: q.z + vz * 0.13, r: q.r }] : []; });
+    for (let n = 0; n < 4; n++) for (const q of [...soon, ...big]) {
+      const d = Math.hypot(at.x - q.x, at.z - q.z), over = q.r - d; if (over <= 0.001) continue; const k = 0.4 * over / q.r, dx = at.x - q.x - f[0] * k, dz = at.z - q.z - f[1] * k, len = Math.hypot(dx, dz) || 1, steps = Math.ceil(over / 0.2);
+      for (let i = 0; i < steps; i++) move(at, dx / len * over / steps, dz / len * over / steps);
+    }
+    // Pushed aside all at once, because somebody landed on you? The camera glides there. A longer way is a door or a new floor.
+    const b = this.back, was = this.was, far = was ? Math.hypot(p.x - was.x, p.z - was.z) : 0; if (far > 0.35 && far < 2.4) { b.x += was.x - p.x; b.z += was.z - p.z; } this.was = { x: p.x, z: p.z };
+    const x = at.x - p.x, z = at.z - p.z, k = Math.min(1, dt * (Math.hypot(x, z) > Math.hypot(b.x, b.z) ? 16 : 6)); const go = Math.hypot(x - b.x, z - b.z) * k, slow = go > 24 * dt ? 24 * dt / go : 1; b.x += (x - b.x) * k * slow; b.z += (z - b.z) * k * slow;
+    return big.filter(q => !(q.y > 1.8) && Math.hypot(p.x + b.x - q.x, p.z + b.z - q.z) < q.least * 0.7).map(q => q.root);
+  }
   // The elf's own sword, whatever it looks like, in a mitten.
   hold(p, sleeve, cuff) {
     if (this.of === p.sword) return; this.of = p.sword; this.hand.clear(); this.arm = pivot(this.hand); const s = this.sword = p.sword.clone(true); s.position.set(0, 0, 0); s.rotation.set(0, 0, 0); s.scale.multiplyScalar(0.8); this.arm.add(s);
     add(this.arm, 'sph', [0.1, 14], sleeve, [0, -0.01, -0.02]); add(this.arm, 'tor', [0.085, 0.035], cuff, [0, -0.03, -0.12], { rot: [0.2, 0, 0] }); add(this.arm, 'cyl', [0.08, 0.11, 0.5, 14], sleeve, [0, -0.09, -0.38], { rot: [1.35, 0, 0] });
     this.arm.traverse(m => { m.castShadow = m.receiveShadow = false; m.frustumCulled = false; });
+  }
+  // How far does it stick out towards you, the way it stands now? A reindeer that charges has its nose a long way in front.
+  // It is measured now and then with three straight lines, and shrinks slowly, so the camera does not shake.
+  reach(q, p, f, dt) {
+    const m = (this.sizes ??= new WeakMap()).get(q.root) || { r: q.r, n: 0 }; this.sizes.set(q.root, m); m.r = Math.max(q.r, m.r - dt * 0.9); if (m.n++ % 4) return m.r;
+    const x = p.x + this.back.x - q.x, z = p.z + this.back.z - q.z, d = Math.hypot(x, z), near = d < 0.3, a = Math.atan2(near ? -f[0] : x, near ? -f[1] : z), s = Math.sin(a), c = Math.cos(a), R = this.ray ??= new T.Raycaster(), seen = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; }; R.camera = this.camera;
+    for (const [y, w] of [[EYE, 0], [EYE + 0.22, 0.16], [EYE - 0.22, -0.16]]) { R.set(new T.Vector3(q.x + s * 4 + c * w, y, q.z + c * 4 - s * w), new T.Vector3(-s, 0, -c)); R.far = 4; const h = R.intersectObject(q.root, true).find(o => o.object.isMesh && seen(o.object)); if (h) m.r = Math.max(m.r, Math.min(q.r + 1.3, 4 - h.distance + 0.32)); } return m.r;
   }
   // swing goes from 0 to 1 during a swing, and stays at 1. down means knocked over.
   look(p, { aspect, swing = 1, flip = false, down = false, shake = 0, dt = 0, tilt = 0, big = null }) {
@@ -35,7 +58,7 @@ export class Eyes {
     if (c.aspect !== aspect || c.fov !== fov) { c.aspect = aspect; c.fov = fov; c.updateProjectionMatrix(); }
     // Look up at something big when it is in front of you and close.
     let up = 0; if (big) { big.high ??= new T.Box3().setFromObject(big.root).max.y; const d = Math.max(1.2, Math.hypot(big.x - p.x, big.z - p.z)), ahead = Math.cos(Math.atan2(big.x - p.x, big.z - p.z) - p.angle); if (ahead > 0.3) up = Math.max(0, Math.min(0.42, Math.atan((big.high * 0.62 - EYE) / d))) * Math.min(1, (ahead - 0.3) * 3); }
-    this.up = (this.up || 0) + (up - (this.up || 0)) * Math.min(1, dt * 4); this.low += ((down ? 1 : 0) - this.low) * Math.min(1, dt * 5); c.position.set(p.x, EYE - this.low * 0.8 + Math.abs(s) * 0.035 * bob, p.z); c.rotation.set(-0.09 + this.up + jog() + this.low * 0.25, p.angle + Math.PI + jog(), this.low * 0.35 + tilt);
+    this.up = (this.up || 0) + (up - (this.up || 0)) * Math.min(1, dt * 4); this.low += ((down ? 1 : 0) - this.low) * Math.min(1, dt * 5); c.position.set(p.x + this.back.x, EYE - this.low * 0.8 + Math.abs(s) * 0.035 * bob, p.z + this.back.z); c.rotation.set(-0.09 + this.up + jog() + this.low * 0.25, p.angle + Math.PI + jog(), this.low * 0.35 + tilt);
     c.updateMatrixWorld(); const h = this.hand, wide = Math.min(1, aspect), k = swing < 1 ? Math.sin(swing * Math.PI) : 0, side = flip ? -1 : 1, across = swing < 1 ? side * (1 - 2 * swing) : 0; h.position.copy(c.position); h.quaternion.copy(c.quaternion); h.scale.setScalar(0.36);
     if (this.arm) { this.arm.position.set(0.8 * wide * (1 - k) + across * 0.55 * wide, -0.7 + s * 0.02 * bob + k * 0.14 - this.low * 0.6, -1.12 - k * 0.25); this.arm.rotation.set(-0.95 + k * 0.75, Math.PI - 0.35 * (1 - k) + across * 1.1, 0, 'YXZ'); }
     return c;
