@@ -111,6 +111,8 @@ export const OUTFITS = {
   firenado: { name: 'Fire Tornado', text: 'Baddies fly up AND catch fire. Every 5th hit sends out a whirl of flames', icon: '🌋', mix: ['flame', 'tornado'], sword: 1.25, speed: 1.12, every: 5 },
   snowstorm: { name: 'Snowstorm', text: 'Lightning jumps from baddie to baddie, and freezes them', icon: '🌩️', mix: ['blizzard', 'storm'], sword: 1.25, speed: 1.08 },
   blueflame: { name: 'Spooky Blue Flame', text: 'Cold blue fire that jumps a long way. Every second ouch goes right through you', icon: '💙', mix: ['ghost', 'flame'], sword: 1.2 },
+  // For finding everything (100%) and finishing on Extreme as well. It is a prize on top, so it is not in the % either
+  gold: { name: 'Golden Star Suit', text: 'You shine! Nothing in the whole world can hurt you', icon: '🌟', sword: 1.3, bonus: true },
   santa: { name: 'Santa Suit', text: 'You get more stars', icon: '🎅', xp: 1.25 },          // from the real Santa: see sack.js
 };
 export const OUTFIT_ORDER = ['explorer', 'master', 'reindeer', 'snowman', 'ginger', 'guardian'];
@@ -119,7 +121,8 @@ export const DARK_ORDER = ['lantern', 'mushroom', 'bramble', 'moth', 'owl', 'kra
 export const GLITCH_ORDER = ['robot', 'sock', 'jet', 'arcade', 'glitch'];
 export const GHOST_ORDER = ['flame', 'blizzard', 'tornado', 'storm', 'ghost']; // from the ghosts of the bosses, in ghost mode
 export const SPAIN_ORDER = ['king', 'sombrero'];                                                 // only in the Spanish world
-export const MIX_ORDER = Object.keys(OUTFITS).filter(id => OUTFITS[id].mix), COSTUMES = Object.keys(OUTFITS).filter(id => id !== 'plain' && !OUTFITS[id].mix);      // COSTUMES = all the ones you can find
+export const MIX_ORDER = Object.keys(OUTFITS).filter(id => OUTFITS[id].mix), COSTUMES = Object.keys(OUTFITS).filter(id => id !== 'plain' && !OUTFITS[id].mix && !OUTFITS[id].bonus);      // COSTUMES = all the ones you can find
+export const BONUS_ORDER = Object.keys(OUTFITS).filter(id => OUTFITS[id].bonus);
 export const GAME_ORDER = ['santa'];                                                           // won in the extra games
 
 // brain: swing = walk up and hit, lob = throw something that lands on a marked spot,

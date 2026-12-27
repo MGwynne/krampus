@@ -2,6 +2,7 @@
 // player.js: one elf. Pip and Pom use exactly the same code, with their own numbers (this.s).
 // ---------------------------------------------------------------------------
 import { give, newStats } from './keep.js';
+import { glow, shrug } from './golden.js';
 export { newStats };
 import { PLAYER, REVIVE, SOLO, HEROES, OUTFITS, ITEMS, DIZZY, MANA, SPELLS, xpFor } from './config.js';
 import { heroModel, person, thing } from './models.js';
@@ -131,7 +132,7 @@ export class Player {
     for (const e of [...game.enemies]) if (gap(e, x, z) < wide + e.radius) { e.hurt(damage, 'sword', this.x, this.z, big ? 8 : 5); strikeWith(this, e, damage); if (this.outfit === 'frost' && (this.chill = (this.chill || 0) + 1) % o.every === 0 && e.state !== 'dying') { e.freeze(e.isBoss ? 0.5 : o.time); sfx('ice'); } }
   }
   hurt(damage, fromX, fromZ, { snow = false, dizzy = false } = {}) {
-    const { game } = this; if (this.role?.hurt) return this.role.hurt(this, damage, fromX, fromZ); if (this.outfit === 'owl') dizzy = false; if (this.down || this.safe > 0 || game.state !== 'playing') return false;
+    const { game } = this; if (!this.down && game.state === 'playing' && shrug(this)) return false; if (this.role?.hurt) return this.role.hurt(this, damage, fromX, fromZ); if (this.outfit === 'owl') dizzy = false; if (this.down || this.safe > 0 || game.state !== 'playing') return false;
     if (this.outfit === 'ghost' && !game.haunted && !game.extra) { this.safe = 0.3; game.fx.text(this.x, 1.8, this.z, 'Whoosh!', 'ice'); game.fx.burst(this.x, 0.8, this.z, { n: 8, colors: [0xbfd8ff, 0xffffff], speed: 2 }); return false; }                          // normal baddies cannot touch a ghost
     if (this.outfit === 'blueflame' && !game.haunted && (this.through = !this.through)) { this.safe = 0.5; game.fx.text(this.x, 1.8, this.z, 'Whoosh!', 'ice'); game.fx.burst(this.x, 0.8, this.z, { n: 12, colors: [0x2f6bff, 0xe6fbff], speed: 2 }); return false; }      // every second one
     if (this.shield > 0) { game.fx.text(this.x, 1.8, this.z, 'Ting!', 'xp'); sfx('block'); this.safe = 0.4; if (game.haunted) part('ghost').scare(this, 2.4); return false; }
@@ -174,6 +175,6 @@ export class Player {
     if (p.star) p.star.rotation.y += dt * 2; wiggle(p, this.game.clock); if (this.arms?.weapon === 'boomerang') p.sword.visible = !this.game.items.rangs.some(b => b.weapon && b.player === this);
     this.blade.visible = this.tree > 0 && (this.tree > 1 || Math.floor(this.tree * 8) % 2 === 0); this.stars.visible = this.dizzy > 0; this.stars.rotation.y += dt * 6;
     this.model.visible = this.down || this.safe <= 0 || this.safe > PLAYER.safeTime || Math.floor(this.safe * 14) % 2 === 0;
-    this.bubble.visible = this.shield > 0 && (this.shield > 1 || Math.floor(this.shield * 8) % 2 === 0); this.halo.visible = this.outfit === 'guardian' && this.guard && !this.down;
+    glow(this, dt); this.bubble.visible = this.shield > 0 && (this.shield > 1 || Math.floor(this.shield * 8) % 2 === 0); this.halo.visible = this.outfit === 'guardian' && this.guard && !this.down;
   }
 }

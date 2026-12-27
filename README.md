@@ -103,6 +103,10 @@ A new game, a cheat or going back to an older copy starts a new "run", which is 
 
 To add a reward: a line in `REWARDS`, and `game.award('its name')` where it is won. To give anything else: `give(elf, 'outfit:owl')`. `tests/pippom-keep.test.mjs` plays thousands of random histories against these rules (no browser needed, a second), and checks that no other file breaks them; `tests/pippom-safe.test.mjs` does it in the real game. Never rename an item: that would take it away from somebody.
 
+### The Golden Elf
+
+For somebody who gets sad when the elf falls down: My progress, Cheats, 🌟 Golden elf. That elf glows, and nothing can hurt it, anywhere (`golden.js`). With two players you choose who. The Golden Star Suit does the same (see Santa's castle), but the cheat works with any costume. It is a setting, so a new game keeps it. Only the two games against each other, Snowball fight and Brothers' ring, are played without it. To look: `?floor=1&golden`.
+
 ### The Advent calendar
 
 `advent.js`. In December (from 2027) the title page has a 🗓️ Advent calendar: one door a day, with a toy, a joke or a visitor behind it. A missed door waits. Every door hangs a bauble on a tree, which also stands in your house. The doors you have opened are saved with the rest of your progress. To see it before December: My progress, Cheats, 🗓️ Look at the Advent calendar, or `?advent=5`, as if it were the 5th. Nothing you open there is kept.
@@ -116,6 +120,7 @@ Workshop, 🖍️ Draw (`drawpage.js`, `drawn.js`): draw a monster on white pape
 Find everything, all 100%, and your house turns into Santa's castle (`santahome.js`). It has a throne room with Santa back on his throne, a costume hall, a treasure room, a cosy room, and a boxing ring where you can fight any baddie or boss: a fair fight, a stronger one, three at once, or its ghost. Nothing that happens in the ring changes the saved game, except the list of who you have beaten.
 
 In the throne room is a washing tub (`tub.js`). Put two of your elemental suits in: three of the mixes make a new suit (fire and wind, snow and lightning, ghost and fire), and the others make something silly. The new suits are yours in the story too, and are extra: they are not in the %.
+Finishing on Hard is enough for the 100% (it counts for Easy and Normal too). Whoever finishes on Extreme as well gets the Golden Star Suit, and nothing can hurt somebody who wears it.
 To look at it without finding everything: `?game=house&hundred&players=1&cat`.
 
 ### Keeping your progress

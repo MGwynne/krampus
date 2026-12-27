@@ -22,7 +22,7 @@ export const newRun = () => 'r' + Date.now().toString(36) + Math.floor(Math.rand
 // --------------------------------------------------------------- rewards ---
 // What a milestone is worth, for every elf who was there. It is looked up each time, so a reward that is added later is given to
 // everybody who has already done it.
-export const REWARDS = { krampus: ['outfit:krampus'], glitch: ['outfit:glitch'], spain: ['outfit:sombrero'], ghostsanta: ['outfit:ghost'], sack: ['outfit:santa'] };
+export const REWARDS = { krampus: ['outfit:krampus'], glitch: ['outfit:glitch'], spain: ['outfit:sombrero'], ghostsanta: ['outfit:ghost'], sack: ['outfit:santa'], legend: ['outfit:gold'] };
 const PROOF = { darkWon: 'krampus', glitchWon: 'glitch', spainWon: 'spain' };                     // what a saved game says, and the milestone it proves
 const LISTS = { outfit: 'outfits', spell: 'spells', weapon: 'weapons' }, SETS = Object.values(LISTS), ARMS = ['sword', ...AGAIN_GIFTS.filter(g => g.startsWith('weapon:')).map(g => g.slice(7))], KNOWN = { outfits: id => !!OUTFITS[id], spells: id => !!SPELLS[id], weapons: id => ARMS.includes(id) };
 // The one and only way to give somebody something to keep. True if it is new.
@@ -64,6 +64,7 @@ function heal(n, raw, L, M) {
   const run = (ok && raw.run) || L[n]?.run, same = L[n]?.run === run ? L[n] : null, marks = (M[n] && M[n].run === run && M[n].m) || {}, s = { ...(ok ? raw : {}), run, ...joinFlags(raw, same?.flags) };
   for (const [flag, id] of Object.entries(PROOF)) if (marks[id]) s[flag] = true; const done = { ...marks }; for (const [flag, id] of Object.entries(PROOF)) if (s[flag]) done[id] ??= {};
   if (M.device['game:sack'] && ![1, 2].some(k => [...(L[k]?.who || []), ...(L.ever[k] || [])].some(e => words(e?.outfits).includes('santa')))) done.sack ??= {};           // won before milestones were written down
+  if (M.device.legend) done.legend ??= {};                 // for everything on this device, so every game on it has the suit
   if (!FLOORS[s.floor] || !Number.isInteger(s.floor)) { s.floor = s.won ? 0 : Math.min(MAIN - 1, s.best || 0); s.stage = ''; } if (typeof s.stage !== 'string') s.stage = '';
   s.stats = rewarded(n, joinWho(n, ok ? raw.stats : [], same?.who), done).map((e, i) => {
     const q = (ok && raw.stats[i]) || {}, fresh = newStats(), o = { ...fresh, ...q }; if (OUTFITS[q.outfit]) give(e, `outfit:${q.outfit}`); for (const k of SETS) o[k] = [...new Set([...fresh[k], ...e[k]])].filter(KNOWN[k]);
@@ -81,6 +82,8 @@ export function writeSave(n, save) {
 }
 // Somebody chose this: a new game, a cheat, or an older copy. It is exactly what they asked for, and the old items wait in "ever".
 export const startOver = (n, save) => writeSave(n, { ...save, run: newRun() });
+// Elves for a new game. What was won for the whole device (the Golden Star Suit) is theirs from the start.
+export const newElves = n => each(n, () => { const s = newStats(); if (miles().device.legend) REWARDS.legend.forEach(g => give(s, g)); return s; });
 // After a save: what came back is given to the elves who are playing.
 export function refresh(stats, healed, floor = []) { stats.forEach((s, i) => { const q = { ...healed.stats[i] }; for (const { kind, id } of floor.filter(p => p.owner === i)) { const k = LISTS[kind]; if (k && !s[k].includes(id)) q[k] = q[k].filter(o => o !== id); if (kind === 'pet' && !s.pet) delete q.pet; if (kind === 'friend' && !s.friend) delete q.friend; }          // still on the floor: they pick it up themselves
     for (const k of [...SETS, ...MOST, 'wait', 'pet', 'jingle']) if (q[k] !== undefined && JSON.stringify(s[k]) !== JSON.stringify(q[k])) s[k] = q[k]; }); }
@@ -103,8 +106,8 @@ export function join(a, b, name = '') {
 export const BLANK = () => ({ steps: 0, krampus: false, ghost: false, best: {}, done: {}, found: {}, seen: {}, words: {}, told: {}, caso: null });
 const clean = p => { const o = BLANK(); for (const k in o) { const v = p?.[k]; if (v != null && (o[k] === null || (typeof v === typeof o[k] && !Array.isArray(v) && (typeof v !== 'number' || good(v))))) o[k] = v; } return o; };
 // The milestones of this device, and how to see them in the progress.
-const marksOf = (p, beaten) => [...each(Math.min(9, p.steps), i => `steps:${i + 1}`), ...(p.krampus ? ['krampus'] : []), ...(p.ghost ? ['ghosts'] : []), ...['camera', 'castle'].filter(k => p.found[k]), ...Object.keys(p.done).filter(id => p.done[id]).map(id => `game:${id}`), ...beaten.map(m => `mode:${m}`)];
-function apply(p, device) { for (const id of Object.keys(device)) { const [kind, v] = id.split(':'); if (kind === 'steps') p.steps = Math.max(p.steps, Number(v) || 0); if (kind === 'krampus') p.krampus = true; if (kind === 'ghosts') p.ghost = true; if (kind === 'camera' || kind === 'castle') p.found[kind] = true; if (kind === 'game') p.done[v] = true; } return p; }
+const marksOf = (p, beaten) => [...each(Math.min(9, p.steps), i => `steps:${i + 1}`), ...(p.krampus ? ['krampus'] : []), ...(p.ghost ? ['ghosts'] : []), ...['camera', 'castle', 'legend'].filter(k => p.found[k]), ...Object.keys(p.done).filter(id => p.done[id]).map(id => `game:${id}`), ...beaten.map(m => `mode:${m}`)];
+function apply(p, device) { for (const id of Object.keys(device)) { const [kind, v] = id.split(':'); if (kind === 'steps') p.steps = Math.max(p.steps, Number(v) || 0); if (kind === 'krampus') p.krampus = true; if (kind === 'ghosts') p.ghost = true; if (['camera', 'castle', 'legend'].includes(kind)) p.found[kind] = true; if (kind === 'game') p.done[v] = true; } return p; }
 export const readProgress = () => apply(clean(readTwice(EXTRAS, 'steps')), miles().device);
 export const readBeaten = () => { const L = [...(get(BEATEN) || '').split(','), ...Object.keys(miles().device).filter(k => k.startsWith('mode:')).map(k => k.slice(5))]; return MODE_ORDER.filter(m => L.includes(m)); };
 function writeDevice(p, beaten, fresh) { const M = miles(), old = fresh ? {} : M.device, t = Date.now(); M.device = { ...old }; for (const id of marksOf(p, beaten)) M.device[id] = old[id] || t; return putTwice(MILES, M); }

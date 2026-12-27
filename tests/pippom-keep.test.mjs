@@ -90,7 +90,7 @@ test('a milestone on its own is enough: the win, the suit and the extra games al
 });
 
 test('no item is ever renamed or taken out of the game: that would take it away from somebody', () => {
-  const EVER = { OUTFITS: 'plain explorer master reindeer snowman ginger guardian toy pirate clock frost dragon unicorn lantern mushroom bramble moth owl krampus robot sock jet arcade glitch flame blizzard tornado storm ghost king sombrero santa firenado snowstorm blueflame', SPELLS: 'missile ice sleep fire bolt time giant' }; for (const [k, L] of Object.entries(EVER)) { for (const id of L.split(' ')) assert.ok(C[k][id], `${id} is gone from ${k}`); for (const id of Object.keys(C[k])) assert.ok(L.split(' ').includes(id), `${id} is new: add it to this list`); }
+  const EVER = { OUTFITS: 'plain explorer master reindeer snowman ginger guardian toy pirate clock frost dragon unicorn lantern mushroom bramble moth owl krampus robot sock jet arcade glitch flame blizzard tornado storm ghost king sombrero santa firenado snowstorm blueflame gold', SPELLS: 'missile ice sleep fire bolt time giant' }; for (const [k, L] of Object.entries(EVER)) { for (const id of L.split(' ')) assert.ok(C[k][id], `${id} is gone from ${k}`); for (const id of Object.keys(C[k])) assert.ok(L.split(' ').includes(id), `${id} is new: add it to this list`); }
   for (const L of Object.values(K.REWARDS)) for (const g of L) assert.ok(C.OUTFITS[g.split(':')[1]], g);
 });
 
