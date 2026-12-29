@@ -49,3 +49,8 @@ test('"Which one did I hit?": the name tag moves to the newest, and the chapters
   const n = await p.locator('.q').count(); assert.ok(n > 25); for (let i = 0; i < n; i++) { const q = p.locator('.q').nth(i); assert.equal(await q.locator('[data-yes]').count(), 1); assert.ok(await q.locator('[data-no]').count()); await q.evaluate(e => { location.hash = [...document.querySelectorAll('.slide')].indexOf(e.closest('.slide')) + 1; }); await q.locator('[data-no]').first().click(); assert.match(await q.locator('.why').textContent(), /^Not quite\. .{15}/); await q.locator('[data-yes]').click(); assert.ok(await q.locator('.why.yes').count()); assert.ok((await q.locator('.why').textContent()).length > 15); }
   assert.deepEqual(errors, []);
 });
+
+test('"Which one did I hit?": it says where typing lives before it shows any, and where each piece goes', async t => {
+  const { p } = await open(t, 'who.html'), r = await p.evaluate(() => { const all = [...document.querySelectorAll('.slide')], at = id => all.indexOf(document.getElementById(id)); return { where: at('js-where'), quiz: at('q-js'), typed: all.map((s, i) => [i, s.id, !!s.querySelector('pre[data-lab]'), /Where\?/.test(s.textContent) || /Where\?/.test(all[i + 1]?.textContent)]).filter(x => x[2]) }; });
+  assert.ok(r.where > 0 && r.typed.length >= 6); for (const [i, id, , told] of r.typed) { assert.ok(i > r.where, `${id}: typing before it is explained`); if (id !== 'js-same') assert.ok(i > r.quiz && told, `${id}: where does it go?`); }
+});
