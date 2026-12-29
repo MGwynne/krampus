@@ -176,6 +176,7 @@ this computer, `--lan` also opens it to other networks.
 - Ideas guide, "How would YOU build it?": `/guide/`
 - Workshop, "Build your first level" in MakeCode Arcade: `/guide/first-level.html`
 - Workshop, "Grow your game" (many monsters, a bag, objects, tidy files, your own blocks): `/guide/grow.html`
+- Bug workshop, "Which one did I hit?" (names that move, kinds and sprites, whose health is whose, the debugger): `/guide/who.html`
 - Keys: WASD or arrows, Space (sword), E (item), F (open/use), Esc or P (pause), M (sound), V (👁: from above, or through the elf's eyes).
 - From level 8, Q is the Jingle Boom. After winning you can play again with the same elf, and the monsters are tougher (`game/js/stronger.js`).
 - No keyboard? The gamepad button at the top shows on-screen controls.
@@ -185,7 +186,7 @@ this computer, `--lan` also opens it to other networks.
 ## Give it to somebody
 
 `share/Krampus-Christmas-Stronghold.html` is the whole game in one file. On a computer, double-click
-it: no server or internet needed. The PDFs beside it are the three guides.
+it: no server or internet needed. The PDFs beside it are the four guides.
 
 These are built files, so they are not in git. Make them (after `npm install` in `tests/`) with:
 
@@ -203,6 +204,7 @@ These are built files, so they are not in git. Make them (after `npm install` in
 | `guide/lesson/` | The MakeCode programs and pixel art shown in the guides |
 | `tools/make-blocks.mjs` | Draws those programs as MakeCode blocks, using MakeCode's own drawer (needs internet) |
 | `tools/make-own-blocks.mjs` | Loads the "your own blocks" code into the real MakeCode editor and photographs it (needs internet) |
+| `tools/make-debug-shots.mjs` | Photographs MakeCode's debugger, stopped at the bug in "Which one did I hit?" (needs internet) |
 | `tools/make-sprites.mjs` | Redraws those PNGs from the game |
 | `tests/` | `cd tests && npm install && npx playwright install chromium webkit && npm test` |
 

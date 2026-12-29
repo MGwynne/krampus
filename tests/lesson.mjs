@@ -5,6 +5,7 @@ import { STEPS, program, pieces } from '../guide/lesson/steps.mjs';
 import { IDEAS } from '../guide/lesson/ideas.mjs';
 import { GROW, growProgram, FILES, OWN, EXTRA_TILES } from '../guide/lesson/grow.mjs';
 import { OWN_FILES, SNIPS, STOMP, FEELING, MOOD, MONSTER, MONSTERS, CUSTOM } from '../guide/lesson/own.mjs';
+import { LABS, lab, SHEET } from '../guide/lesson/who.mjs';
 import { ART, MORE } from '../guide/lesson/art.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs'; import { spawn, execFile } from 'node:child_process';
 const here = new URL('.', import.meta.url).pathname, work = `${process.env.WORK || here + '.lesson'}/`, cli = here + 'node_modules/makecode/makecode', sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -36,7 +37,7 @@ async function play(b, name, code, go, again = true, extra = '""') {
 }
 const pool = async (n, jobs) => { if (process.argv[3]) jobs = jobs.filter(j => String(j).includes(process.argv[3])); await Promise.all(Array.from({ length: n }, async () => { while (jobs.length) await jobs.shift()(); })); };
 const only = process.argv[2];
-if (only !== 'play') await pool(4, [...STEPS.map((s, i) => () => build(`${i + 1}-${s.id}`, program(i + 1))), ...Object.entries(IDEAS).map(([k, v]) => () => build(`idea-${k}`, `${v.before}\n${v.code}\n`)), ...GROW.map((s, i) => () => build(`grow-${i + 1}-${s.id}`, growProgram(i + 1))), () => build('objects', { ...FILES, 'boss.ts': `${OWN.boss}\n` }), ...Object.entries({ stomp: STOMP, feeling: STOMP + FEELING, monsters: [STOMP, FEELING, MOOD, MONSTER, MONSTERS].join('\n') }).map(([k, c]) => () => build(`own-stage-${k}`, { 'main.ts': k === 'monsters' ? SNIPS.team.code : SNIPS.stomp.code, 'custom.ts': c })), ...Object.entries(SNIPS).filter(([, v]) => v.code).map(([k, v]) => () => build(`own-${k}`, { 'main.ts': v.code, 'custom.ts': CUSTOM })), () => build('own-game', OWN_FILES)]);
+if (only !== 'play') await pool(4, [...STEPS.map((s, i) => () => build(`${i + 1}-${s.id}`, program(i + 1))), ...Object.entries(IDEAS).map(([k, v]) => () => build(`idea-${k}`, `${v.before}\n${v.code}\n`)), ...GROW.map((s, i) => () => build(`grow-${i + 1}-${s.id}`, growProgram(i + 1))), () => build('objects', { ...FILES, 'boss.ts': `${OWN.boss}\n` }), ...Object.entries({ stomp: STOMP, feeling: STOMP + FEELING, monsters: [STOMP, FEELING, MOOD, MONSTER, MONSTERS].join('\n') }).map(([k, c]) => () => build(`own-stage-${k}`, { 'main.ts': k === 'monsters' ? SNIPS.team.code : SNIPS.stomp.code, 'custom.ts': c })), ...Object.entries(SNIPS).filter(([, v]) => v.code).map(([k, v]) => () => build(`own-${k}`, { 'main.ts': v.code, 'custom.ts': CUSTOM })), () => build('own-game', OWN_FILES), ...Object.keys(LABS).map(k => () => build(`who-${k}`, lab(k))), ...Object.entries(SHEET).map(([k, v]) => () => build(`who-sheet-${k}`, `${v.before}\n${v.code}\n`))]);
 if (only !== 'build') {
   const b = await launch(), noPause = c => c.replace('    pause(1000)\n', ''), grow = id => growProgram(GROW.findIndex(s => s.id === id) + 1);
   const calm = c => `${c}\nfor (let m of sprites.allOfKind(SpriteKind.Enemy)) m.setPosition(200, 150)\nfor (let m of sprites.allOfKind(SpriteKind.Enemy)) { m.follow(null); m.setVelocity(0, 0); sprites.setDataString(m, "state", "asleep") }`;
@@ -81,6 +82,17 @@ if (only !== 'build') {
       await press('x'); const life = g.now().life; await press('z'); await sleep(200); return g.now().life === life + 2 && !/cookie/.test(g.more()) && /cane/.test(g.more()) || { life, now: g.now(), bag: g.more() };
     }, true, id === 'objects' ? 'bag.map(i => i.name + ":" + i.count).join(",")' : id === 'counts' ? 'bag.join(",") + " " + counts.join(",")' : 'bag.join(",")')),
     () => play(b, 'grow-objects', { ...FILES, 'main.ts': FILES['main.ts'].replace('info.setLife(6)', 'info.setLife(60)') }, async g => { const four = g.now().m.length === 4; await g.until(s => s.m.filter(m => Math.hypot(m.x - s.x, m.y - s.y) < 90).length > 1, 6000); await g.shot('grow-objects'); return four && await fight(g) && g.more() === '0' && g.now().score === 40 || { four, now: g.now(), monsters: g.more() }; }, true, 'monsters.length'),
+    // ---- "Which one did I hit?" : three monsters with 1, 2 and 3 hearts (top, middle, bottom). The elf stands next to the middle one. ----
+    ...Object.keys(LABS).map(id => () => play(b, `who-${id}`, `${lab(id)}elf.setPosition(${{ boss: '118, 60', near: '60, 35' }[id] || '88, 60'})\ncontroller.moveSprite(elf, 0, 0)\n`, async g => {   // who-lab
+      const here = () => [25, 60, 95].map(y => g.now().m.some(m => m.x > 100 && Math.abs(m.y - y) < 2) ? 1 : 0).join(''), left = [here()], hit = async k => { await g.hold(k, 60); await sleep(900); left.push(here()); };
+      await sleep(400); left[0] = here(); await hit(['power', 'everybody', 'near', 'newest', 'everyone', 'shout'].includes(id) ? 'x' : 'z'); await g.shot(`who-${id}`); await hit(['everybody', 'near'].includes(id) ? 'x' : 'z');
+      if (id === 'boss') { for (let i = 0; i < 3; i++) await hit('z'); return g.now().score === 100 || { left, now: g.now() }; }
+      if (id === 'tally') return g.now().score > 3 || g.now();   // one swing, and the stack ran again and again
+      if (id === 'birth') return left[0] === '000' || { left };
+      if (id === 'near') return g.more() === '25' || g.more(); if (id === 'read') return g.now().m.length === 2 && g.now().score === 10 || { left, now: g.now() };
+      const want = { last: '111,110,110', func: '111,111,101', lastFixed: '111,101,101', newest: '111,110,110', everyone: '111,000,000', ouch: '111,111,111', shout: '111,111,111', badge: '111,111,111', talk: '111,111,111', many: '111,101,101', power: '111,101,101', named: '111,101,101', everybody: '111,011,001' }[id] || '111,111,101';
+      return left.join(',') === want || { left, want, now: g.now() };
+    }, true, id === 'near' ? '(nearest ? nearest.y : 0)' : '""')),
   ]); await b.close();
 }
 console.log(failed ? `${failed} failed` : 'all good'); process.exit(failed ? 1 : 0);

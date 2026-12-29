@@ -4,6 +4,7 @@ import { launch } from '../tests/browser.mjs';
 import { STEPS, pieces, MAP } from '../guide/lesson/steps.mjs';
 import { IDEAS } from '../guide/lesson/ideas.mjs';
 import { GROW, growPieces, HALL, KITCHEN } from '../guide/lesson/grow.mjs';
+import { LABS, SHEET, vars } from '../guide/lesson/who.mjs';
 import { MORE, ART, PALETTE } from '../guide/lesson/art.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const out = new URL('../guide/blocks/', import.meta.url).pathname; mkdirSync(out, { recursive: true });
@@ -34,6 +35,9 @@ GROW.forEach((s, i) => { const all = growPieces(i + 1); for (const w of SHOW[s.i
   const funcs = Object.values(all).flatMap(c => c.match(/^function .*\{$/gm) || []).filter(f => { const n = f.split(' ')[1]; return uses(n) && !code.includes(`function ${n} `); }).filter((f, i, all) => all.indexOf(f) === i).map(f => f + ({ isNear: '\n    return true', pictureOf: '\n    return itemPictures[0]' }[f.split(' ')[1]] ?? '') + '\n}');
   jobs[`grow-${s.id}-${k}`] = { code, before: [...(code.includes('SpriteKind.Slot') ? ['namespace SpriteKind {\n    export const Slot = SpriteKind.create()\n}'] : []), ...helped, ...vars, ...funcs].join('\n'), start: !!start, maps: [HALL, KITCHEN], tiles: k === 'rooms' ? ['gingerbread', 'pie', 'nutcracker'].map(n => ({ ...ART, ...MORE })[n].map(q => q.map(v => PALETTE[v]?.[1] ?? '#a4839f'))) : null };
 } });
+// "Which one did I hit?": the pieces of each lab that are drawn, with the rest of the lab kept out of sight.
+for (const [id, l] of Object.entries(LABS)) for (const k of l.draw || []) { const code = l[k], heads = ['find', 'hurt'].filter(f => f !== k && l[f]).map(f => l[f].split('\n')[0] + '\n}'); jobs[`who-${id}-${k}`] = { code, before: [l.kinds, vars(code), /\belf\b/.test(code) && 'let elf: Sprite = null', l.lists?.split('\n').filter(q => new RegExp(`\\b${q.split(/[ :]/)[1]}\\b`).test(code)).join('\n'), ...heads].filter(Boolean).join('\n') }; }
+for (const [k, v] of Object.entries(SHEET)) jobs[`who-${k}`] = v;
 const b = await launch(), names = Object.keys(jobs), sizes = {}, only = process.argv.slice(2);
 await Promise.all([0, 1, 2].map(async () => {
   const p = await b.newPage(); await p.setContent('<body></body>');

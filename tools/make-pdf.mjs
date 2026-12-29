@@ -6,10 +6,10 @@ async function print(path, name) {
   const p = await b.newPage({ viewport: { width: 1180, height: 820 } }); await p.goto(`${BASE}/guide/${path}`); await p.evaluate(() => document.fonts.ready); await p.waitForLoadState('networkidle');
   const pages = await p.evaluate(async first => {
     const $ = q => document.querySelector(q), swap = (a, z) => { let n = 0; document.querySelectorAll('p, .ask').forEach(e => { if (e.innerHTML.includes(a)) { e.innerHTML = e.innerHTML.replace(a, z); n++; } }); if (!n) throw new Error('text not found: ' + a); };
-    const jobs = first === 'grow.html' ? [['press the yellow button', 'turn the page'], [' Press it to jump there.', ''], [' Press a monster.', ' Follow the gold column.'], [' Play with this one.', '']] : first ? [['press the yellow button', 'turn the page'], ['Tap a colour to see where it goes. Copy it', 'Copy one']] : [['before you press the yellow button', 'before you turn the page'], ['Press the arrows and watch the two numbers.', 'The two numbers change when the elf moves.'], ['Tap each one.', 'Follow the arrows.'], ['Slide the gingerbread closer.', 'Imagine the gingerbread walks closer.']];
+    const own = ['grow.html', 'who.html'].includes(first), jobs = first === 'who.html' ? [['press the yellow button', 'turn the page'], [' Press it to jump there.', ''], ['Run the program one line at a time. Before each press: <b>where will the string go?</b>', 'All four lines have run, and then we said "destroy <b>gingerbread</b>". Follow the strings!']] : first === 'grow.html' ? [['press the yellow button', 'turn the page'], [' Press it to jump there.', ''], [' Press a monster.', ' Follow the gold column.'], [' Play with this one.', '']] : first ? [['press the yellow button', 'turn the page'], ['Tap a colour to see where it goes. Copy it', 'Copy one']] : [['before you press the yellow button', 'before you turn the page'], ['Press the arrows and watch the two numbers.', 'The two numbers change when the elf moves.'], ['Tap each one.', 'Follow the arrows.'], ['Slide the gingerbread closer.', 'Imagine the gingerbread walks closer.']];
     jobs.forEach(j => swap(...j));
     document.querySelectorAll('img').forEach(i => { i.loading = 'eager'; }); document.querySelectorAll('.slide a').forEach(a => a.removeAttribute('href'));   // they would point at this computer
-    window.fillBag?.(); const out = document.createElement('main'), slides = [...document.querySelectorAll('.slide')];
+    window.fillBag?.(); window.fillTags?.(); const out = document.createElement('main'), slides = [...document.querySelectorAll('.slide')];
     const take = s => {
       const c = s.cloneNode(true); c.classList.add('on'); const was = [...s.querySelectorAll('canvas')];
       c.querySelectorAll('canvas').forEach((q, i) => { const m = new Image(); m.src = was[i].toDataURL(); m.id = q.id; m.style.cssText = q.id ? '' : 'width:140px;height:140px;image-rendering:pixelated'; q.replaceWith(m); });
@@ -21,7 +21,7 @@ async function print(path, name) {
       take(s); const steps = [...s.querySelectorAll('.step')], labels = s.querySelector('#labels');
       if (labels) { labels.classList.add('on'); take(s); }
       if (s.querySelector('#reach')) { const r = $('#reach'); r.value = 130; r.oninput(); }
-      for (const x of steps) { if (first === 'grow.html') steps.forEach(y => y.classList.remove('open')); x.classList.add('open'); take(s); }   // long answers get a page each
+      for (const x of steps) { if (own) steps.forEach(y => y.classList.remove('open')); x.classList.add('open'); take(s); }   // long answers get a page each
     }
     document.body.replaceChildren(out);
     const st = document.createElement('style'); st.textContent = `@page { size: 1180px 820px; margin: 0 } html, body { height: auto; overflow: visible } * { animation: none !important; -webkit-print-color-adjust: exact } .page { position: relative; width: 1180px; height: 820px; overflow: hidden; break-after: page; background: var(--ice); display: flex; align-items: center } .page:last-child { break-after: auto } .page.dark { background: #25365c } .page .slide { position: static; flex: none; overflow: visible; width: 1180px; transform-origin: 0 50%; padding: 30px 47px }`; document.head.append(st);
@@ -31,4 +31,4 @@ async function print(path, name) {
   }, path);
   await p.pdf({ path: new URL(`../share/${name}.pdf`, import.meta.url).pathname, preferCSSPageSize: true, printBackground: true }); console.log(name, pages); await p.close();
 }
-await Promise.all([print('', 'How-Would-You-Build-It'), print('first-level.html', 'Build-Your-First-Level'), print('grow.html', 'Grow-Your-Game')]); await b.close();
+await Promise.all([print('', 'How-Would-You-Build-It'), print('first-level.html', 'Build-Your-First-Level'), print('grow.html', 'Grow-Your-Game'), print('who.html', 'Which-One-Did-I-Hit')]); await b.close();

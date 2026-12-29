@@ -7,7 +7,7 @@ async function open(t, path) {
   p.on('pageerror', e => errors.push(e.message)); p.on('response', r => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`)); await p.goto(`${BASE}/guide/${path}`); return { p, errors };
 }
 const slideWith = (p, sel) => p.evaluate(s => { location.hash = [...document.querySelectorAll('.slide')].indexOf(document.querySelector(s).closest('.slide')) + 1; }, sel);
-for (const [name, path, least] of [['ideas', '', 20], ['first-level', 'first-level.html', 16], ['grow', 'grow.html', 36]]) test(`${name}: all slides fit, all pictures load, all answers open`, async t => {
+for (const [name, path, least] of [['ideas', '', 20], ['first-level', 'first-level.html', 16], ['grow', 'grow.html', 36], ['who', 'who.html', 34]]) test(`${name}: all slides fit, all pictures load, all answers open`, async t => {
   const { p, errors } = await open(t, path), n = await p.locator('.slide').count(), bad = []; assert.ok(n >= least);
   const shot = async (i, k) => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${name}-${String(i).padStart(2, '0')}${k}.png` }); };
   for (let i = 1; i <= n; i++) {
@@ -41,4 +41,9 @@ test('the toys in "Grow your game" work, and the chapters jump to the right plac
   await slideWith(p, '#copy-own'); while (await p.locator('.slide.on .more:visible').count()) await p.locator('.slide.on .more:visible').first().click(); await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await p.click('#copy-own'); await p.waitForFunction(() => /Copied/.test(document.querySelector('#copy-say').textContent)); const { CUSTOM } = await import('../guide/lesson/own.mjs'); assert.equal(await p.evaluate(() => navigator.clipboard.readText()), CUSTOM);
   const shown = await p.evaluate(() => [...document.querySelectorAll('pre[data-file="custom.ts"]')].map(q => q.textContent).join('\n').replace(/\s/g, '')); for (const l of CUSTOM.split('\n').map(l => l.replace(/\s/g, '')).filter(Boolean)) assert.ok(shown.includes(l), `this line is never shown in the guide: ${l}`);
   assert.deepEqual(errors, []);
+});
+test('"Which one did I hit?": the name tag moves to the newest, and the chapters jump', async t => {
+  const { p, errors } = await open(t, 'who.html'), says = () => p.locator('#tag-say').textContent(), gone = () => p.locator('#tag-toy text:text-is("gone!")').count(); for (const a of await p.locator('#map a').all()) assert.notEqual(await a.getAttribute('href'), '#0');
+  await slideWith(p, '#map a'); await p.click('[data-to=state]'); await p.waitForSelector('#state.on', { timeout: 3000 }); await slideWith(p, '#tag-toy'); for (let i = 0; i < 4; i++) { assert.equal(await gone(), 0); await p.click('#tag-buttons button'); }
+  await p.click('#tag-buttons button:text-is("destroy gingerbread")'); assert.match(await says(), /3rd one vanished/); assert.equal(await gone(), 1); await p.click('#tag-buttons button'); await p.click('#tag-buttons button:text-is("destroy otherSprite")'); assert.match(await says(), /Fixed/); assert.deepEqual(errors, []);
 });
