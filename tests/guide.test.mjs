@@ -7,7 +7,7 @@ async function open(t, path) {
   p.on('pageerror', e => errors.push(e.message)); p.on('response', r => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`)); await p.goto(`${BASE}/guide/${path}`); return { p, errors };
 }
 const slideWith = (p, sel) => p.evaluate(s => { location.hash = [...document.querySelectorAll('.slide')].indexOf(document.querySelector(s).closest('.slide')) + 1; }, sel);
-for (const [name, path, least] of [['ideas', '', 20], ['first-level', 'first-level.html', 16], ['grow', 'grow.html', 36], ['who', 'who.html', 34]]) test(`${name}: all slides fit, all pictures load, all answers open`, async t => {
+for (const [name, path, least] of [['ideas', '', 20], ['first-level', 'first-level.html', 16], ['grow', 'grow.html', 36], ['who', 'who.html', 75]]) test(`${name}: all slides fit, all pictures load, all answers open`, async t => {
   const { p, errors } = await open(t, path), n = await p.locator('.slide').count(), bad = []; assert.ok(n >= least);
   const shot = async (i, k) => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${name}-${String(i).padStart(2, '0')}${k}.png` }); };
   for (let i = 1; i <= n; i++) {
@@ -44,6 +44,8 @@ test('the toys in "Grow your game" work, and the chapters jump to the right plac
 });
 test('"Which one did I hit?": the name tag moves to the newest, and the chapters jump', async t => {
   const { p, errors } = await open(t, 'who.html'), says = () => p.locator('#tag-say').textContent(), gone = () => p.locator('#tag-toy text:text-is("gone!")').count(); for (const a of await p.locator('#map a').all()) assert.notEqual(await a.getAttribute('href'), '#0');
-  await slideWith(p, '#map a'); await p.click('[data-to=state]'); await p.waitForSelector('#state.on', { timeout: 3000 }); await slideWith(p, '#tag-toy'); for (let i = 0; i < 4; i++) { assert.equal(await gone(), 0); await p.click('#tag-buttons button'); }
-  await p.click('#tag-buttons button:text-is("destroy gingerbread")'); assert.match(await says(), /3rd one vanished/); assert.equal(await gone(), 1); await p.click('#tag-buttons button'); await p.click('#tag-buttons button:text-is("destroy otherSprite")'); assert.match(await says(), /Fixed/); assert.deepEqual(errors, []);
+  await slideWith(p, '#map a'); await p.click('[data-to=p7]'); await p.waitForSelector('#p7.on', { timeout: 3000 }); await slideWith(p, '#tag-toy'); for (let i = 0; i < 4; i++) { assert.equal(await gone(), 0); await p.click('#tag-buttons button'); }
+  await p.click('#tag-buttons button:text-is("destroy gingerbread")'); assert.match(await says(), /3rd one vanished/); assert.equal(await gone(), 1); await p.click('#tag-buttons button'); await p.click('#tag-buttons button:text-is("destroy otherSprite")'); assert.match(await says(), /Fixed/);
+  const n = await p.locator('.q').count(); assert.ok(n > 25); for (let i = 0; i < n; i++) { const q = p.locator('.q').nth(i); assert.equal(await q.locator('[data-yes]').count(), 1); assert.ok(await q.locator('[data-no]').count()); await q.evaluate(e => { location.hash = [...document.querySelectorAll('.slide')].indexOf(e.closest('.slide')) + 1; }); await q.locator('[data-no]').first().click(); assert.match(await q.locator('.why').textContent(), /^Not quite\. .{15}/); await q.locator('[data-yes]').click(); assert.ok(await q.locator('.why.yes').count()); assert.ok((await q.locator('.why').textContent()).length > 15); }
+  assert.deepEqual(errors, []);
 });

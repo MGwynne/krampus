@@ -23,6 +23,8 @@ export const LABS = {
   newest: { add: GINGER(), chase: event('controller.B.onEvent(ControllerButtonEvent.Pressed, function ()', 'gingerbread.follow(elf, 30)'), draw: ['chase'] },
   everyone: { add: GINGER(), chase: event('controller.B.onEvent(ControllerButtonEvent.Pressed, function ()', 'for (let value of sprites.allOfKind(SpriteKind.Enemy)) {\n    value.follow(elf, 30)\n}'), draw: ['chase'] },
   birth: { add: GINGER('gingerbread.follow(elf, 30)'), draw: ['add'] },
+  keep: { add: GINGER(), swing: event('controller.B.onEvent(ControllerButtonEvent.Pressed, function ()', 'boss.sayText("I am the 1st!", 1000)'), team: 'addMonster(110, 25, 1)\nboss = gingerbread\naddMonster(110, 60, 2)\naddMonster(110, 95, 3)', draw: ['team', 'swing'] },
+  shared: { lists: 'let hp = 0', add: add('hp = hearts'), hit: event(HIT, 'sprites.destroy(sprite)\nhp += -1\nif (hp <= 0) {\n    sprites.destroy(otherSprite)\n}'), draw: ['add', 'hit'] },
   ouch: { add: add(''), hit: event(HIT, 'sprites.destroy(sprite)\notherSprite.sayText("Ouch!", 500)') },
   bar: { add: add(BAR), hit: event(HIT, `sprites.destroy(sprite)\n${ASK('otherSprite')}.value += -1`), zero: ZERO, draw: ['add', 'hit', 'zero'] },
   read: { add: add(BAR), hit: event(HIT, `sprites.destroy(sprite)\nhitBar = ${ASK('otherSprite')}\nhitBar.value += -1\nif (hitBar.value == 1) {\n    otherSprite.sayText("One more!", 500)\n    otherSprite.follow(elf, 20)\n}`), zero: ZERO, draw: ['hit'] },

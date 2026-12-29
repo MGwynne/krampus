@@ -85,12 +85,12 @@ if (only !== 'build') {
     // ---- "Which one did I hit?" : three monsters with 1, 2 and 3 hearts (top, middle, bottom). The elf stands next to the middle one. ----
     ...Object.keys(LABS).map(id => () => play(b, `who-${id}`, `${lab(id)}elf.setPosition(${{ boss: '118, 60', near: '60, 35' }[id] || '88, 60'})\ncontroller.moveSprite(elf, 0, 0)\n`, async g => {   // who-lab
       const here = () => [25, 60, 95].map(y => g.now().m.some(m => m.x > 100 && Math.abs(m.y - y) < 2) ? 1 : 0).join(''), left = [here()], hit = async k => { await g.hold(k, 60); await sleep(900); left.push(here()); };
-      await sleep(400); left[0] = here(); await hit(['power', 'everybody', 'near', 'newest', 'everyone', 'shout'].includes(id) ? 'x' : 'z'); await g.shot(`who-${id}`); await hit(['everybody', 'near'].includes(id) ? 'x' : 'z');
+      await sleep(400); left[0] = here(); await hit(['power', 'everybody', 'near', 'newest', 'everyone', 'shout', 'keep'].includes(id) ? 'x' : 'z'); await g.shot(`who-${id}`); await hit(['everybody', 'near'].includes(id) ? 'x' : 'z');
       if (id === 'boss') { for (let i = 0; i < 3; i++) await hit('z'); return g.now().score === 100 || { left, now: g.now() }; }
       if (id === 'tally') return g.now().score > 3 || g.now();   // one swing, and the stack ran again and again
       if (id === 'birth') return left[0] === '000' || { left };
       if (id === 'near') return g.more() === '25' || g.more(); if (id === 'read') return g.now().m.length === 2 && g.now().score === 10 || { left, now: g.now() };
-      const want = { last: '111,110,110', func: '111,111,101', lastFixed: '111,101,101', newest: '111,110,110', everyone: '111,000,000', ouch: '111,111,111', shout: '111,111,111', badge: '111,111,111', talk: '111,111,111', many: '111,101,101', power: '111,101,101', named: '111,101,101', everybody: '111,011,001' }[id] || '111,111,101';
+      const want = { last: '111,110,110', func: '111,111,101', lastFixed: '111,101,101', newest: '111,110,110', everyone: '111,000,000', ouch: '111,111,111', shout: '111,111,111', keep: '111,111,111', shared: '111,111,111', badge: '111,111,111', talk: '111,111,111', many: '111,101,101', power: '111,101,101', named: '111,101,101', everybody: '111,011,001' }[id] || '111,111,101';
       return left.join(',') === want || { left, want, now: g.now() };
     }, true, id === 'near' ? '(nearest ? nearest.y : 0)' : '""')),
   ]); await b.close();

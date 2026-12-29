@@ -21,7 +21,7 @@ function tags(svg, { made = 3, tied = [], was = [], gone = [], swing = false, te
   for (let i = 0; i < made; i++) s += `<g opacity="${gone.includes(i) ? 0.18 : 1}"><image href="${GINGER}" x="445" y="${Y[i] - 48}" width="96" height="96" style="image-rendering:pixelated"/></g><text x="${team ? 578 : 552}" y="${Y[i] + 8}" font-size="28" fill="${gone.includes(i) ? '#9a93b3' : INK}">${gone.includes(i) ? 'gone!' : NTH[i]}</text>`;
   if (swing) s += `<image href="${SWING}" x="350" y="${Y[1] - 118}" width="80" height="80" style="image-rendering:pixelated"/>`;
   was.forEach(t => string(...t, true)); tied.forEach(([, y, to]) => { if (to !== 'swing' && to !== null) string(y, to); else if (to === 'swing') s += `<path d="M232 ${y} C 280 ${y}, 300 ${Y[1] - 100}, 336 ${Y[1] - 86}" fill="none" stroke="${RED}" stroke-width="6"/><path d="M352 ${Y[1] - 80}l-26 -1l11 -22z" fill="${RED}"/>`; });
-  for (const [name, y, to] of tied) s += `<g><path d="M8 ${y - 28}h196l28 28l-28 28H8z" fill="${team && name[0] !== 'g' ? '#4169c9' : RED}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><circle cx="208" cy="${y}" r="6" fill="#fff"/><text x="102" y="${y + 8}" font-size="${30}" fill="#fff" text-anchor="middle">${name}</text></g>${to === null ? `<text x="20" y="${y + 60}" font-size="21">tied to nobody</text>` : ''}`;
+  for (const [name, y, to] of tied) s += `<g><path d="M8 ${y - 28}h196l28 28l-28 28H8z" fill="${RED}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><circle cx="208" cy="${y}" r="6" fill="#fff"/><text x="102" y="${y + 8}" font-size="${30}" fill="#fff" text-anchor="middle">${name}</text></g>${to === null ? `<text x="20" y="${y + 60}" font-size="21">tied to nobody</text>` : ''}`;
   svg.setAttribute('viewBox', `0 0 640 ${height}`); svg.innerHTML = s;
 }
 const G = 'gingerbread', WAS = n => Array.from({ length: n }, (_, i) => [200, i]);
@@ -29,7 +29,11 @@ const STILL = {
   1: { made: 1, tied: [[G, 200, 0]] }, 2: { made: 2, tied: [[G, 200, 1]], was: WAS(1) }, 3: { made: 3, tied: [[G, 200, 2]], was: WAS(2) },
   hit: { swing: true, tied: [['sprite', 70, 'swing'], ['otherSprite', 200, 1], [G, 330, 2]] },
   team: { team: true, tied: [[G, 330, 2]] },
-  same: { tied: [['boss', 90, 1], ['otherSprite', 230, 1]] },
+  same: { tied: [['boss', 90, 1], ['otherSprite', 230, 1]] }, who: { tied: [['otherSprite', 90, 1], ['who', 230, 1]] },
+  destroyed: { tied: [[G, 200, 2]], gone: [2] },
+  keep1: { made: 1, tied: [[G, 70, 0], ['boss', 200, 0]], height: 270 }, keep3: { tied: [[G, 330, 2], ['boss', 120, 0]] },
+  hit1: { tied: [['otherSprite', 70, 0], [G, 330, 2]] }, hit3: { tied: [['otherSprite', 200, 2], [G, 330, 2]] },
+  v1: { team: true, tied: [['value', 200, 0]] }, v2: { team: true, tied: [['value', 200, 1]] }, v3: { team: true, tied: [['value', 200, 2]] },
 };
 $$('svg[data-tags]').forEach(q => tags(q, STILL[q.dataset.tags]));
 { // all three stay in the team, even without a name
@@ -46,4 +50,6 @@ $$('svg[data-tags]').forEach(q => tags(q, STILL[q.dataset.tags]));
     $$('#tag-buttons button').forEach(b => { b.onclick = () => { n = b.dataset.n === 'next' ? n + 1 : Number(b.dataset.n); draw(); }; });
   }; draw(); window.fillTags = () => { n = 5; draw(); };
 }
+// ---- check yourself: every answer says why it is right or wrong ----
+$$('.q').forEach(q => { const all = $$('button', q); all.forEach(b => { b.onclick = () => { const yes = 'yes' in b.dataset; b.classList.add(yes ? 'yes' : 'no'); $('.why', q).className = `why ${yes ? 'yes' : 'no'}`; $('.why', q).textContent = yes ? b.dataset.yes : `Not quite. ${b.dataset.no}`; if (yes) all.forEach(o => { o.disabled = o !== b; }); }; }); });
 ticks($('#who-next'), 'guide-who');
