@@ -19,12 +19,12 @@ const $ = id => document.getElementById(id);
 const NAMES = { attack: 'the right trigger', item: 'B', use: 'A', wardrobe: 'the left stick (push it in)', friend: 'the left squeeze button', jingle: 'X', spell: 'the left trigger', swap: 'the right squeeze button', up: '▲', down: '▼', left: '◀', right: '▶' };      // what the messages call the keys
 const HELP = ['Left stick: walk   ·   Right stick: turn   ·   Y: pause or skip', 'Right trigger, or swing your arm: sword   ·   A: use, open', 'B: special item   ·   X: Jingle Boom   ·   Left trigger: magic', 'Squeeze left: snowman   ·   right: next spell   ·   Push left stick: wardrobe'];
 // These need the page: forms, charts, a keyboard, or somebody next to you.
-const PAGE = '#btn-vr,#btn-1,#btn-2,#btn-workshop,#btn-progress,#btn-control,#btn-advent,.btn-album,.btn-words,.btn-controls,.btn-team,[data-game=hack]';
+const PAGE = '#btn-vr,#btn-vr-back,#btn-1,#btn-2,#btn-workshop,#btn-progress,#btn-control,#btn-advent,.btn-album,.btn-words,.btn-controls,.btn-team,[data-game=hack]';
 const SETTLE = ['victory', 'fallen', 'ready', 'sure'], TABLE = 0.85;              // how far the table is below your eyes (metres)
 const read = e => [...e.childNodes].map(n => n.textContent.trim()).filter(Boolean).join(' ');
 
 export class VR extends Headset {
-  constructor(game) { super(game, [$('btn-vr')]); this.pretend = { setViewport() {}, setScissor() {}, render: (scene, camera) => this.sit(scene, camera) }; }
+  constructor(game) { super(game, [$('btn-vr'), $('btn-vr-back')]); this.pretend = { setViewport() {}, setScissor() {}, render: (scene, camera) => this.sit(scene, camera) }; }
   get view() { const { game: g } = this; if (g.state !== 'loading') this.seen = g.ending ? 'film' : g.state === 'title' ? 'title' : g.extra?.above ? 'above' : 'first'; return this.seen || 'title'; }
   get me() { return this.game.players[0]; }
   get player() { return this.view === 'first' ? this.me : null; }

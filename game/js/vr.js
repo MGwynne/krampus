@@ -15,7 +15,7 @@ const say = s => s.replace(/Press E\b/, 'Press B').replace(/Press F\b/, 'Press A
 const shown = e => !e.closest('[hidden]') && !!e.textContent.trim();
 
 export class VR extends Headset {
-  constructor(game) { super(game, [$('btn-vr'), $('btn-vr-go')]); }
+  constructor(game) { super(game, [$('btn-vr'), $('btn-vr-go'), $('btn-vr-back')]); }
   get player() { return this.game.player; }
   get free() { const { game } = this, p = game.player; return game.state === 'playing' && !p.fallen && !(p.rising > 0); }
   get moving() { return this.game.state === 'moving'; }

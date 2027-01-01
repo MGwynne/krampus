@@ -61,10 +61,11 @@ export class Headset {
       session = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['layers'] });
       this.build(); xr.enabled = true; xr.setReferenceSpaceType('local-floor'); xr.setFoveation(1);
       await xr.setSession(session); if (this.ended) return;
-      session.addEventListener('visibilitychange', () => { if (session.visibilityState !== 'visible') this.away(); }); xr.getReferenceSpace().addEventListener('reset', () => { this.fit = 0; });
+      session.addEventListener('visibilitychange', () => { if (session.visibilityState !== 'visible') this.away(); else { this.calm = performance.now() + 500; this.menuAt = null; } });      // back from the headset's own menu: ours comes in front of you, and the press that closed theirs does not count
+      xr.getReferenceSpace().addEventListener('reset', () => { this.fit = 0; });
       this.session = session; this.on = true; this.enter(); this.shadow = this.sun.shadow.mapSize.x; this.shadows(1024); this.easy(0);
       renderer.setAnimationLoop((now, frame) => { if (frame) this.frame(now, frame); });
-    } catch (e) { console.warn('VR did not start:', e); await session?.end().catch(() => {}); this.stop(); const b = this.buttons.at(-1), old = b.textContent; b.textContent = 'VR did not start. Try again?'; setTimeout(() => { b.textContent = old; }, 4000); }
+    } catch (e) { console.warn('VR did not start:', e); await session?.end().catch(() => {}); this.stop(); const b = this.buttons.find(b => b.offsetParent && b.textContent.length > 3) || this.buttons.at(-1), old = b.textContent; b.textContent = 'VR did not start. Try again?'; setTimeout(() => { b.textContent = old; }, 4000); }
     this.busy = false;
   }
   leave() { const s = this.session; setTimeout(() => s?.end().catch(() => {}), 0); }      // not in the middle of drawing a picture
@@ -81,24 +82,22 @@ export class Headset {
 
   build(chart) {
     const { game } = this, { xr } = game.renderer, rig = this.rig = new T.Group(), own = m => { m.userData.own = true; m.frustumCulled = false; return m; }; this.words = new T.Group(); game.scene.add(rig, this.words);
-    Object.assign(this, { ended: false, yaw: 0, fit: 0, scale: 1, lift: 0, height: 0, head: new T.Vector3(), last: null, turn: new T.Quaternion(), local: Math.PI, gave: null, who: null, walk: null, menuAt: null, spots: [], hurt: 0, health: null, texts: new Map(), held: {}, armed: true, swinging: null, n: 0, time: 0, pictures: 0, follow: null, page: 0, serial: 0, first: null });
+    Object.assign(this, { ended: false, yaw: 0, fit: 0, scale: 1, lift: 0, height: 0, head: new T.Vector3(), last: null, turn: new T.Quaternion(), local: Math.PI, gave: null, who: null, walk: null, menuAt: null, spots: [], hurt: 0, health: null, texts: new Map(), held: {}, calm: 0, armed: true, swinging: null, n: 0, time: 0, pictures: 0, follow: null, page: 0, serial: 0, first: null });
     this.camera = new T.PerspectiveCamera(70, 1, 0.05, 200); rig.add(this.camera);
     this.stats = new Board(1024, 250, 0.74); this.news = new Board(1024, 420, 1.15, 1001); this.menu = new Board(1024, 1024, 1.5, 1010); this.hint = new Board(512, 110, 0.95, 1002); this.chart = new Board(8, 8, 0.15, 900); this.chart.map.dispose(); this.chart.map = this.chart.mesh.material.map = new T.CanvasTexture(chart); this.chart.map.colorSpace = T.SRGBColorSpace;
     this.boards = [this.stats, this.news, this.menu, this.hint, this.chart]; this.near = new T.Group(); rig.add(this.near, this.menu.mesh); this.words.add(this.hint.mesh); this.near.add(this.stats.mesh, this.news.mesh);
     this.stats.mesh.position.set(0, -0.44, -1.05); this.stats.mesh.rotation.x = -0.4; this.news.mesh.position.set(0, 0.3, -1.35); this.news.mesh.rotation.x = 0.2;
     this.shade = own(new T.Mesh(new T.SphereGeometry(0.25, 16, 12), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0, side: T.BackSide, depthTest: false, depthWrite: false, fog: false, toneMapped: false }))); this.shade.renderOrder = 1005; rig.add(this.shade);      // black for a door, red for an ouch
-    // Two hands. Which one is left? The headset says so when it finds them.
-    this.hands = [0, 1].map(i => {
-      const aim = xr.getController(i), grip = xr.getControllerGrip(i), hand = { aim, grip, side: null, source: null }; rig.add(aim, grip);
-      hand.beam = own(new T.Mesh(new T.CylinderGeometry(0.002, 0.004, 1, 8).translate(0, 0.5, 0).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffc93c, transparent: true, opacity: 0.8, depthTest: false, fog: false, toneMapped: false }))); hand.beam.renderOrder = 1011; hand.beam.visible = false; aim.add(hand.beam);
-      hand.found = e => { hand.source = e.data; hand.side = e.data.handedness === 'left' ? 'left' : 'right'; }; hand.lost = () => { hand.source = hand.side = null; }; aim.addEventListener('connected', hand.found); aim.addEventListener('disconnected', hand.lost); return hand;
+    this.hands = ['left', 'right'].map(side => {
+      const aim = new T.Group(), grip = new T.Group(), hand = { aim, grip, side, source: null }; aim.visible = grip.visible = false; rig.add(aim, grip);
+      hand.beam = own(new T.Mesh(new T.CylinderGeometry(0.002, 0.004, 1, 8).translate(0, 0.5, 0).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffc93c, transparent: true, opacity: 0.8, depthTest: false, fog: false, toneMapped: false }))); hand.beam.renderOrder = 1011; hand.beam.visible = false; aim.add(hand.beam); return hand;
     });
     const m = this.mitten = new T.Group(); add(m, 'sph', [0.055, 14], 0x2f9d55, [0, 0, 0]); add(m, 'tor', [0.04, 0.014], 0xffffff, [0, -0.005, 0.045]); add(m, 'cyl', [0.045, 0.036, 0.2, 14], 0x2f9d55, [0, -0.02, 0.15], { rot: [Math.PI / 2 - 0.15, 0, 0] }); this.chart.mesh.position.set(0, 0.11, -0.03); this.chart.mesh.rotation.x = -0.9; m.add(this.chart.mesh);
   }
 
   // ---------------------------------------------------------- every picture ---
   frame(now, frame) {
-    const { game } = this, pose = frame.getViewerPose(game.renderer.xr.getReferenceSpace()), dt = this.was ? Math.min(0.05, Math.max(0, (now - this.was) / 1000)) : 0; this.was = now; if (!pose) return;
+    const { game } = this, pose = frame.getViewerPose(game.renderer.xr.getReferenceSpace()), dt = this.was ? Math.min(0.05, Math.max(0, (now - this.was) / 1000)) : 0; this.was = now; if (!pose) return; this.track(frame, game.renderer.xr.getReferenceSpace());
     const { position: a, orientation: q } = pose.transform; this.head.set(a.x, a.y, a.z); this.turn.set(q.x, q.y, q.z, q.w); this.time += dt; this.watch(dt); const { shadowMap } = game.renderer; shadowMap.autoUpdate = false; if (this.pictures++ % 3 === 0) shadowMap.needsUpdate = true;
     const f = new T.Vector3(0, 0, -1).applyQuaternion(this.turn); if (Math.abs(f.y) < 0.95) this.local = Math.atan2(f.x, f.z);       // straight up or down is no direction
     if (this.fit++ < 1 || this.fit === 30) this.fitHeight();          // at once, and again when you have stood up
@@ -106,6 +105,13 @@ export class Headset {
   }
   // Your own height should be the elf's height, so the world grows or shrinks until your eyes and your feet both fit.
   fitHeight() { const h = Math.max(0.5, this.head.y); this.scale = Math.max(0.62, Math.min(1.15, EYE / h)); this.lift = EYE - this.scale * h; }
+  // Where are the controllers, and what do they press? We ask again for every picture, because the headset takes them away
+  // and gives us new ones whenever it likes: for its own menu, when one falls asleep, or when it sees bare hands.
+  track(frame, space) {
+    const all = [...this.session.inputSources].filter(s => s.gamepad && !s.hand); for (const h of this.hands) {
+      const s = h.source = all.find(s => s.handedness === h.side) || null; for (const [o, at] of [[h.aim, s?.targetRaySpace], [h.grip, s?.gripSpace]]) { const t = at && frame.getPose(at, space)?.transform; o.visible = !!t; if (t) { const { position: a, orientation: q } = t; o.position.set(a.x, a.y, a.z); o.quaternion.set(q.x, q.y, q.z, q.w); } }
+    }
+  }
   // You look where the elf looks. If the game turns the elf (a new room), then the whole platform turns.
   face() {
     const p = this.player; if (!p) { if (this.who !== 'title') { this.who = 'title'; this.yaw = Math.PI - this.local; this.last = null; } return; }
@@ -140,10 +146,10 @@ export class Headset {
   point(pressed) {
     this.over = null; const ray = this.ray ??= new T.Raycaster(); this.menu.mesh.updateWorldMatrix(true, false);
     for (const h of this.hands) {
-      h.beam.visible = !!h.side && h.aim.visible; if (!h.beam.visible) continue; h.aim.updateWorldMatrix(true, false); ray.ray.origin.setFromMatrixPosition(h.aim.matrixWorld); ray.ray.direction.set(0, 0, -1).transformDirection(h.aim.matrixWorld);
+      h.beam.visible = h.aim.visible; if (!h.beam.visible) continue; h.aim.updateWorldMatrix(true, false); ray.ray.origin.setFromMatrixPosition(h.aim.matrixWorld); ray.ray.direction.set(0, 0, -1).transformDirection(h.aim.matrixWorld);
       const hit = this.menu.mesh.visible && ray.intersectObject(this.menu.mesh)[0]; h.beam.scale.z = hit ? hit.distance / this.rig.scale.x : 2.5; if (!hit) continue;
       const x = hit.uv.x * 1024, y = (1 - hit.uv.y) * 1024, s = this.spots.find(s => x > s.l && x < s.l + s.w && y > s.t && y < s.t + s.h); if (!s) continue; if (!this.over || h.side === pressed) this.over = s;
-      if (h.side === pressed && performance.now() > this.pressFrom) { this.buzz(pressed, 0.4, 30); s.go(); return; }
+      if (h.side === pressed && performance.now() > Math.max(this.pressFrom, this.calm)) { this.buzz(pressed, 0.4, 30); s.go(); return; }
     }
   }
 

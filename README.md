@@ -21,6 +21,7 @@ Baddie Mode, the ring) become a dolls' house on a table. The Workshop, My progre
 | X / Y | Jingle Boom / pause, or skip | A / B | use, open / special item |
 | Push the stick in | wardrobe | | |
 
+If the headset goes back to its browser, press "🥽 Back into VR" on the paused page.
 The button only shows when there is a headset, and the page must be `https` (GitHub Pages is). `pip-and-pom/js/vr.js` is only downloaded then.
 What both games share is in `game/js/headset.js`. `tests/pippom-vr.test.mjs` plays it in Meta's headset simulator.
 
