@@ -19,7 +19,7 @@ const NAMES = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: 
 export const keyName = code => NAMES[code] || code.replace(/^Key|^Digit/, '').replace('Numpad', 'Num ');
 
 class Hands {                                    // what one player is holding and has just pressed
-  constructor() { this.held = []; this.pressed = new Map(); }
+  constructor() { this.held = []; this.pressed = new Map(); this.go = null; }                // go(): VR says which way to walk, as [x, z]
   press(a) { if (!this.held.includes(a)) this.held.push(a); this.pressed.set(a, performance.now()); }
   release(a) { this.held = this.held.filter(h => h !== a); }
   down(a) { return this.held.includes(a); }

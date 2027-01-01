@@ -11,7 +11,7 @@ const KEYS = {
 };
 // Some tablet keyboards report no "code", so fall back to the letter itself.
 const BY_LETTER = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', e: 'KeyE', f: 'KeyF', p: 'KeyP', m: 'KeyM', v: 'KeyV', q: 'KeyQ', ' ': 'Space', 1: 'Digit1', 2: 'Digit2', 3: 'Digit3' };
-export const VERSION = 'v8';      // shown on the title screen, to tell which copy a phone has loaded
+export const VERSION = 'v9';      // shown on the title screen, to tell which copy a phone has loaded
 const DIRS = ['up', 'down', 'left', 'right'];
 
 // Which ways is a thumb pointing? One way, or two at once (both) when left and right mean "turn", so that you can walk round a corner.
@@ -21,7 +21,7 @@ export class Input {
   constructor() {
     this.held = [];              // directions being held, newest last
     this.queue = new Map();      // action -> when it was pressed
-    this.attackHeld = false;
+    this.attackHeld = false; this.go = null;      // go(): VR says which way to walk, as [x, z]
     this.onAny = () => {}; this.onAction = () => {};
     addEventListener('keydown', e => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;

@@ -394,7 +394,7 @@ export class Game {
   buttons() { const ask = $('shop-name'); return this.open ? [...(this.open === 'workshop' && !ask.classList.contains('hidden') ? ask : $(this.open)).querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent) : []; }
   focus(k) { const B = this.buttons(); B.forEach((b, i) => b.classList.toggle('picked', i === k)); this.at = k; if (document.body.classList.contains('keys')) B[k]?.scrollIntoView({ block: 'nearest' }); }
   title() {
-    this.tally.stop(); this.tally.save();
+    if (this.lent && !this.vr?.on) { this.lent = false; this.setCount(2); return; } this.tally.stop(); this.tally.save();          // lent: VR is for one player, and then it is two again
     if (this.ghosts && !part('ghost')) need(['ghost']).then(() => { if (this.state === 'title' && this.open === 'title') this.title(); }, () => { /* then it is only night-time later */ });
     this.endExtra(); this.mine = null; this.over = 0; this.twistName = null; this.setAlone(null);
     if (!this.sandbox) for (const n of [1, 2]) { const q = loadSave(n); if (q) writeSave(n, q); } const s = loadSave(this.count); this.run = s?.run || newRun(); if (!this.sandbox) this.golden = goldenOnes(this.count); this.stats = s ? s.stats : this.fresh(); this.best = s?.best || 0; this.won = !!s?.won; this.round = s?.round ?? (this.won ? 1 : 0); this.darkBest = s?.darkBest || 0; this.darkWon = !!s?.darkWon; this.found = !!s?.found; this.glitchBest = s?.glitchBest || 0; this.glitchWon = !!s?.glitchWon; this.glitchFound = !!s?.glitchFound; this.spainBest = s?.spainBest || 0; this.spainWon = !!s?.spainWon; this.spainFound = !!s?.spainFound; this.easiest = s?.easiest; this.stage = ''; this.state = 'title'; this.build(0); document.body.classList.remove('in-game'); music(this.haunted ? 'ghost' : 'title'); this.players.forEach((p, i) => { p.angle = 0; p.x = 8 + (this.solo ? 0 : i ? 1 : -1); p.z = 18; });
@@ -423,8 +423,9 @@ export class Game {
     addEventListener('pagehide', () => this.saveNow()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.saveNow(); });
     this.input.onAny = unlock; this.input.onKey = c => { if (busy() || ((c === 'Escape' || c === 'KeyP') && this.extra?.escape?.())) return true; if (c === 'Escape' || c === 'KeyP') { if (this.state === 'ending') this.askSkip(); else if (this.open === 'controls') this.screen(this.back || 'title'); else if (['album', 'control', 'advent'].includes(this.open)) $(`${this.open}-back`).click(); else if (this.open === 'team') this.teamBack(); else if (this.open === 'workshop') this.title(); else if (this.open === 'ready') { /* only the button starts it */ } else if (this.open === 'sure') { if (performance.now() > this.settled) this.pause(false); } else if (this.state === 'playing' || this.state === 'paused') this.pause(this.state === 'playing'); return true; } if (c === 'KeyB' && this.mine && this.coded && !this.open) { this.live.toggle(); return true; } if (c === 'KeyM') { $('btn-mute').click(); return true; } if (this.open && c === 'Space') { this.buttons()[this.at]?.click(); return true; } return false; };
     this.input.onPress = (i, a) => { if (busy()) return; if (this.extra?.press?.(i, a)) { this.input.of(i).pressed.clear(); return; } if (!this.open && !this.hud.menus[i] && this.players[i]?.brain) this.hud.botPressed(i); document.body.classList.add('keys'); if (this.open) { const B = this.buttons(), n = B.length; if (['up', 'left'].includes(a)) this.focus((this.at + n - 1) % n); if (['down', 'right'].includes(a)) this.focus((this.at + 1) % n); if (a === 'attack' && n) { if (!['victory', 'fallen', 'ready', 'sure'].includes(this.open) || performance.now() > this.settled) B[this.at].click(); } else if (['workshop', 'team', 'album', 'control'].includes(this.open)) this.buttons()[this.at]?.scrollIntoView({ block: 'nearest' }); this.input.of(i).pressed.clear(); } else if (this.hud.menus[i]) { this.hud.press(i, a); this.input.of(i).pressed.clear(); } else if (a === 'view') { this.input.of(i).pressed.clear(); if (this.state === 'playing') this.switchView(i); } };
-    addEventListener('blur', () => { if ((this.state === 'playing' || (this.state === 'ending' && this.ending?.scene && this.extra?.ride)) && !this.manual) this.pause(true); });
+    addEventListener('blur', () => { if (!this.manual && !this.vr?.on && !this.vr?.busy) this.away(); });
   }
+  away() { if (this.state === 'playing' || (this.state === 'ending' && this.ending?.scene && this.extra?.ride)) this.pause(true); }
   pause(on) { if (on) { this.before = this.state === 'ending' ? 'ending' : 'playing'; this.state = 'paused'; this.screen('pause'); } else { this.state = this.before || 'playing'; this.screen(null); this.input.letGo(); } }
 
   // ---------------------------------------------------------------- drawing ---
@@ -433,7 +434,7 @@ export class Game {
     this.eyesOn[i] = !this.eyesOn[i]; keep(VIEW + i, this.eyesOn[i] ? 'eyes' : ''); this.applyView(); sfx('magic'); const name = this.players[i]?.name || '';
     this.hud.toast(i, this.eyesOn[i] ? `You are looking through ${name}'s eyes! Left and right turn, up walks.` : 'Back to the view from above.', 3.5);
   }
-  applyView() { this.players.forEach((p, i) => { const on = this.eyesOn[i] && !this.extra?.above && this.state !== 'title' && this.state !== 'victory' && !this.ending; if (p.first !== on) { p.first = this.input.of(i).both = on; p.turning = 0; const h = this.input.of(i); h.held = h.held.filter(a => !['up', 'down', 'left', 'right'].includes(a)); } }); $('btn-view').classList.toggle('on', this.eyesOn.slice(0, this.count).some(Boolean)); }
+  applyView() { this.players.forEach((p, i) => { const on = (this.eyesOn[i] || !!this.vr?.on) && !this.extra?.above && this.state !== 'title' && this.state !== 'victory' && !this.ending; if (p.first !== on) { p.first = this.input.of(i).both = on; p.turning = 0; const h = this.input.of(i); h.held = h.held.filter(a => !['up', 'down', 'left', 'right'].includes(a)); } }); $('btn-view').classList.toggle('on', this.eyesOn.slice(0, this.count).some(Boolean)); }
   // Everybody leans back for the view from above. Through somebody's eyes they stand up straight. Gives back a way to undo it.
   standUp() {
     const all = [...this.enemies.map(e => e.root), ...this.friends.map(f => f.root), ...this.pets.map(q => q.root), ...this.players.map(p => p.model)].map(o => [o, o.rotation.x]); for (const [o, x] of all) if (Math.abs(x + 0.22) < 1e-6 || Math.abs(x + 0.16) < 1e-6) o.rotation.x = 0;
@@ -444,15 +445,22 @@ export class Game {
     const L = this.enemies.map(e => ({ x: e.x, z: e.z, y: e.y, root: e.root, solid: e.isBoss, r: e.radius + (e.isBoss ? 0.32 : 0.22) })), loose = this.extra?.loose; for (const q of this.pets) if (q.big > 1.5) L.push({ x: q.x, z: q.z, root: q.root, solid: true, r: q.big * 0.62 }); for (const f of this.friends) L.push({ x: f.x, z: f.z, root: f.root, r: 0.6 }); if (p.mate && !p.mate.down) L.push({ x: p.mate.x, z: p.mate.z, root: p.mate.root, r: 0.6 });
     if (loose?.visible) L.push({ x: loose.position.x, z: loose.position.z, y: loose.position.y - 1, root: loose, r: 1.1 }); return L.filter(q => q.root?.visible && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 3);
   }
-  drawFirst(i, left, width, h, dt) {
-    const p = this.players[i], E = this.eyes[i], r = this.renderer, { world: w, scene: s } = this, t = p.room.theme, d = p.s.design, fog = s.fog; E.hold(p.p, d ? d.color : HEROES[i].color, d ? d.color2 : 0xffffff);
+  // Gets the world ready to be seen from inside an elf, calls paint(the eyes), and puts it back.
+  through(i, dt, paint) {
+    const p = this.players[i], E = this.eyes[i], { world: w, scene: s } = this, t = p.room.theme, d = p.s.design, fog = s.fog; E.hold(p.p, d ? d.color : HEROES[i].color, d ? d.color2 : 0xffffff);
     const inside = E.keepOut(p, this.bigOnes(p), (q, dx, dz) => w.move(q, dx, dz), dt).filter(o => o.visible);
-    const cam = E.look(p, { aspect: width / h, swing: p.swing > 0 ? 1 - p.swing / 0.2 : 1, flip: p.flip, down: p.down, shake: this.fx.shakes[i], dt, big: this.boss?.room === p.room && !['sleep', 'dying'].includes(this.boss.state) ? this.boss : null, tilt: p.dizzy > 0 ? Math.sin(this.clock * 3) * 0.12 : 0 }), back = this.standUp();
-    w.setFirst(p); s.fog = t.dark ? new T.Fog(t.bg, 3, 24) : null; p.root.visible = false; for (const o of inside) o.visible = false; E.show(!this.snapping); const X = Math.round(p.x), Z = Math.round(p.z); this.sun.position.set(X - 7, 20, Z + 6); this.sun.target.position.set(X, 0, Z); this.sun.target.updateMatrixWorld();
-    r.setViewport(left, 0, width, h); r.setScissor(left, 0, width, h); r.render(s, cam); E.show(false); p.root.visible = true; for (const o of inside) o.visible = true; s.fog = fog; w.setFirst(null); back();
-    const goal = this.goalOf[i], mate = p.mate, room = q => q.room === p.room; drawMap(this.hud.halves[i].map, p, { solid: (x, z) => w.grid[Math.round(z)]?.[Math.round(x)] ?? 2, shapes: this.dangers.map(q => q.s), spots: [...w.doors.map(q => ({ x: q.x, z: q.z, color: q.open ? '#4dff88' : '#7a6fa5', r: 0.6 })), ...this.things.filter(q => !q.secret && q.label(p)).map(q => ({ x: q.x, z: q.z, color: '#ffe9a8' })), ...this.pickups.map(q => ({ x: q.x, z: q.z, color: '#ff8ac0', r: 0.3 })), ...this.enemies.filter(e => room(e) && e.state !== 'dying').map(e => ({ x: e.x, z: e.z, color: '#ff4b5c', r: e.isBoss ? 0.9 : 0.42 })), ...(goal ? [{ x: goal.x, z: goal.z, color: '#ffc93c', r: 0.5, always: true }] : []), ...(mate ? [{ x: mate.x, z: mate.z, color: HEROES[1 - i].css, r: 0.5, always: true }] : [])] }); return cam;
+    const back = this.standUp();
+    w.setFirst(p); s.fog = t.dark ? new T.Fog(t.bg, 3, 24) : null; p.root.visible = false; for (const o of inside) o.visible = false; const X = Math.round(p.x), Z = Math.round(p.z); this.sun.position.set(X - 7, 20, Z + 6); this.sun.target.position.set(X, 0, Z); this.sun.target.updateMatrixWorld();
+    paint(E); E.show(false); p.root.visible = true; for (const o of inside) o.visible = true; s.fog = fog; w.setFirst(null); back();
   }
-  resize() { const w = innerWidth, h = innerHeight; this.size = { w, h }; this.renderer.setPixelRatio(this.retro ? Math.min(1, 200 / Math.min(w, h)) : this.quality); this.renderer.setSize(w, h, false); }
+  drawFirst(i, left, width, h, dt) {
+    const p = this.players[i], r = this.renderer; let cam;
+    this.through(i, dt, E => { cam = E.look(p, { aspect: width / h, swing: p.swing > 0 ? 1 - p.swing / 0.2 : 1, flip: p.flip, down: p.down, shake: this.fx.shakes[i], dt, big: this.boss?.room === p.room && !['sleep', 'dying'].includes(this.boss.state) ? this.boss : null, tilt: p.dizzy > 0 ? Math.sin(this.clock * 3) * 0.12 : 0 }); E.show(!this.snapping); r.setViewport(left, 0, width, h); r.setScissor(left, 0, width, h); r.render(this.scene, cam); }); this.drawChart(i); return cam;
+  }
+  drawChart(i) {                                  // the little round map
+    const p = this.players[i], { world: w } = this, goal = this.goalOf[i], mate = p.mate, room = q => q.room === p.room; drawMap(this.hud.halves[i].map, p, { solid: (x, z) => w.grid[Math.round(z)]?.[Math.round(x)] ?? 2, shapes: this.dangers.map(q => q.s), spots: [...w.doors.map(q => ({ x: q.x, z: q.z, color: q.open ? '#4dff88' : '#7a6fa5', r: 0.6 })), ...this.things.filter(q => !q.secret && q.label(p)).map(q => ({ x: q.x, z: q.z, color: '#ffe9a8' })), ...this.pickups.map(q => ({ x: q.x, z: q.z, color: '#ff8ac0', r: 0.3 })), ...this.enemies.filter(e => room(e) && e.state !== 'dying').map(e => ({ x: e.x, z: e.z, color: '#ff4b5c', r: e.isBoss ? 0.9 : 0.42 })), ...(goal ? [{ x: goal.x, z: goal.z, color: '#ffc93c', r: 0.5, always: true }] : []), ...(mate ? [{ x: mate.x, z: mate.z, color: HEROES[1 - i].css, r: 0.5, always: true }] : [])] });
+  }
+  resize() { if (this.renderer.xr.isPresenting) return; const w = innerWidth, h = innerHeight; this.size = { w, h }; this.renderer.setPixelRatio(this.retro ? Math.min(1, 200 / Math.min(w, h)) : this.quality); this.renderer.setSize(w, h, false); }
   // Draw the same world twice: left half through Pip's camera, right half through Pom's.
   draw(dt) {
     this.applyView(); this.live?.update();
@@ -494,11 +502,13 @@ function begin() {
   navigator.storage?.persist?.().catch(() => {});                         // please do not throw our saved games away
   let last = performance.now(), extra = 0, slow = 0;
   function frame(now) {
-    requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000); last = now; game.input.readPads(); if (game.trial) { game.trial.work(12); return; }
+    requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000); last = now; if (game.vr?.on) return; game.input.readPads(); if (game.trial) { game.trial.work(12); return; }
     if (game.manual) return; extra += dt; while (extra >= 1 / 60) { game.step(1 / 60); extra -= 1 / 60; } game.draw(dt); tickMusic();
     slow = dt > 0.026 ? slow + dt : Math.max(0, slow - dt); if (slow > 3 && game.quality > 1) { game.quality = Math.max(1, game.quality - 0.35); slow = 0; game.resize(); }      // a slow tablet gets a slightly softer picture
   }
   requestAnimationFrame(frame);
+  // Is there a headset? Only then do we get vr.js, and the title page has one more button.
+  navigator.xr?.isSessionSupported?.('immersive-vr').then(async ok => { if (ok) game.vr = new (await import('./vr.js')).VR(game); }).catch(() => { /* then it is the normal page */ });
   if (game.manual) { game.live = new (part('live'))(game); game.workshop = new (part('shop'))(game); }
 }
 if (new URLSearchParams(location.search).has('manual')) need(ALL).then(begin); else if (Number(new URLSearchParams(location.search).get('floor')) > GLITCH) need([Number(new URLSearchParams(location.search).get('floor')) > SPAIN ? 'spain' : 'glitch', 'ghost', 'skit']).then(begin); else if (new URLSearchParams(location.search).has('ghost')) need(['ghost']).then(begin); else { begin(); quietly(VOICES); }

@@ -64,7 +64,7 @@ export class Player {
     if (this.outfit === 'guardian' && !this.guard && (this.guardWait -= dt) <= 0) { this.guard = true; sfx('good'); }
     if (this.outfit === 'mushroom' && !this.down && this.s.health < this.maxHealth && (this.sprout = (this.sprout || 0) + dt) > OUTFITS.mushroom.every) { this.sprout = 0; this.s.health++; }
     if (this.down) { this.updateDown(dt, input); return; } this.role?.step?.(this, dt); aura(this, dt);
-    const turn = this.dizzy > 0 ? -1 : 1, go = brain ? (brain.step(dt), brain.want?.map(n => n * turn)) : this.first ? steer(this, input.held, dt, turn) : null, dir = brain || this.first ? go : input.dir, v = go || (dir ? DIR[dir].map(n => n * turn) : [0, 0]), icy = game.world.icy(this.x, this.z);
+    const turn = this.dizzy > 0 ? -1 : 1, go = brain ? (brain.step(dt), brain.want?.map(n => n * turn)) : input.go ? input.go(turn) : this.first ? steer(this, input.held, dt, turn) : null, dir = brain || this.first ? go : input.dir, v = go || (dir ? DIR[dir].map(n => n * turn) : [0, 0]), icy = game.world.icy(this.x, this.z);
     // On ice you speed up and stop slowly. Everywhere else it is instant.
     const grip = icy ? (this.outfit === 'explorer' ? 11 : this.outfit === 'sock' ? 60 : 3.2) : 60, k = Math.min(1, grip * dt); this.vx += (v[0] * this.speed - this.vx) * k; this.vz += (v[1] * this.speed - this.vz) * k;
     if (dir && (brain || !this.first) && this.swing <= 0) this.angle = this.first ? turnTo(this.angle, Math.atan2(v[0], v[1]), dt * 6) : Math.atan2(v[0], v[1]);
@@ -152,7 +152,7 @@ export class Player {
     this.downTime += dt; input.take('attack'); input.take('use'); input.take('item'); input.take('wardrobe'); input.take('friend'); input.take('jingle'); input.take('spell'); input.take('swap'); input.take('photo');
     if (this.beingHelped) { this.revive += dt / REVIVE.hold; this.beingHelped = 0; } else this.revive = this.napping ? this.downTime / SOLO.after : Math.max(0, this.revive - dt);
     // In ghost mode you are a little ghost until somebody helps you, so you can float over to your friend.
-    if (this.game.haunted && !this.brain) { const d = this.first ? steer(this, input.held, dt, 1) : input.dir && DIR[input.dir]; this.moving = !!d; if (d) { if (!this.first) this.angle = Math.atan2(d[0], d[1]); this.game.world.move(this, d[0] * PLAYER.speed * 0.7 * dt, d[1] * PLAYER.speed * 0.7 * dt); } }
+    if (this.game.haunted && !this.brain) { const d = input.go ? input.go(1) : this.first ? steer(this, input.held, dt, 1) : input.dir && DIR[input.dir]; this.moving = !!d; if (d) { if (!this.first) this.angle = Math.atan2(d[0], d[1]); this.game.world.move(this, d[0] * PLAYER.speed * 0.7 * dt, d[1] * PLAYER.speed * 0.7 * dt); } }
     if (this.revive >= 1) { if (!this.napping && this.mate) this.game.tally.count('hugs', 1, this.mate); this.getUp(REVIVE.health); } else if (this.downTime > REVIVE.wakeAfter) this.getUp(REVIVE.wakeHealth);
     this.animate(dt);
   }

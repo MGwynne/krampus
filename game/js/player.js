@@ -62,7 +62,7 @@ export class Player {
 
     // --- walk: the newest direction key wins, always at the same speed ---
     // Seen from above, a key is a direction. Through the elf's eyes, left and right turn, and up is forwards.
-    let dir = view.first ? null : FACING[input.dir]; if (view.first) { const go = steer(this, input.held, dt); dir = go && [...go, this.angle]; } else this.backwards = false;
+    let dir = view.first ? null : FACING[input.dir]; if (view.first) { const go = input.go ? input.go() : steer(this, input.held, dt); dir = go && [...go, this.angle]; } else this.backwards = false;
     this.moving = !!dir;
     const { hazards } = this.game, icy = hazards?.slippery(this.x, this.z);
     if (icy) this.slide(dir, dt);

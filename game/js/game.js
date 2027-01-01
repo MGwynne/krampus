@@ -31,6 +31,7 @@ import { setupPuzzle, goalText } from './puzzles.js';
 import { FX } from './fx.js';
 import { HUD, ICONS } from './hud.js';
 import { Input } from './input.js';
+import { VR } from './vr.js';
 import { pick, inside, dist } from './actor.js';
 import { sfx, music, tickMusic, unlock, toggleMute, muted } from './audio.js';
 
@@ -54,7 +55,7 @@ export class Game {
     this.scene.add(this.sky, this.sun, this.sun.target, ...this.lamps);
     this.fx = new FX(this.scene, $('floats')); this.input = new Input(); this.hud = new HUD(this); this.items = new Items(this);
     this.enemies = []; this.things = []; this.pickups = []; this.timers = []; this.cardQueue = []; this.hazards = null;
-    this.levelUps = 0; this.clock = 0; this.difficulty = 'normal'; this.state = 'title'; this.target = new T.Vector3(); this.eyesOn = false; try { this.eyesOn = localStorage.getItem('krampus-view') === 'eyes'; } catch { /* private mode */ } this.eyes = new Eyes(this.scene);
+    this.levelUps = 0; this.clock = 0; this.difficulty = 'normal'; this.state = 'title'; this.target = new T.Vector3(); this.eyesOn = false; try { this.eyesOn = localStorage.getItem('krampus-view') === 'eyes'; } catch { /* private mode */ } this.eyes = new Eyes(this.scene); this.vr = new VR(this);
     this.bindMenus();
     addEventListener('resize', () => this.resize()); this.resize();
     this.showTitle();
@@ -174,7 +175,7 @@ export class Game {
     const at = dir ? room.doors[DIRS[dir].back] ?? { x: this.stats.secret.x, z: -room.H / 2 + 0.5 } : room.mark('@'), v = dir ? DIRS[dir] : { x: 0, z: 0 };
     Object.assign(this.player, { x: at.x + v.x * 1.25, z: at.z + v.z * 1.25, bumpX: 0, bumpZ: 0, slideX: 0, slideZ: 0 });
     if (this.diff.hazards && !secret) this.hazards = new Hazards(this, room, this.floor.theme, this.floorIndex * 10 + ids.indexOf(id) + 1);
-    if (dir) this.player.angle = Math.atan2(v.x, v.z); else if (this.eyesOn) { const d = Object.values(room.doors)[0]; if (d) this.player.angle = Math.atan2(d.x - at.x, d.z - at.z); }      // start by looking at a door
+    if (dir) this.player.angle = Math.atan2(v.x, v.z); else if (this.eyesOn || this.vr.on) { const d = Object.values(room.doors)[0]; if (d) this.player.angle = Math.atan2(d.x - at.x, d.z - at.z); }      // start by looking at a door
     this.player.animate(0);
     if (id === 'boss' && this.floor.boss === 'krampus') { const g = new T.Group(); throne(g); outline(g); g.position.set(0, 0, -room.H / 2 + 1.3); room.group.add(g); }
 
@@ -404,7 +405,7 @@ export class Game {
       else if (a === 'pause') this.pause();
       else if (this.hud.menu) this.hud.key(a);
     };
-    addEventListener('blur', () => this.pause(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(true); });
+    const away = () => { if (!this.vr.on && !this.vr.busy) this.pause(true); }; addEventListener('blur', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });      // a headset takes the page away, and says itself when you stop looking
   }
 
   // ---------------------------------------------------------------- drawing ---
@@ -414,12 +415,12 @@ export class Game {
     this.hud.toast(this.eyesOn ? "The elf's own eyes! Left and right turn, up walks. V or 👁 goes back." : 'Back to the view from above.', 3.5);
   }
   applyView() {
-    const on = this.eyesOn && !!this.floorState && !['title', 'victory'].includes(this.state); $('btn-view').classList.toggle('on', this.eyesOn);
+    const on = this.vr.on || this.eyesOn && !!this.floorState && !['title', 'victory'].includes(this.state); $('btn-view').classList.toggle('on', this.eyesOn);
     if (on === view.first && !!this.room?.first === on) return;
     view.first = this.input.both = on; document.body.classList.toggle('first', on); this.room.setFirst(on); if (!on && !this.dark) this.scene.fog = null; this.dark?.update(0); this.frameRoom();
   }
   resize() {
-    const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); this.renderer.setSize(w, h, false);
+    if (this.renderer.xr.isPresenting) return; const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); this.renderer.setSize(w, h, false);
     if (this.room) this.frameRoom();
   }
   // A flat, 2D-style view. There is no perspective: every tile is a perfect square and
@@ -447,18 +448,19 @@ export class Game {
     this.drawWords(dt);
   }
   drawFirst(dt) {
-    const p = this.player, { root } = p, was = root.visible, santa = p.santaTime > 0; this.camera = this.eyes.camera; this.eyes.hold(p.p, santa || !trophy() ? (santa ? 0xd8283f : 0x2f9d55) : 0xffc93c, 0xffffff);
+    const p = this.player, { root } = p, was = root.visible; this.camera = this.eyes.camera; this.holdSword();
     this.eyes.look(p, { aspect: innerWidth / innerHeight, swing: p.swingAnim, flip: p.flip, down: !!p.fallen, shake: this.fx.shake, dt, big: this.boss && !['hidden', 'dying'].includes(this.boss.state) ? this.boss : null });
-    root.visible = false; this.eyes.show(true); this.renderer.render(this.scene, this.camera); this.eyes.show(false); root.visible = was;
-    const { room } = this, gold = '#ffc93c', off = [((room.W - 1) / 2) % 1, ((room.H - 1) / 2) % 1]; drawMap($('map'), p, { off, solid: (x, z) => { const s = room.solid[Math.round(z + (room.H - 1) / 2)]?.[Math.round(x + (room.W - 1) / 2)]; return s === 1 ? 2 : s ? 1 : 0; }, shapes: this.fx.timed.filter(h => h.shape && !h.dead).map(h => h.shape), spots: [...Object.values(room.doors).map(d => ({ x: d.x, z: d.z, color: d.open ? '#4dff88' : '#7a6fa5', r: 0.6 })), ...this.things.filter(t => t.label && !(this.dark && !t.obj)).map(t => ({ x: t.x, z: t.z, color: gold })), ...this.pickups.map(q => ({ x: q.x, z: q.z, color: '#ff8ac0', r: 0.3 })), ...this.enemies.filter(e => e.state !== 'hidden').map(e => ({ x: e.x, z: e.z, color: '#ff4b5c', r: e.isBoss ? 0.9 : 0.42 }))] });
-    this.drawWords(dt);
+    root.visible = false; this.eyes.show(true); this.renderer.render(this.scene, this.camera); this.eyes.show(false); root.visible = was; this.drawChart(); this.drawWords(dt);
+  }
+  holdSword() { const p = this.player, santa = p.santaTime > 0; this.eyes.hold(p.p, santa || !trophy() ? (santa ? 0xd8283f : 0x2f9d55) : 0xffc93c, 0xffffff); }
+  drawChart() {                                    // the little round map
+    const p = this.player, { room } = this, gold = '#ffc93c', off = [((room.W - 1) / 2) % 1, ((room.H - 1) / 2) % 1]; drawMap($('map'), p, { off, solid: (x, z) => { const s = room.solid[Math.round(z + (room.H - 1) / 2)]?.[Math.round(x + (room.W - 1) / 2)]; return s === 1 ? 2 : s ? 1 : 0; }, shapes: this.fx.timed.filter(h => h.shape && !h.dead).map(h => h.shape), spots: [...Object.values(room.doors).map(d => ({ x: d.x, z: d.z, color: d.open ? '#4dff88' : '#7a6fa5', r: 0.6 })), ...this.things.filter(t => t.label && !(this.dark && !t.obj)).map(t => ({ x: t.x, z: t.z, color: gold })), ...this.pickups.map(q => ({ x: q.x, z: q.z, color: '#ff8ac0', r: 0.3 })), ...this.enemies.filter(e => e.state !== 'hidden').map(e => ({ x: e.x, z: e.z, color: '#ff4b5c', r: e.isBoss ? 0.9 : 0.42 }))] });
   }
   drawWords(dt) {
-    this.fx.placeText((x, y, z) => this.toScreen(x, y, z));
-    if (this.floorState && this.room && this.state !== 'title') { this.hud.update(dt); if (this.state === 'playing') this.refreshGoal(); }
+    this.fx.placeText((x, y, z) => this.toScreen(x, y, z)); this.tickWords(dt);
     const n = this.state === 'playing' && this.near; this.hud.prompt(n ? n.label : '', n && (view.first ? { x: innerWidth / 2, y: innerHeight * 0.6 } : this.toScreen(n.x, 1.75, n.z))); document.body.classList.toggle('can-use', !!n);
-    tickMusic();
   }
+  tickWords(dt) { if (this.floorState && this.room && this.state !== 'title') { this.hud.update(dt); if (this.state === 'playing') this.refreshGoal(); } tickMusic(); }      // VR needs this part too
   // Jump to any floor (1-5) and room with sensible stats. Never saves, so it cannot spoil a real run.
   jump(floor, room = null, item = null, mode = 'normal') {
     this.save = () => {}; this.visiting = true;
@@ -470,7 +472,7 @@ export class Game {
   }
   run() {
     let last = performance.now();
-    const frame = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!this.manual) { this.step(dt); this.draw(dt); } requestAnimationFrame(frame); };
+    const frame = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!this.manual && !this.vr.on) { this.step(dt); this.draw(dt); } requestAnimationFrame(frame); };
     requestAnimationFrame(frame);
   }
 }

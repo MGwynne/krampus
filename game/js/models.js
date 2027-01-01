@@ -28,7 +28,7 @@ const steps = () => memo('steps', () => {
   const t = new T.DataTexture(new Uint8Array([150, 205, 255]), 3, 1, T.RedFormat); t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true; return t;
 });
 // A dark outline: the same shape, slightly fatter, drawn inside out.
-const ink = () => memo('ink', () => {
+export const ink = () => memo('ink', () => {
   const m = new T.MeshBasicMaterial({ color: 0x1b1024, side: T.BackSide });
   m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * 0.022;'); };
   return m;

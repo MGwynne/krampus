@@ -9,6 +9,21 @@
 
 Open `/pip-and-pom/` and choose 1 or 2 players. The two choices have separate saved games.
 
+In a VR headset (Meta Quest and others), open the page in the headset's browser and press "🥽 Play in VR" on the title page. It is for one player,
+and uses the 1 player saved game. You are the elf; in the films you stand where the camera is; and the games that are only played from above (the castle,
+Baddie Mode, the ring) become a dolls' house on a table. The Workshop, My progress and Hacker Elves stay on the normal page.
+
+| Left hand | | Right hand | |
+|---|---|---|---|
+| Stick | walk, or steer | Stick | turn; push it in to fit your height again |
+| Trigger | magic | Trigger, or swing your arm | sword |
+| Squeeze | snowman friend | Squeeze | next spell |
+| X / Y | Jingle Boom / pause, or skip | A / B | use, open / special item |
+| Push the stick in | wardrobe | | |
+
+The button only shows when there is a headset, and the page must be `https` (GitHub Pages is). `pip-and-pom/js/vr.js` is only downloaded then.
+What both games share is in `game/js/headset.js`. `tests/pippom-vr.test.mjs` plays it in Meta's headset simulator.
+
 | | Move | Sword | Special item | Use, open, help | Wardrobe | Snowman friend |
 |---|---|---|---|---|---|---|
 | Pip | WASD | F | G | E | Q | R |
@@ -180,6 +195,9 @@ this computer, `--lan` also opens it to other networks.
 - Keys: WASD or arrows, Space (sword), E (item), F (open/use), Esc or P (pause), M (sound), V (👁: from above, or through the elf's eyes).
 - From level 8, Q is the Jingle Boom. After winning you can play again with the same elf, and the monsters are tougher (`game/js/stronger.js`).
 - No keyboard? The gamepad button at the top shows on-screen controls.
+- In a VR headset (Meta Quest and others), open the page in the headset's browser and press 🥽. You stand in the elf's shoes. Left stick walks, right stick turns,
+  right trigger or a real swing of your arm is the sword, A or a squeeze opens things, B is the item, X the Jingle Boom, Y pause. Press the right stick in to fit your height again.
+  The button only shows when there is a headset, and the page must be `https` (GitHub Pages is). It is in `game/js/vr.js` and `game/js/headset.js`; `tests/vr.test.mjs` plays it in Meta's headset simulator.
 - The game saves at the start of each floor, in that browser only.
 - To look around: `/?floor=3` starts on floor 3; add `&room=boss`, `&item=snowball` or `&mode=easy` (or `hard`, `extreme`). This never touches the save.
 
