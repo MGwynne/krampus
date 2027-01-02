@@ -22,6 +22,18 @@ export const box = (x, l, t, w, h, r, fill, edge, line = 5) => { x.beginPath(); 
 export const write = (x, s, l, t, size, color = '#fff', { align = 'center', font = 'Body', max } = {}) => { x.font = `700 ${size}px ${font}, system-ui, sans-serif`; x.textAlign = align; x.textBaseline = 'middle'; x.fillStyle = color; x.fillText(s, l, t, max); };
 export function lines(x, s, size, wide) { x.font = `700 ${size}px Body, system-ui, sans-serif`; const out = []; let now = ''; for (const w of s.trim().split(/\s+/)) { const next = now ? `${now} ${w}` : w; if (now && x.measureText(next).width > wide) { out.push(now); now = w; } else now = next; } return now ? [...out, now] : out; }
 
+// A piece of the page, drawn onto a board: boxes, words and simple drawings. Gives back where its buttons are.
+export function copyPage(x, el, S) {
+  const R = el.getBoundingClientRect(), high = Math.max(R.height, el.scrollHeight), k = Math.min(1.7, (S - 20) / R.width, (S - 20) / high), L = (S - R.width * k) / 2, U = (S - high * k) / 2, top = R.top - el.scrollTop, spots = [], at = r => [L + (r.left - R.left) * k, U + (r.top - top) * k, r.width * k, r.height * k];
+  const visit = e => {
+    const c = getComputedStyle(e), r = e.getBoundingClientRect(); if (c.display === 'none' || !r.width) return; let [l, t, w, h] = at(r); if (e === el) { t = U; h = high * k; } const line = parseFloat(c.borderTopWidth) * k, rim = c.outlineStyle !== 'none' ? parseFloat(c.outlineWidth) * k : 0, clear = v => /, 0\)$|transparent/.test(v);
+    if (e.tagName.toLowerCase() === 'svg') { for (const p of e.querySelectorAll('path')) { const q = getComputedStyle(p); x.save(); x.translate(l, t); x.scale(w / 100, h / 100); x.strokeStyle = q.stroke; x.lineWidth = parseFloat(q.strokeWidth); x.stroke(new Path2D(p.getAttribute('d'))); x.restore(); } return; }
+    if (!clear(c.backgroundColor) || line) box(x, l + line / 2, t + line / 2, w - line, h - line, Math.min(h / 2, parseFloat(c.borderTopLeftRadius) * k || 0), clear(c.backgroundColor) ? null : c.backgroundColor, line && !clear(c.borderTopColor) ? c.borderTopColor : null, line); if (rim) box(x, l - rim / 2, t - rim / 2, w + rim, h + rim, parseFloat(c.borderTopLeftRadius) * k + rim / 2, null, c.outlineColor, rim);
+    if (e.tagName === 'BUTTON') spots.push({ name: e.textContent.trim(), e, l, t, w, h, go: () => e.click() });
+    for (const n of e.childNodes) if (n.nodeType === 1) visit(n); else if (n.data?.trim()) { const g = document.createRange(), chars = [...n.data]; let row = '', was = null, o = 0; const put = () => { if (row.trim() && was) { const [a, b, , d] = at(was); x.font = `${c.fontWeight} ${parseFloat(c.fontSize) * k}px ${c.fontFamily}`; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillStyle = c.color; x.fillText(row, a, b + d / 2 + 1); } row = ''; was = null; }; for (const ch of chars) { g.setStart(n, o); g.setEnd(n, o += ch.length); const q = g.getBoundingClientRect(); if (!q.width) { row += was ? ch : ''; continue; } if (was && Math.abs(q.top - was.top) > q.height / 2) put(); was ??= q; row += ch; } put(); }      // one line at a time
+  }; visit(el); return spots;
+}
+
 // Drawn again only when key changes: sending a picture to the headset takes time.
 export class Board {
   constructor(w, h, metres, order = 1000) {
@@ -136,9 +148,10 @@ export class Headset {
     const [tx] = stick(R); if (edge('turn', Math.abs(tx) > (this.held.turn ? 0.4 : 0.7)) && this.free && p) { this.yaw -= Math.sign(tx) * TURN; p.angle = this.gave = this.local + this.yaw; }
     if (edge('fit', down(R, 3))) this.fitHeight();
     const fired = down(R, 0) && !this.held.fire, fired2 = down(L, 0) && !this.held.fire2, chose = down(R, 4) && !this.held.chose; this.held.fire = down(R, 0); this.held.fire2 = down(L, 0); this.held.chose = down(R, 4);
+    for (const h of this.hands) h.beam.visible = false;
     // Right: trigger 0, squeeze 1, A 4, B 5. Left: trigger 0, squeeze 1, stick 3, X 4, Y 5.
     this.act({ menu, edge, press: (k, v) => { const was = this.held[k]; this.held[k] = v; return v === !!was ? 0 : v ? 1 : -1; }, R: i => down(R, i), L: i => down(L, i) });
-    if (menu) this.point(fired || chose ? 'right' : fired2 ? 'left' : null); else for (const h of this.hands) h.beam.visible = false;
+    if (menu) this.point(fired || chose ? 'right' : fired2 ? 'left' : null);
     // A real swing: the end of the sword moves fast. It must slow down before the next one counts.
     const grip = this.hand('right')?.grip; if (grip?.visible && dt > 0) { const tip = new T.Vector3(0, 0, -0.45).applyQuaternion(grip.quaternion).add(grip.position), v = this.swinging ? tip.distanceTo(this.swinging) / dt : 0; this.swinging = tip; if (v < SLOW) this.armed = true; else if (v > FAST && v < 30 && this.armed && !menu && this.canSwing) { this.armed = false; this.swing(); } } else this.swinging = null;
   }
@@ -180,8 +193,9 @@ export class Headset {
   // A menu. heads and texts are words. leave: the way out, which is on every page. list: { name, small, go, e, off, main, on, leave, pic(x, left, top, size) }. With cards, they stand side by side.
   // Pressing one here presses the real one on the page.
   drawMenu(m) {
-    const { mesh } = this.menu; mesh.visible = !!m; if (!m) { this.menuAt = null; this.spots = []; this.over = null; return; } const { id, heads = [], texts = [], cards, help = [] } = m; let { list } = m;
+    const { mesh } = this.menu; mesh.visible = !!m; if (!m) { this.menuAt = null; this.spots = []; this.over = null; return; } const { id, heads = [], texts = [], cards, help = [], copy } = m; let { list = [] } = m;
     if (this.menuAt !== m.at) { this.menuAt = m.at; this.page = 0; this.over = null; const a = this.local; mesh.position.set(this.head.x + Math.sin(a) * 1.55, this.head.y - 0.06, this.head.z + Math.cos(a) * 1.55); mesh.rotation.set(0, a + Math.PI, 0); }
+    if (copy) { this.menu.draw(`${id}|${copy.outerHTML}|${this.over?.name}`, (x, w) => { this.spots = copyPage(x, copy, w); const o = this.over && this.spots.find(s => s.name === this.over.name && Math.abs(s.l - this.over.l) + Math.abs(s.t - this.over.t) < 40); if (o) box(x, o.l - 5, o.t - 5, o.w + 10, o.h + 10, 16, null, GOLD, 6); }); return; }
     const last = list.filter(s => s.leave), most = 15 - last.length, mine = list.filter(s => !s.leave); if (mine.length > most) { const n = most - 1, pages = Math.ceil(mine.length / n); this.page %= pages; list = [...mine.slice(this.page * n, (this.page + 1) * n), { name: `More ▶ (${this.page + 1} of ${pages})`, small: '', go: () => { this.page++; } }, ...last]; }
     if (list[0]?.e !== this.first) { this.first = list[0]?.e; this.serial++; }          // the same words, but new buttons
     const at = this.over ? list.findIndex(s => this.over.name === s.name) : -1; this.menu.draw([id, this.serial, ...heads, ...texts, ...list.map(s => s.name + s.small + s.off + s.on), at].join('|'), (x, w) => {
@@ -199,7 +213,7 @@ export class Headset {
   }
   get eye() { return this.rig.localToWorld(this.head.clone()); }
   label(board, x, y, z) { const { eye } = this; board.mesh.position.set(x, y, z); board.mesh.rotation.set(0, Math.atan2(eye.x - x, eye.z - z), 0); }
-  drawHint(n) { const { mesh } = this.hint; mesh.visible = !!n; if (!n) return; this.hint.draw(n.label, (x, w, h) => { box(x, 5, 5, w - 10, h - 10, 34, 'rgba(27,18,48,.92)', GOLD, 6); x.beginPath(); x.arc(62, h / 2, 32, 0, 7); x.fillStyle = '#1f9d55'; x.fill(); write(x, 'A', 62, h / 2 + 2, 42); write(x, n.label, w / 2 + 38, h / 2 + 2, 42, '#fff', { max: w - 140 }); }); this.label(this.hint, n.x, 1.3, n.z); }
+  drawHint(n) { const { mesh } = this.hint; mesh.visible = !!n; if (!n) return; this.hint.draw(n.label + n.key, (x, w, h) => { box(x, 5, 5, w - 10, h - 10, 34, 'rgba(27,18,48,.92)', GOLD, 6); x.beginPath(); x.arc(62, h / 2, 32, 0, 7); x.fillStyle = '#1f9d55'; x.fill(); write(x, n.key || 'A', 62, h / 2 + 2, n.key ? 30 : 42); write(x, n.label, w / 2 + 38, h / 2 + 2, 42, '#fff', { max: w - 140 }); }); this.label(this.hint, n.x, 1.3, n.z); }
   // The numbers that float up when somebody is hit.
   drawTexts(texts, p) {
     const now = new Set(texts); for (const [t, s] of this.texts) if (!now.has(t)) { this.drop(s); this.texts.delete(t); }

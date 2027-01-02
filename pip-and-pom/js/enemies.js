@@ -18,10 +18,12 @@ export class Enemy {
   constructor(game, type, x, z, room, cfg = MINIONS[type]) {
     const m = game.mode; cfg = { ...cfg, hp: Math.round(cfg.hp * m.hp), damage: Math.max(1, Math.round(cfg.damage * m.damage)), speed: cfg.speed * m.speed, windup: cfg.windup * m.windup, rest: cfg.rest * m.rest, xp: Math.round((cfg.xp || 0) * (m.xp || 1)) };      // easy, normal, hard or extreme
     this.game = game; this.type = type; this.cfg = cfg; this.room = room; this.x = x; this.z = z; this.y = 0; this.hp = this.maxHp = cfg.hp; this.size = cfg.size || 1; this.radius = cfg.radius || RADIUS[cfg.family] * this.size;
-    const { root, p } = this.makeModel(); this.root = root; this.p = p; this.paint = new Paint(root); this.colors = cfg.colors || COLORS[cfg.family]; this.angle = 0; this.walk = Math.random() * 6; this.cold = 0; this.pushX = this.pushZ = 0; this.blockWait = 0; this.blocking = 0; this.wait = 0.5 + Math.random();
+    const { root, p } = this.makeModel(); this.root = root; this.made = [...root.children]; this.p = p; this.paint = new Paint(root); this.colors = cfg.colors || COLORS[cfg.family]; this.angle = 0; this.walk = Math.random() * 6; this.cold = 0; this.pushX = this.pushZ = 0; this.blockWait = 0; this.blocking = 0; this.wait = 0.5 + Math.random();
     this.state = 'sleep'; this.t = 0; this.pose(0);
   }
   makeModel() { return person(this.type); }
+  // The same character with better or simpler shapes, in the middle of the game. Not once a boss has changed: then it keeps what it has.
+  remodel() { if (!this.made || this.phase > 1 || ['change', 'dying'].includes(this.state)) return; const { root, p } = this.makeModel(), { ice, sheet } = this.paint, hat = this.p.hat?.visible; this.made.forEach(o => this.root.remove(o)); this.made = [...root.children]; this.root.add(...this.made); this.p = p; if (p.hat) p.hat.visible = hat; this.paint = new Paint(this.root); Object.assign(this.paint, { ice, sheet }); if (ice || sheet) this.paint.show(); this.pose(0); }
   set(state) { this.state = state; this.t = 0; }
   // The nearest elf who is in this room and standing up.
   get target() { let best = null; for (const p of this.game.players) if (!p.down && this.game.world.roomAt(p.x, p.z) === this.room && (!best || dist(this, p) < dist(this, best))) best = p; return best; }

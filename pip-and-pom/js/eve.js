@@ -56,7 +56,7 @@ class Night {
   step(dt) {
     const { game: g, fx } = this; if (g.state !== 'ending') return; this.t += dt; this.wait -= dt; this.note -= dt; const H = g.input, a = H.of(0), b = g.solo ? a : H.of(1), hold = k => (a.down(k) ? 1 : 0), v = SPEED * Math.min(1, this.t / 3 + 0.3), to = this.houses.find(h => !h.got && !h.sent && h.g.position.z < 0.5), dx = hold('right') - hold('left'), dy = hold('up') - hold('down');
     if (this.bed) { this.goHome(dt); return; }
-    const free = !dx && !dy && to && to.g.position.z > -30; this.vx += (dx * 5 + (free ? Math.max(-1.6, Math.min(1.6, (to.x - this.x) * 0.9)) : 0) - this.vx) * Math.min(1, dt * 3); this.vy += (dy * 2.4 + (dy ? 0 : (4.4 - this.y) * 0.3) - this.vy) * Math.min(1, dt * 3); this.x = Math.max(-WIDE, Math.min(WIDE, this.x + this.vx * dt)); this.y = Math.max(LOW, Math.min(HIGH, this.y + this.vy * dt));
+    const free = !dx && !dy && to && to.g.position.z > -30; const at = this.to, go = (d, v) => Math.max(-v, Math.min(v, d * 3)); this.vx += ((at ? go(at.x - this.x, 5) : dx * 5) + (free && !at ? Math.max(-1.6, Math.min(1.6, (to.x - this.x) * 0.9)) : 0) - this.vx) * Math.min(1, dt * 3); this.vy += ((at ? go(at.y - this.y, 2.4) : dy * 2.4 + (dy ? 0 : (4.4 - this.y) * 0.3)) - this.vy) * Math.min(1, dt * 3); this.x = Math.max(-WIDE, Math.min(WIDE, this.x + this.vx * dt)); this.y = Math.max(LOW, Math.min(HIGH, this.y + this.vy * dt));
     if ((b.take('attack') || (!g.solo && a.take('attack')) || b.take('use')) && this.wait <= 0) this.drop();
     for (const h of [...this.houses]) {
       const p = h.g.position; p.z += v * dt; const z = p.z + 0.7; h.ring.scale.setScalar(0.85 + Math.sin(this.t * 2.4) * 0.09); h.ring.material.opacity = h.got || h.sent ? Math.max(0, h.ring.material.opacity - dt) : Math.abs(z) < 7 && Math.abs(this.x - h.x) < 2.4 ? 1 : 0.55; if ((h.zzz -= dt) < 0 && z > -40) { h.zzz = 2.6; fx.burst(p.x - 0.5, 2.2, p.z + 2.4, { n: 2, colors: [0xcfe0ff], speed: 0.4, up: 1, grav: -0.4, life: 2, size: 0.12 }); }
@@ -73,6 +73,8 @@ class Night {
     const S = this.sleigh; S.position.set(this.x, this.y + Math.sin(this.t * 1.5) * 0.1, 0); S.rotation.set(this.vy * 0.06, 0, -this.vx * 0.06); this.deer.forEach((m, i) => m.p.legs.forEach((l, j) => { l.rotation.x = Math.sin(this.t * 6 + i + (j % 3 ? 3 : 0)) * 0.5; })); this.elves.forEach((m, i) => { const up = i === this.elves.length - 1 && this.wait > 0.5; m.p.armR.rotation.x = up ? -2.6 : -1; m.p.armL.rotation.x = -1; m.p.head.rotation.z = Math.sin(this.t * 0.9 + i) * 0.1; }); if (this.cat) wag(this.cat.p, this.t * 0.7, 0);
     if (Math.random() < dt * 14) this.fx.burst(this.x + (Math.random() - 0.5) * 0.8, this.y + 0.1, 1.4, { n: 1, colors: SOFT, speed: 0.5, up: 0.2, grav: 0.3, life: 1.6, size: 0.05 }); this.fx.update(dt); this.words();
   }
+  // In a headset: the line your hand makes crosses the place where the sleigh flies. Go there.
+  point(L) { const k = L && -L.at.z / L.to.z; this.to = L ? { x: L.at.x + L.to.x * k, y: L.at.y + L.to.y * k - 0.7 } : null; }
   // Near enough is good enough.
   drop() {
     const h = this.houses.filter(q => !q.got && !q.sent && q.g.position.z > -11 && q.g.position.z < 2.5 && Math.abs(q.x - this.x) < 2.4)[0], o = thing(['box1', 'box2', 'present'][this.done % 3]); this.wait = 0.9; o.scale.setScalar(0.85); o.position.set(this.x, this.y + 0.4, -0.4); this.scene.add(o); if (h) h.sent = true;
@@ -87,6 +89,6 @@ class Night {
   goHome(dt) { this.bed += dt; const k = Math.min(1, this.bed / 5); this.vx += (0 - this.vx) * dt * 2; this.vy = 1.6 * k; this.x += (1.5 - this.x) * dt * 0.5; this.y += k * k * 5 * dt; for (const h of this.houses) h.g.position.z += SPEED * dt; this.falls = this.falls.filter(f => this.fall(f, dt, SPEED)); this.scenery(dt, SPEED); this.scene.background.multiplyScalar(1 - dt * 0.12); if (this.bed > 5.2 && !this.over) { this.over = true; this.extra.over(); } }
   words() { const [b, e, p] = this.box.children, set = (q, t) => { if (q.textContent !== t) q.textContent = t; }; set(b, `🎁 ${Math.min(this.done, HOUSES)} of ${HOUSES}`); set(e, ''); set(p, this.note > 0 ? this.said : ''); }
   skip() { this.game.pause(true); }
-  draw(r, w, h) { const c = this.camera, wide = w / h; c.aspect = wide; c.fov = wide < 0.8 ? 72 : 50; c.position.set(this.x * 0.45, this.y * 0.5 + 5.2, 8.8); c.lookAt(this.x * 0.6, this.y * 0.55 + 0.4, -8); c.updateProjectionMatrix(); r.setViewport(0, 0, w, h); r.setScissor(0, 0, w, h); r.render(this.scene, c); }
+  draw(r, w, h) { const c = this.camera, wide = w / h; c.aspect = wide; c.fov = wide < 0.8 ? 72 : 50; c.position.set(this.x * (this.still ? 0.15 : 0.45), (this.still && !this.bed ? 2.2 : this.y * 0.5) + 5.2, 8.8); c.lookAt(this.x * 0.6, this.y * 0.55 + 0.4, -8); c.updateProjectionMatrix(); r.setViewport(0, 0, w, h); r.setScissor(0, 0, w, h); r.render(this.scene, c); }
   dispose() { this.fx.clear(); this.own.forEach(o => o.dispose()); }
 }

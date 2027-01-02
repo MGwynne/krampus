@@ -29,6 +29,7 @@ import { HUD } from './hud.js';
 import { addDoor, addTile, addFlag, addLanterns, Hazards } from './dark.js';
 import { ANIMALS, LOOT, WEAPONS } from './parts.js';
 import { petDesign, weaponModel } from './makers.js';
+import { detail } from '../../game/js/models.js';
 import { CATS, Pet, WANTS } from './pet.js';
 import { Eyes, drawMap } from '../../game/js/eyes.js';
 import { Monster, MyBoss, isDesign } from './monsters.js';
@@ -45,7 +46,7 @@ import { give, LASTING, loadSave, mark, newElves, newRun, readBeaten, refresh, R
 import { inside, pick } from '../../game/js/actor.js';
 import { sfx, music, tickMusic, unlock, toggleMute, muted, loadVoices, say, VOICES } from './audio.js';
 
-const $ = id => document.getElementById(id), COUNT = 'pip-and-pom-players', MODE = 'pip-and-pom-mode', VIEW = 'pip-and-pom-view-', GHOST = 'pip-and-pom-ghost', LAST = GLITCH - 1, END = SPAIN - 1, OLE = FLOORS.length - 1, SCREENS = ['title', 'controls', 'pause', 'fallen', 'victory', 'workshop', 'team', 'games', 'album', 'progress', 'cheat', 'control', 'words', 'ready', 'sure', 'advent'];
+const $ = id => document.getElementById(id), COUNT = 'pip-and-pom-players', MODE = 'pip-and-pom-mode', VIEW = 'pip-and-pom-view-', GHOST = 'pip-and-pom-ghost', FINE = 'pip-and-pom-fine', LAST = GLITCH - 1, END = SPAIN - 1, OLE = FLOORS.length - 1, SCREENS = ['title', 'controls', 'pause', 'fallen', 'victory', 'workshop', 'team', 'games', 'album', 'progress', 'cheat', 'control', 'words', 'ready', 'sure', 'advent'];
 // One player and two players each have their own saved game.
 const recall = (key, or) => get(key) ?? or, keep = put;
 const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
@@ -176,7 +177,7 @@ export class Game {
   }
   areYouSure(text, no, yes, fn) { $('sure-text').textContent = text; $('btn-no').textContent = no; $('btn-yes').textContent = yes; this.ifSure = fn; this.screen('sure'); }
   skit(id, then, more) {
-    if (this.quick) { then(); return; } whenReady(['skit', ...(id.startsWith('ghost') ? ['ghost'] : [])], () => { this.hud.close(0); this.hud.close(1); this.hud.clear(); this.input.letGo(); this.screen(null); this.ending?.dispose(); document.body.classList.remove('riding'); this.ending = new (part('skit'))(this, id, takeOf(this, id), then, more); this.state = 'ending'; document.body.classList.add('film'); this.whiteOut(); }, then);
+    if (this.quick) { then(); return; } whenReady(['skit', ...(id.startsWith('ghost') ? ['ghost'] : [])], () => { this.hud.close(0); this.hud.close(1); this.hud.clear(); this.input.letGo(); this.screen(null); this.ending?.dispose(); document.body.classList.remove('riding'); this.filming = true; this.ending = new (part('skit'))(this, id, takeOf(this, id), then, more); this.filming = false; this.state = 'ending'; document.body.classList.add('film'); this.whiteOut(); }, then);
   }
   // The glitch world: open once Krampus is beaten.
   get glitchOpen() { return !!this.darkWon; }
@@ -304,7 +305,7 @@ export class Game {
     this.state = 'loading'; whenReady([id], () => this.project(id, takeOf(this, id, least), then), then);
   }
   project(id, take, then) {
-    this.hud.close(0); this.hud.close(1); this.hud.clear(); this.input.letGo(); this.screen(null); this.ending = new (part(id))(this, then, take); this.state = 'ending'; document.body.classList.add('film'); this.whiteOut();
+    this.hud.close(0); this.hud.close(1); this.hud.clear(); this.input.letGo(); this.screen(null); this.filming = true; this.ending = new (part(id))(this, then, take); this.filming = false; this.state = 'ending'; document.body.classList.add('film'); this.whiteOut();
   }
   nextMine() { if (this.extra) { this.extra.next(); return; } const { designs, run } = this.mine, at = run.at + 1; this.playMine({ designs, level: designs.levels[at], run: { ...run, at }, stats: this.stats, pending: this.pending }); }
   winMine(b) { if (this.state !== 'playing') return; const { run, designs, level } = this.mine, next = run && designs.levels[run.at + 1]; if (next && level.cards === 'yes') this.players.forEach(p => p.gainXp(b.cfg.xp)); if (run) this.workshop.keepRun(next && { at: run.at + 1, stats: this.stats, pending: this.pending });
@@ -418,7 +419,7 @@ export class Game {
     on('btn-no', () => this.pause(false)); on('btn-yes', () => { const fn = this.ifSure; this.ifSure = null; fn?.(); });
     // In the middle of one of the extra games, these two ask first.
     const ask = (id, yes, fn) => on(id, () => (this.outside ? this.areYouSure("There's new content in this game!", '▶ Keep playing', yes, fn) : fn())); ask('btn-restart', 'Start again', () => this.again()); ask('btn-title', 'Stop playing', leave); on('btn-retry', () => this.again()); on('btn-again', leave); on('btn-replay', () => this.again()); on('btn-next', () => this.nextMine()); on('btn-change', leave); for (const b of document.querySelectorAll('.btn-team')) b.onclick = () => { unlock(); sfx('menu'); this.openTeam(); }; on('team-play', () => this.teamDone()); on('team-next', () => this.teamDone(true)); on('team-back', () => this.teamBack()); on('btn-workshop', () => this.openWorkshop()); on('btn-skip', () => { this.askSkip(); $('btn-skip').blur(); });
-    on('btn-view', () => { const on = !this.eyesOn.slice(0, this.count).some(Boolean); for (let i = 0; i < this.count; i++) if (this.eyesOn[i] !== on) this.switchView(i); }); on('btn-pause', () => this.pause(['playing', 'ending'].includes(this.state))); on('btn-mute', () => { $('btn-mute').textContent = toggleMute() ? '🔇' : '🔊'; }); $('btn-mute').textContent = muted ? '🔇' : '🔊';
+    on('btn-view', () => { const on = !this.eyesOn.slice(0, this.count).some(Boolean); for (let i = 0; i < this.count; i++) if (this.eyesOn[i] !== on) this.switchView(i); }); on('btn-fine', () => this.setFine(!this.fine?.on)); for (const b of document.querySelectorAll('.btn-fine')) b.onclick = () => { unlock(); this.setFine(!this.fine?.on); }; on('btn-pause', () => this.pause(['playing', 'ending'].includes(this.state))); on('btn-mute', () => { $('btn-mute').textContent = toggleMute() ? '🔇' : '🔊'; }); $('btn-mute').textContent = muted ? '🔇' : '🔊';
     const touch = v => { document.body.classList.toggle('touch', v); $('btn-touch').classList.toggle('on', v); }; on('btn-touch', () => touch(!document.body.classList.contains('touch'))); if (matchMedia('(hover: none) and (pointer: coarse)').matches) touch(true);
     addEventListener('pagehide', () => this.saveNow()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.saveNow(); });
     this.input.onAny = unlock; this.input.onKey = c => { if (busy() || ((c === 'Escape' || c === 'KeyP') && this.extra?.escape?.())) return true; if (c === 'Escape' || c === 'KeyP') { if (this.state === 'ending') this.askSkip(); else if (this.open === 'controls') this.screen(this.back || 'title'); else if (['album', 'control', 'advent'].includes(this.open)) $(`${this.open}-back`).click(); else if (this.open === 'team') this.teamBack(); else if (this.open === 'workshop') this.title(); else if (this.open === 'ready') { /* only the button starts it */ } else if (this.open === 'sure') { if (performance.now() > this.settled) this.pause(false); } else if (this.state === 'playing' || this.state === 'paused') this.pause(this.state === 'playing'); return true; } if (c === 'KeyB' && this.mine && this.coded && !this.open) { this.live.toggle(); return true; } if (c === 'KeyM') { $('btn-mute').click(); return true; } if (this.open && c === 'Space') { this.buttons()[this.at]?.click(); return true; } return false; };
@@ -434,7 +435,15 @@ export class Game {
     this.eyesOn[i] = !this.eyesOn[i]; keep(VIEW + i, this.eyesOn[i] ? 'eyes' : ''); this.applyView(); sfx('magic'); const name = this.players[i]?.name || '';
     this.hud.toast(i, this.eyesOn[i] ? `You are looking through ${name}'s eyes! Left and right turn, up walks.` : 'Back to the view from above.', 3.5);
   }
-  applyView() { this.players.forEach((p, i) => { const on = (this.eyesOn[i] || !!this.vr?.on) && !this.extra?.above && this.state !== 'title' && this.state !== 'victory' && !this.ending; if (p.first !== on) { p.first = this.input.of(i).both = on; p.turning = 0; const h = this.input.of(i); h.held = h.held.filter(a => !['up', 'down', 'left', 'right'].includes(a)); } }); $('btn-view').classList.toggle('on', this.eyesOn.slice(0, this.count).some(Boolean)); }
+  // High res: nicer surfaces and light. It is one file (fine.js), which is only downloaded when somebody wants it.
+  async setFine(on, tell = true) {
+    if (this.fining) return; if (on && !this.fine) { this.fining = true; this.showFine('one moment...'); try { this.fine = new (await import('./fine.js')).Fine(this); } catch { if (tell) this.sorry(); return; } finally { this.fining = false; this.showFine(); } }
+    this.fine?.set(on); keep(FINE, on ? 'on' : ''); this.showFine(); this.remodel(); if (!tell) return; sfx(on ? 'magic' : 'pop'); if (this.state !== 'playing') return; const flat = on && !this.extra && !this.eyesOn.slice(0, this.count).some(Boolean) && !this.vr?.on; this.hud.toastAll(on ? flat ? "✨ High res is on! You see it through the elf's eyes (👁), in the films and in the mini games." : '✨ High res!' : 'High res is off.', flat ? 5 : 2);
+  }
+  // Everybody gets the models that go with how you are looking at them: see finemen.js.
+  remodel() { if (this.shape === detail.k || !this.world) return; this.shape = detail.k; for (const p of this.players) p.dress(); for (const e of this.enemies) e.remodel?.(); }
+  showFine(text) { const on = !!this.fine?.on; $('btn-fine').classList.toggle('on', on); for (const b of document.querySelectorAll('.btn-fine')) { b.classList.toggle('on', on); b.lastChild.textContent = text || (on ? 'on' : 'off'); } }
+  applyView() { this.players.forEach((p, i) => { const on = (this.eyesOn[i] || !!this.vr?.on) && !this.extra?.above && this.state !== 'title' && this.state !== 'victory' && !this.ending; if (p.first !== on) { p.first = this.input.of(i).both = on; p.turning = 0; const h = this.input.of(i); h.held = h.held.filter(a => !['up', 'down', 'left', 'right'].includes(a)); } }); $('btn-view').classList.toggle('on', this.eyesOn.slice(0, this.count).some(Boolean)); this.remodel(); }
   // Everybody leans back for the view from above. Through somebody's eyes they stand up straight. Gives back a way to undo it.
   standUp() {
     const all = [...this.enemies.map(e => e.root), ...this.friends.map(f => f.root), ...this.pets.map(q => q.root), ...this.players.map(p => p.model)].map(o => [o, o.rotation.x]); for (const [o, x] of all) if (Math.abs(x + 0.22) < 1e-6 || Math.abs(x + 0.16) < 1e-6) o.rotation.x = 0;
@@ -505,8 +514,10 @@ function begin() {
     requestAnimationFrame(frame); const dt = Math.min(0.1, (now - last) / 1000); last = now; if (game.vr?.on) return; game.input.readPads(); if (game.trial) { game.trial.work(12); return; }
     if (game.manual) return; extra += dt; while (extra >= 1 / 60) { game.step(1 / 60); extra -= 1 / 60; } game.draw(dt); tickMusic();
     slow = dt > 0.026 ? slow + dt : Math.max(0, slow - dt); if (slow > 3 && game.quality > 1) { game.quality = Math.max(1, game.quality - 0.35); slow = 0; game.resize(); }      // a slow tablet gets a slightly softer picture
+    if (slow > 6 && game.fine?.on && !game.heavy && game.state === 'playing') { game.heavy = true; game.hud.toastAll('High res is a bit slow here. Press ✨ to turn it off.', 6); }
   }
   requestAnimationFrame(frame);
+  if (q.has('fine') || (get(FINE) === 'on' && !game.manual)) game.setFine(true, false);      // ?fine: with High res
   // Is there a headset? Only then do we get vr.js, and the title page has one more button.
   navigator.xr?.isSessionSupported?.('immersive-vr').then(async ok => { if (ok) game.vr = new (await import('./vr.js')).VR(game); }).catch(() => { /* then it is the normal page */ });
   if (game.manual) { game.live = new (part('live'))(game); game.workshop = new (part('shop'))(game); }

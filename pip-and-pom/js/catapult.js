@@ -56,11 +56,18 @@ export class Catapult {
   }
   step(dt) {
     const { game: g, fx } = this; if (g.state !== 'ending') return; this.t += dt; this.note -= dt; this.wait -= dt; this.shake = Math.max(0, this.shake - dt); const H = [g.input.of(0), g.input.of(1)], down = k => (H.some(h => h.down(k)) ? 1 : 0), soft = Math.min(1, dt * 8);
+    if (this.want && !this.shot && !this.done) { const k = Math.min(1, dt * 6); this.turn += (this.want[0] - this.turn) * k; this.tip += (this.want[1] - this.tip) * k; }
     if (!this.shot && !this.done) { this.vt += ((down('right') - down('left')) * 16 - this.vt) * soft; this.vp += ((down('up') - down('down')) * 20 - this.vp) * soft; this.turn = Math.max(-32, Math.min(32, this.turn + this.vt * dt)); this.tip = Math.max(8, Math.min(78, this.tip + this.vp * dt)); const press = H.map(h => h.take('attack')).some(Boolean); if (press && this.wait <= 0) this.fire(); }
     if (this.shot) this.fly(dt); this.swing = Math.max(0, this.swing - dt * (this.shot ? 0 : 1.6)); this.base.rotation.y = -this.turn * RAD; this.arm.rotation.x = -0.12 + this.swing * (1.25 + this.tip * RAD * 0.2);
     const v = this.push, end = this.done || this.shot ? 0 : this.shots >= 6 ? 1 : this.see; this.dots.forEach((m, i) => { const q = this.at(v, 0.15 + i * 0.13); m.visible = i < 34 * end && q[1] > 0 && q[2] > -this.far; m.position.set(...q); m.scale.setScalar(1 - i * 0.012); });
     this.army.forEach((m, i) => { const run = this.done ? Math.min(1, Math.max(0, (this.t - this.done - 0.7 - i * 0.05) / 1.9)) : 0, s = Math.sin(this.t * 14 + i), hop = this.shot || this.done ? Math.abs(Math.sin(this.t * 7 + i)) * 0.25 : 0; m.root.position.set(m.x + (this.side + Math.sin(i) - m.x) * run, hop, m.z + (-this.far - 1 - m.z) * run); m.root.rotation.y = Math.PI; m.root.visible = run < 1; m.p.armL.rotation.x = m.p.armR.rotation.x = hop || run ? -2.7 + s * 0.3 : -0.2; m.p.legL.rotation.x = run ? s : 0; m.p.legR.rotation.x = run ? -s : 0; });
     const K = this.boss.p, scared = this.scare > this.t; K.armL.rotation.x = K.armR.rotation.x = scared ? -2.8 + Math.sin(this.t * 20) * 0.3 : -0.3; this.boss.root.position.x = 1.6 + (scared ? Math.sin(this.t * 40) * 0.05 : Math.sin(this.t * 0.7) * 0.3); if (this.cat) wag(this.cat.p, this.t, 0); fx.update(dt); if (this.done && this.t > this.done + 2.9) { this.done = 1e9; this.extra.won(); return; } this.words();
+  }
+  // In a headset you point at what you want to hit, and the catapult works out the rest: how far to turn, and how far to tip.
+  // (Only the wind is still up to you.) Which angle throws that far? From the same formula as the flight, turned round.
+  point(L) {
+    this.want = null; if (!L) return; const wall = -this.far + 0.6; let k = (wall - L.at.z) / L.to.z, y = L.at.y + L.to.y * k; if (y < 0) { k = -L.at.y / L.to.y; y = 0; } const x = L.at.x + L.to.x * k, z = L.at.z + L.to.z * k, D = Math.hypot(x, z), h = y - FROM[1], V = SPEED * SPEED, q = V * V - G * (G * D * D + 2 * h * V); if (z > -4) return;
+    this.want = [Math.max(-32, Math.min(32, Math.atan2(x, -z) / RAD)), Math.max(8, Math.min(78, q < 0 ? 45 : Math.atan((V - Math.sqrt(q)) / (G * D)) / RAD))];
   }
   fire() { this.shots++; this.swing = 1; this.shot = { v: this.push, t: 0, o: this.ammo, last: FROM, elf: this.elf }; this.arm.remove(this.ammo); this.scene.add(this.ammo); this.ammo.position.set(...FROM); sfx('throw'); sfx('dash'); this.shake = 0.12; if (this.elf) { sfx('squeal'); this.say('"Wheeeeeeee!"', 2); } }
   fly(dt) {
@@ -78,7 +85,8 @@ export class Catapult {
   // The camera stands behind the catapult, and flies after the shot.
   draw(r, w, h) {
     const c = this.camera, wide = w / h, a = this.turn * RAD, k = 0.07, j = () => (Math.random() - 0.5) * this.shake, s = this.shot, eye = new T.Vector3(), look = new T.Vector3(); if (this.done) { eye.set(this.side * 0.6 + 4, 6, -this.far + 21); look.set(this.side, 2.5, -this.far); } else if (s && s.t > 0.25) { const [x, y, z] = s.last; eye.set(x * 0.9, Math.max(3, y + 2.4), z + 8); look.set(x, y * 0.85, z - 5); } else { eye.set(-Math.sin(a) * 11 + 1.6, 6.4, Math.cos(a) * 11); look.set(Math.sin(a) * 26, 1 + this.tip * 0.05, -Math.cos(a) * 26); }
-    this.eye.lerp(eye, k); this.look.lerp(look, k * 1.3); c.position.set(this.eye.x + j(), this.eye.y + j(), this.eye.z + j()); c.lookAt(this.look); c.aspect = wide; c.fov = wide < 0.8 ? 66 : 46; c.updateProjectionMatrix(); r.setViewport(0, 0, w, h); r.setScissor(0, 0, w, h); r.render(this.scene, c);
+    if (this.still) { eye.set(2.6, 5, 10.5); look.set(this.side * 0.3, 2, -26); }      // in a headset you stand still, and watch it fly
+    this.eye.lerp(eye, this.still ? 1 : k); this.look.lerp(look, this.still ? 1 : k * 1.3); c.position.set(this.eye.x + j(), this.eye.y + j(), this.eye.z + j()); c.lookAt(this.look); c.aspect = wide; c.fov = wide < 0.8 ? 66 : 46; c.updateProjectionMatrix(); r.setViewport(0, 0, w, h); r.setScissor(0, 0, w, h); r.render(this.scene, c);
   }
   dispose() { this.fx.clear(); this.own.forEach(o => o.dispose()); }
 }

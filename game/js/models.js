@@ -9,17 +9,19 @@ import { RoundedBoxGeometry } from '../lib/RoundedBoxGeometry.js';
 
 // Shapes and colours are shared, so making more characters stays cheap.
 const cache = new Map();
+export const detail = { k: 1, men: null };                         // more than 1: rounder shapes, for High res in Pip & Pom
+const many = n => (n < 8 ? n : Math.round(n * detail.k));
 const memo = (key, make) => { let v = cache.get(key); if (!v) cache.set(key, v = make()); return v; };
 
 const SHAPES = {
   raw: (w, h, d) => new T.BoxGeometry(w, h, d),
   box: (w, h, d, r) => new RoundedBoxGeometry(w, h, d, 2, r ?? Math.min(w, h, d) * 0.22),
-  sph: (r, n = 16) => new T.SphereGeometry(r, n, Math.ceil(n * 0.7)),
-  dome: (r, a = Math.PI / 2) => new T.SphereGeometry(r, 18, 10, 0, Math.PI * 2, 0, a),
-  cyl: (a, b, h, n = 14) => new T.CylinderGeometry(a, b, h, n),
-  cone: (r, h, n = 14) => new T.ConeGeometry(r, h, n),
-  cap: (r, l) => new T.CapsuleGeometry(r, l, 4, 10),
-  tor: (r, t, a = Math.PI * 2) => new T.TorusGeometry(r, t, 8, 20, a),
+  sph: (r, n = 16) => new T.SphereGeometry(r, many(n), Math.ceil(many(n) * 0.7)),
+  dome: (r, a = Math.PI / 2) => new T.SphereGeometry(r, many(18), many(10), 0, Math.PI * 2, 0, a),
+  cyl: (a, b, h, n = 14) => new T.CylinderGeometry(a, b, h, many(n)),
+  cone: (r, h, n = 14) => new T.ConeGeometry(r, h, many(n)),
+  cap: (r, l) => new T.CapsuleGeometry(r, l, 4, many(10)),
+  tor: (r, t, a = Math.PI * 2) => new T.TorusGeometry(r, t, many(8), many(20), a),
   gem: (r, d = 0) => new T.IcosahedronGeometry(r, d),
 };
 
@@ -50,7 +52,7 @@ export function mat(color, glow = 0, opacity = 1) {
 
 // add(parent, 'box', [w,h,d], colour, [x,y,z], { rot, scale, glow, opacity })
 export function add(parent, shape, args, color, pos = [0, 0, 0], o = {}) {
-  const geo = memo(shape + args.join(), () => SHAPES[shape](...args));
+  const geo = memo(shape + args.join() + (detail.k > 1 ? '|' + detail.k : ''), () => SHAPES[shape](...args));
   const m = new T.Mesh(geo, mat(color, o.glow, o.opacity));
   m.position.set(...pos);
   if (o.rot) m.rotation.set(...o.rot);
@@ -64,6 +66,10 @@ export function add(parent, shape, args, color, pos = [0, 0, 0], o = {}) {
 export function pivot(parent, x = 0, y = 0, z = 0) {
   const g = new T.Group(); g.position.set(x, y, z); parent.add(g); return g;
 }
+
+// Where does something shine, how big is it, and in which colour? [x, y, z, size, colour]. For the soft light around it (pip-and-pom/js/fine.js).
+const middle = new T.Vector3();
+export function spotOf(mesh, m) { const g = mesh.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); middle.copy(g.boundingSphere.center).applyMatrix4(m); return [middle.x, middle.y, middle.z, g.boundingSphere.radius * m.getMaxScaleOnAxis(), mesh.material.color.getHex()]; }
 
 // Joins all shapes of the same colour into one, so a whole room draws quickly.
 export function bake(group) {
@@ -91,6 +97,7 @@ export function bake(group) {
       geo.setAttribute(name, new T.BufferAttribute(arr, 3));
     }
     parts.forEach(g => g.dispose());
+    if (material.emissiveIntensity >= 0.7 && material.emissive?.getHex()) geo.userData.spots = list.map(m => spotOf(m, new T.Matrix4().multiplyMatrices(inv, m.matrixWorld)));
     if (material.map) {                          // wrap the picture round the blocks, 2 tiles per copy
       const p = geo.attributes.position, n = geo.attributes.normal, uv = new Float32Array(p.count * 2);
       for (let i = 0; i < p.count; i++) {

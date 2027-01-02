@@ -3,7 +3,7 @@
 // Each function returns { root, p }: p holds the parts that move (arms, legs, head...).
 // ---------------------------------------------------------------------------
 import * as T from '../../game/lib/three.module.js';
-import { add as shape, pivot, candyCane, gift, heartShape, peppermint, key as goldKey, BUILD } from '../../game/js/models.js';
+import { detail, add as shape, pivot, candyCane, gift, heartShape, peppermint, key as goldKey, BUILD } from '../../game/js/models.js';
 import { copyOf } from './build.js';
 import { OUTFITS } from './config.js';
 import { PEOPLE2, SMALL } from './creatures.js';
@@ -11,6 +11,7 @@ import { PEOPLE2, SMALL } from './creatures.js';
 // Little shapes need fewer sides: nobody can see the difference, and the tablet has less to draw.
 export function add(g, kind, size, color, pos, o) {
   const q = [...size], r = size[0]; if (kind === 'sph') q[1] = r < 0.06 ? 7 : r < 0.12 ? 10 : 16; if (kind === 'cyl') q[3] = r < 0.1 ? 8 : size[3] || 16; if (kind === 'cone') q[2] = Math.min(size[2] || 14, r < 0.1 ? 7 : 16);
+  if (detail.k > 1.4) { if (kind === 'sph') q[1] = r < 0.06 ? 12 : 18; if (kind === 'cyl') q[3] = Math.max(q[3], 14); if (kind === 'cone' && (size[2] || 14) > 6) q[2] = 16; }
   if (kind === 'box' && Math.min(q[0], q[1], q[2]) < 0.08) return shape(g, 'raw', q.slice(0, 3), color, pos, o);
   return shape(g, kind, q, color, pos, o);
 }
@@ -37,14 +38,17 @@ export function santaHat(p, y, s = 1, color = RED) {
   add(p.hat, 'tor', [0.26 * s, 0.07 * s], WHITE, [0, 0, 0], { rot: [Math.PI / 2, 0, 0] });
   add(p.hat, 'cone', [0.27 * s, 0.36 * s, 16], color, [0, 0.17 * s, 0]); add(p.hat, 'cone', [0.13 * s, 0.3 * s, 12], color, [0.1 * s, 0.34 * s, 0], { rot: [0, 0, -1.1] }); add(p.hat, 'sph', [0.09 * s, 12], WHITE, [0.25 * s, 0.36 * s, 0]);
 }
-export function legs(p, { gap = 0.13, y = 0.32, trouser = GREEN, boot = BROWN, big = 1, curl = 0 }) {
+const finer = name => (detail.k > 1 ? detail.parts?.[name] : null);                       // High res has better arms, legs and faces: see finemen.js
+export function legs(p, o) { (finer('legs') || plainLegs)(p, o); }
+function plainLegs(p, { gap = 0.13, y = 0.32, trouser = GREEN, boot = BROWN, big = 1, curl = 0 }) {
   for (const s of SIDES) {
     const leg = pivot(p.body, s * gap, y, 0); p[s < 0 ? 'legL' : 'legR'] = leg;
     add(leg, 'cyl', [0.08 * big, 0.09 * big, y * 0.6, 12], trouser, [0, -y * 0.3, 0]); add(leg, 'box', [0.2 * big, 0.15 * big, 0.3 * big, 0.06 * big], boot, [0, -y + 0.075 * big, 0.04 * big]);
     if (curl) { add(leg, 'sph', [0.055 * big, 10], boot, [0, -y + 0.13 * big, 0.2 * big]); add(leg, 'sph', [0.04 * big, 8], GOLD, [0, -y + 0.2 * big, 0.23 * big]); }
   }
 }
-export function arms(p, { x = 0.27, y = 0.68, sleeve = GREEN, cuff = WHITE, hand = SKIN, big = 1, long = 0.18 }) {
+export function arms(p, o) { (finer('arms') || plainArms)(p, o); }
+function plainArms(p, { x = 0.27, y = 0.68, sleeve = GREEN, cuff = WHITE, hand = SKIN, big = 1, long = 0.18 }) {
   for (const s of SIDES) {
     const arm = pivot(p.body, s * x, y, 0); p[s < 0 ? 'armR' : 'armL'] = arm;     // facing you, a right hand is on the left
     add(arm, 'cap', [0.08 * big, long * big], sleeve, [s * 0.02, -0.12 * big, 0]); add(arm, 'tor', [0.075 * big, 0.035 * big], cuff, [s * 0.02, -(0.14 + long * 0.55) * big, 0], { rot: [Math.PI / 2, 0, 0] }); add(arm, 'sph', [0.085 * big, 12], hand, [s * 0.02, -(0.2 + long * 0.6) * big, 0]);
@@ -107,8 +111,10 @@ function hero(color, wear) {
   p.cape = pivot(p.body, 0, 0.7, -0.14); add(p.cape, 'box', [0.44, 0.44, 0.05, 0.02], color, [0, -0.2, -0.13], { rot: [0.3, 0, 0] });
   add(p.body, 'tor', [0.17, 0.075], color, [0, 0.72, 0.01], { rot: [Math.PI / 2, 0, 0] }); add(p.body, 'box', [0.1, 0.24, 0.06, 0.02], color, [0.11, 0.6, 0.22], { rot: [-0.2, 0, 0.15] });
   p.head = pivot(p.body, 0, 1.02, 0.02);
+  const child = finer('child'); if (child) child(p.head, SKIN, color); else {
   add(p.head, 'sph', [0.33, 22], SKIN, [0, 0, 0], { scale: [1, 0.94, 0.95] }); face(p.head, 0.295, { y: -0.01, gap: 0.125, r: 0.075 }); add(p.head, 'sph', [0.04, 10], 0xffb08a, [0, -0.06, 0.33]);
   for (const s of SIDES) add(p.head, 'cone', [0.085, 0.3, 10], SKIN, [s * 0.4, 0, 0], { rot: [0, 0, -s * 1.3], scale: [1, 1, 0.55] });
+  }
   if (!['master', 'guardian', 'toy', 'pirate', 'mushroom', 'santa', 'robot'].includes(outfit)) add(p.head, 'dome', [0.375, 1.75], hood, [0, 0.03, -0.035], { rot: [-0.45, 0, 0] });
 
   if (mix) mix.forEach(o => element(o, p, BLUE)); else if (element(outfit, p)) ; else if (outfit === 'plain') {
@@ -328,7 +334,7 @@ const PEOPLE = {
   megaElf: () => sized(toyElf('mega', true), 2.3), smallSanta, snowman: () => sized(snowman('big', true), 2.1), reindeer, masterSanta, realSanta, mask: maskBoss,
   krampus: () => BUILD.krampus(),         // Krampus is borrowed from the other game
 };
-export const person = type => copyOf(type, DRESSED[type] ? () => { const [color, outfit, size = 1] = DRESSED[type]; return sized(hero(color, outfit), size); } : PEOPLE[type] || PEOPLE2[type]);
+export const person = type => copyOf(type, detail.k > 1 && detail.men?.[type] ? detail.men[type] : DRESSED[type] ? () => { const [color, outfit, size = 1] = DRESSED[type]; return sized(hero(color, outfit), size); } : PEOPLE[type] || PEOPLE2[type]);
 
 // ----------------------------------------------------------- small things ---
 const lying = g => { const o = new T.Group(); g.rotation.x = Math.PI / 2; o.add(g); return o; };

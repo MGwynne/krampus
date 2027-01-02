@@ -5,6 +5,7 @@
 // ---------------------------------------------------------------------------
 import * as T from '../../game/lib/three.module.js';
 import { FX } from '../../game/js/fx.js';
+import { detail, spotOf } from '../../game/js/models.js';
 
 export const SOLID = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
 export const GLOW = new T.MeshBasicMaterial({ vertexColors: true }); GLOW.userData.shared = true;
@@ -32,17 +33,20 @@ const veil = (opacity, glow) => {
 };
 export const VEIL = { faded: veil(0.2, 0.5), solid: veil(0.82, 0.42), elf: veil(0.62, 0.35) };
 
+let soft = false, hard = null;                                                           // a person or an animal? High res (fine.js) gives them clothes of felt
 function join(list, material) {
-  const parts = list.map(([mesh, m]) => ({ g: (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()).applyMatrix4(m), c: mesh.material.color }));
-  const total = parts.reduce((n, q) => n + q.g.attributes.position.count, 0), pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 3);
-  let at = 0;
-  for (const { g, c } of parts) {
+  const shared = detail.k > 1, parts = list.map(([mesh, m]) => ({ g: (mesh.geometry.index && !shared ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()).applyMatrix4(m), c: mesh.material.color, own: mesh.geometry.attributes.color, soft: mesh.geometry.userData.soft }));
+  const total = parts.reduce((n, q) => n + q.g.attributes.position.count, 0), pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 3), felt = soft && new Uint8Array(total).fill(255);
+  const index = []; let at = 0;
+  for (const { g, c, own, soft: s } of parts) {
     pos.set(g.attributes.position.array, at * 3); nor.set(g.attributes.normal.array, at * 3);
-    for (let i = 0, n = g.attributes.position.count; i < n; i++) col.set([c.r, c.g, c.b], (at + i) * 3);
+    for (let i = 0, n = g.attributes.position.count; i < n; i++) col.set([c.r, c.g, c.b], (at + i) * 3); if (own) col.set(g.attributes.color.array, at * 3); if (felt && s !== undefined) felt.fill(s * 255, at, at + g.attributes.position.count);      // the clay of High res (clay.js) brings its own colours
+    if (shared) { const n = g.attributes.position.count; if (g.index) for (let i = 0; i < g.index.count; i++) index.push(at + g.index.getX(i)); else for (let i = 0; i < n; i++) index.push(at + i); }      // in High res the triangles share their corners, which saves memory
     at += g.attributes.position.count; g.dispose();
   }
-  const geo = new T.BufferGeometry();
+  const geo = new T.BufferGeometry(); if (shared) geo.setIndex(index);
   geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); geo.setAttribute('color', new T.BufferAttribute(col, 3));
+  if (soft) geo.setAttribute('soft', new T.BufferAttribute(felt, 1, true)); if (material === GLOW) geo.userData.spots = list.map(([mesh, m]) => spotOf(mesh, m));
   const mesh = new T.Mesh(geo, material); mesh.castShadow = material === SOLID; mesh.receiveShadow = material === SOLID;
   return mesh;
 }
@@ -58,15 +62,16 @@ export function melt(root, keep = []) {
   };
   visit(root, root, new T.Matrix4());
   for (const k of kept) for (const c of [...k.children]) if (!kept.has(c)) k.remove(c);
-  for (const [k, pile] of piles) for (const [mat, list] of pile) k.add(join(list, mat));
+  for (const [k, pile] of piles) for (const [mat, list] of pile) { const was = soft; if (k === hard) soft = false; k.add(join(list, mat)); soft = was; }
   return root;
 }
 // Build a character once, then hand out copies that share its shapes.
 const models = new Map();
 export function copyOf(key, make) {
+  if (detail.k > 1) key += `|${detail.k}`;
   // Workshop designs change all the time, so only the newest are kept. (One still in use simply gets sent to the screen again.)
   if (key.startsWith('my-') && models.has(key)) { const m = models.get(key); models.delete(key); models.set(key, m); } else if (key.startsWith('my-')) { const old = [...models.keys()].filter(k => k.startsWith('my-')); if (old.length >= 60) { models.get(old[0]).root.traverse(o => o.geometry?.dispose()); models.delete(old[0]); } }
-  if (!models.has(key)) { const { root, p } = make(); melt(root, Object.values(p).flat()); models.set(key, { root, p }); }
+  if (!models.has(key)) { const { root, p } = make(); soft = !/^(thing-|chest|drum|candle|robotElf|sockBot|loader|popup|cursor|invader|snake|foreman|washer|santa2|kingPixel|gameOver)/.test(key); hard = p.sword; try { melt(root, Object.values(p).flat()); } finally { soft = false; hard = null; } models.set(key, { root, p }); }
   const { root, p } = models.get(key), from = [], to = [], copy = root.clone(true);
   root.traverse(o => from.push(o)); copy.traverse(o => to.push(o));
   const same = v => Array.isArray(v) ? v.map(same) : to[from.indexOf(v)];

@@ -11,7 +11,14 @@ Open `/pip-and-pom/` and choose 1 or 2 players. The two choices have separate sa
 
 In a VR headset (Meta Quest and others), open the page in the headset's browser and press "🥽 Play in VR" on the title page. It is for one player,
 and uses the 1 player saved game. You are the elf; in the films you stand where the camera is; and the games that are only played from above (the castle,
-Baddie Mode, the ring) become a dolls' house on a table. The Workshop, My progress and Hacker Elves stay on the normal page.
+Baddie Mode, the ring) become a dolls' house on a table. The Workshop and My progress stay on the normal page.
+In the mini games you point with your right hand: the sleigh flies there, the catapult aims there, and in Krampus's Castle you pull the trigger on a
+golden ring to put a baddie on it. Hacker Elves works too. Before every mini game, and when you pause, a board says which button does what.
+
+**✨ High res** (title page, pause page, or the ✨ button) gives the game soft cloth, real snow, shiny gold, coloured light, and characters with proper faces,
+hands, knees and hooves. You see it through the elf's eyes, in VR, in the films and in the mini games. The view from above stays as it is.
+It is about 28 KB, and is only downloaded when somebody presses the button, because nothing is a picture or a model file: it is all worked out on your device.
+`fine.js` has the surfaces and the light, `clay.js` turns soft lumps into a smooth skin, and `finemen.js` has the characters. `tests/pippom-fine.test.mjs` tests it.
 
 | Left hand | | Right hand | |
 |---|---|---|---|
