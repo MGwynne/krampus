@@ -12,6 +12,7 @@ Open `/pip-and-pom/` and choose 1 or 2 players. The two choices have separate sa
 In a VR headset (Meta Quest and others), open the page in the headset's browser and press "🥽 Play in VR" on the title page. It is for one player,
 and uses the 1 player saved game. You are the elf; in the films you stand where the camera is; and the games that are only played from above (the castle,
 Baddie Mode, the ring) become a dolls' house on a table. The Workshop and My progress stay on the normal page.
+Your own levels and Robot Wars work in VR too: start them on the normal page, pause, and press "🥽 Back into VR". Two robots fight while you stand at the ropes.
 In the mini games you point with your right hand: the sleigh flies there, the catapult aims there, and in Krampus's Castle you pull the trigger on a
 golden ring to put a baddie on it. Hacker Elves works too. Before every mini game, and when you pause, a board says which button does what.
 

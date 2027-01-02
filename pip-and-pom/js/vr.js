@@ -54,7 +54,7 @@ export class VR extends Headset {
     // on the floor, to the next thing to do
   }
   enter() {
-    const { game: g } = this, h = g.input.of(0); this.entered = true; g.input.letGo(); if (g.count === 2) { g.saveNow(); g.setCount(1); g.lent = true; put('pip-and-pom-players', '2'); }
+    const { game: g } = this, h = g.input.of(0); this.entered = true; g.input.letGo(); if (g.count === 2) { g.saveNow(); g.setCount(1, g.mine && g.state !== 'title' ? () => g.again() : undefined); g.lent = true; put('pip-and-pom-players', '2'); }
     h.go = turn => (this.player || this.view === 'above' ? this.walk?.map(n => n * turn) || null : null); g.input.name = (i, a) => NAMES[a] || '–'; const fade = g.whiteOut; g.whiteOut = () => { this.white = 1; fade.call(g); };
   }
   exit() {
@@ -102,6 +102,7 @@ export class VR extends Headset {
 
   // ------------------------------------------------------------- drawing ---
   paint(dt) {
+    if (this.game.open === 'workshop') { this.leave(); return; }          // the Workshop is a page: back to the headset's browser
     const { game: g, view } = this, p = this.me, { hud } = g, play = view === 'first' || view === 'above', E = g.eyes[0]; g.applyView(); tickMusic(); if (play) hud.update(dt); const m = this.menuNow(), menu = !!m;
     const first = view === 'first'; this.grip(E, first && !p.down); this.chart.mesh.visible = first && !menu; if (first && this.n++ % 3 === 0) { g.drawChart(0); this.chart.map.needsUpdate = true; }
     this.stats.mesh.visible = play && !menu; if (this.stats.mesh.visible) this.drawStats(p); this.news1(view, p); this.drawMenu(m); this.drawHint(play && g.state === 'playing' && !menu ? this.hintNow(p) : null); this.drawTexts(play ? g.fx.texts : [], first ? p : null); this.drawArrow(first && g.state === 'playing' && !menu && !p.down ? g.goalOf[0] : null, p);
@@ -126,7 +127,8 @@ export class VR extends Headset {
   news1(view, p) {
     const { game: g } = this, { hud } = g, b = g.boss, film = view === 'film', { mesh } = this.news; mesh.position.y = film ? -0.5 : 0.3; mesh.rotation.x = film ? -0.3 : 0.2; mesh.scale.setScalar(film ? 1.35 : 1); if (busy()) { this.drawNews({ toast: '🎁 Unwrapping...' }); return; }
     if (film) { const ride = g.extra?.ride && $('ride').children.length ? [...$('ride').children].map(e => e.textContent.trim()) : null; this.drawNews(ride ? { toast: ride.at(-1) || ride[0], foot: ride.at(-1) ? ride.slice(0, -1).join('   ') : ride[1] || '' } : { toast: $('film-text').textContent.trim(), foot: 'Y: pause, or skip' }); return; }
-    const play = view !== 'title', q = hud.halves[0], sorry = !$('sorry').classList.contains('hidden'); this.drawNews({ boss: play && b && !['sleep', 'dying'].includes(b.state) ? { name: b.name, hp: Math.max(0, b.hp) / b.maxHp, parts: b.cfg.phases || 1 } : null, big: play && hud.bannerBox.classList.contains('on') ? [...hud.bannerBox.children].map(read) : null, toast: sorry ? read($('sorry')) : !play ? '' : p.down ? (p.napping ? 'Getting up...' : 'Oof!') : q.toast.classList.contains('on') ? read(q.toast) : '' });
+    const play = view !== 'title', q = hud.halves[0], sorry = !$('sorry').classList.contains('hidden'); const E = play && !b && g.extra?.blue ? g.extra : null, part = e => `${e.name} ${Math.ceil(E.share(e) * 100)}%`;      // E: Robot Wars
+    this.drawNews({ boss: E ? (E.red ? { name: `${part(E.red)}  –  ${part(E.blue)}`, hp: E.share(E.red) / Math.max(0.01, E.share(E.red) + E.share(E.blue)), parts: 1 } : { name: E.blue.name, hp: E.share(E.blue), parts: 1 }) : play && b && !['sleep', 'dying'].includes(b.state) ? { name: b.name, hp: Math.max(0, b.hp) / b.maxHp, parts: b.cfg.phases || 1 } : null, big: play && hud.bannerBox.classList.contains('on') ? [...hud.bannerBox.children].map(read) : null, toast: sorry ? read($('sorry')) : !play ? '' : p.down ? (p.napping ? 'Getting up...' : 'Oof!') : q.toast.classList.contains('on') ? read(q.toast) : '' });
   }
   // Whatever the page asks: a screen (the title, pause, are you sure?), or the cards of a level up, the wardrobe and so on.
   menuNow() {
@@ -138,7 +140,7 @@ export class VR extends Headset {
       return { id: 'cards', at, cards: true, list, heads: [...q.querySelectorAll('h2')].map(read), texts: [...q.querySelectorAll('p:not(.how),.why')].map(read).filter(Boolean), help: cards.slow ? ['Pull the trigger once to hear it, and again to choose it.'] : [] };
     }
     const all = [...$(g.open).querySelectorAll('h1,h2,p:not(.tip),button')].filter(e => e.offsetParent && !e.closest('.keylist,.rebind') && !e.matches(PAGE) && e.textContent.trim()), list = all.filter(e => e.tagName === 'BUTTON').map(e => { const small = e.querySelector('small')?.textContent.trim() || '', name = [...e.childNodes].filter(n => n.nodeName !== 'SMALL').map(n => n.textContent.trim()).filter(Boolean).join(' '); return { e, small, name: e.title ? `${name}. ${e.title}` : name, off: e.disabled || e.classList.contains('locked'), on: e.classList.contains('chosen') || e.classList.contains('on'), main: e.classList.contains('go'), go: () => e.click() }; });
-    const help = g.open === 'ready' || (g.open === 'pause' && g.extra) ? [...(HOW[g.extra?.id] || []), 'Y: pause'] : ['title', 'pause'].includes(g.open) ? [...HELP, ...(g.open === 'title' ? ['The Workshop and My progress are on the normal page.'] : [])] : []; if (['title', 'pause', 'fallen', 'victory'].includes(g.open)) list.push({ leave: true, name: '🥽 Leave VR', small: '', go: () => this.leave() });
+    const help = g.open === 'ready' || (g.open === 'pause' && g.extra) ? [...(HOW[g.extra?.id] || []), 'Y: pause'] : ['title', 'pause'].includes(g.open) ? [...HELP, ...(g.open === 'title' ? ['The Workshop and My progress are on the normal page.', 'Your own level: start it there, pause, and press 🥽.'] : [])] : []; if (['title', 'pause', 'fallen', 'victory'].includes(g.open)) list.push({ leave: true, name: '🥽 Leave VR', small: '', go: () => this.leave() });
     return { id: g.open, at, list, help, heads: all.filter(e => /^H/.test(e.tagName)).map(e => e.textContent.replace(/\s+/g, ' ').trim()), texts: all.filter(e => e.tagName === 'P' && !e.querySelector('button')).map(read) };
   }
 }
