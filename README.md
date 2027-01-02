@@ -96,6 +96,13 @@ people and lessons in `numbers.js`.
 roulette, all properly random. The coins are chocolate and have nothing to do with the rest of the game. "What are my chances?" helps you count, and "100 quick
 turns" shows why the house always wins in the end.
 
+**Santa's battle** (`santawar.js`, for whoever has Santa's castle; also on the map table in the throne room): a real-time strategy game on a big snowy land, new every time.
+You start at your castle and do not know where the fake Santa's is. Walk there, or send the robin, and the map fills in. Drag to look about, pinch or use the wheel to zoom, tap to walk.
+Build on the gold rings, let your helpers fetch candy and wood (the big crystals and trees further away give three times as much), and train an army:
+guards beat reindeer, reindeer beat throwers, throwers beat guards, robots smash buildings, tanks hit many at once, and sleighs fly over the woods. Barracks or Snow School, then Stable, Toy Factory (tanks with a star), and Sleigh Port.
+Snow Towers and Candy Cannons go on the square guard posts. Three orders: guard home, follow me, attack. Three battles; with two players Mrs Claus comes too.
+The rules are in `war.js` and the land in `warland.js`; they need no graphics, so the tests can let two computers play.
+
 **The rocket builder** (`rocket.js`, open after your first win): choose who flies, a nose, a slim or a fat body, fins, one to five engines on each stage, up to three stages,
 boosters and the paint. The way it flies is in `flight.js` and is close to the real thing: push against weight, the rocket equation, wind in front of or behind the weight, and
 7.8 km a second sideways for an orbit. During a flight the 📊 button (or USE) brings up live numbers, fuel, a dial and three graphs (`dials.js`), in a headset too. After every

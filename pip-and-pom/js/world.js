@@ -31,7 +31,7 @@ const mix = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74
 export class World {
   constructor(def, seed) {
     const [W, H] = this.size = def.size || ROOM; this.def = def; this.theme = THEMES[def.theme]; this.group = new T.Group(); this.time = 0;
-    this.rooms = {}; this.doors = []; this.bumpers = []; this.patches = [];
+    this.rooms = {}; this.doors = []; this.bumpers = []; this.patches = []; if (def.land) { def.land(this); return; }          // a big place outside, without rooms (warland.js)
     const list = Object.entries(def.rooms); this.cols = Math.max(...list.map(([, r]) => r.at[0])) * (W + 1) + W + 2; this.rows = Math.max(...list.map(([, r]) => r.at[1])) * (H + 1) + H + 2;
     this.grid = Array.from({ length: this.rows }, () => Array(this.cols).fill(WALL)); this.iceTiles = new Set(); this.belts = new Map();
     list.forEach(([id, r], i) => this.buildRoom(id, r, seed + i));
@@ -181,7 +181,7 @@ export class World {
   }
   buildTall() {                                     // only once for each floor
     this.tall = true;
-    const [W, H] = this.size; this.sky = sky(this.theme.bg, !!this.theme.dark); this.group.add(this.sky); this.hard = this.snow.material; this.soft = softFlakes(this.hard);
+    const [W, H] = this.size; this.sky = sky(this.theme.bg, !!this.theme.dark); this.group.add(this.sky); this.hard = this.snow.material; this.soft = softFlakes(this.hard); if (this.def.land) return;
     for (const r of Object.values(this.rooms)) {
       const t = r.theme, roof = ROOFS[t.wall[0]] || 0, wall = t.dark ? barkOf(t) : wallMaterial(WALLS.get(t) || WALLS.set(t, { wall: [t.wall[0], t.wall[1], t.wall[0]], paint: ['planks'].includes(t.paint) || t === THEMES.forest ? 'wood' : 'stone' }).get(t));
       r.tall = tallRoom({ W, H, doors: Object.keys(r.doors).join(''), wall, trim: t.cap, high: t.dark ? 3.3 : roof ? 4 : 2.6, roof, deep: 0.5, inset: 0.108, lights: t.bulbs || [0xff4b5c, 0xffd23c, 0x4be07a, 0x4da6ff], art: (g, i) => (i % 2 ? goldStar(g) : wreath(g)), dark: t.dark && ((g, side, L, door, high) => climbing(g, t, L, door, high, r.x0 + r.z0 * 3 + side.charCodeAt(0))) }); r.tall.position.set(r.x, 0, r.z); this.group.add(r.tall);
