@@ -261,7 +261,7 @@ export const BOSSES = {
   baronPudding: { name: 'Baron von Pudding', hp: 1250, xp: 430, radius: 1.1, speed: 1.8, damage: 15, phases: 3, change: ['Somebody lit the pudding!', 'Blue flames! Keep away from the fire!'], change2: ['The Baron wants seconds!', 'And thirds. And custard.'], colors: [0x4a2418, 0xffffff, 0x2f8bff] },
   goblinKing: { name: 'The Goblin King', hp: 660, xp: 220, radius: 0.95, speed: 2, damage: 13, colors: [0x6fbf3f, 0xffc93c] },
   megaMimic: { name: 'The Grand Mimic', hp: 780, xp: 260, radius: 1.1, speed: 1.9, damage: 14, colors: [0x9a6236, 0xffc93c] },
-  beholder: { name: 'The Beholder', hp: 900, xp: 310, radius: 1.05, speed: 1.7, damage: 14, colors: [0xe2273b, 0xffc93c] },
+  beholder: { name: 'The Eye Demon', hp: 900, xp: 310, radius: 1.05, speed: 1.7, damage: 14, colors: [0xe2273b, 0xffc93c] },
   archlich: { name: 'Vexamon the Lich', hp: 960, xp: 350, radius: 0.85, speed: 1.6, damage: 14, phases: 2, change: ['Vexamon has lost his place!', 'Now he has to start the book AGAIN.'], colors: [0xd8cfae, 0x6af0e0] },
   cinderclaw: { name: 'Cinderclaw the Red Dragon', hp: 1150, xp: 420, radius: 1.25, speed: 1.9, damage: 16, phases: 2, change: ['Cinderclaw takes a VERY deep breath!', 'Is it getting warm in here?'], colors: [0xc22a22, 0xffb040] },
   demogorgon: { name: 'The Demogorgon', hp: 1080, xp: 380, radius: 1.1, speed: 1.9, damage: 15, phases: 2, change: ['Demi and Gorgon stopped arguing!', 'Now they BOTH want to eat you.'], colors: [0x4a7a6a, 0xff5fa8] },

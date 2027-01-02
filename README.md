@@ -82,7 +82,7 @@ the characters and puzzles in `spain.js`.
 **And two more:** the big silver dish on floor 1 smells of gravy. Under it is the Christmas dinner: five floors of puddings, potatoes, pigs in
 blankets and sprouts (`dinner.js`). The first boss drops the Gravy Blaster, which really covers the baddies in gravy (`coat.js`) and slows them down.
 Brussel Muscle, on the fourth floor, has the Stinky Sprout Suit: everything you do is poison.
-The very big die on floor 5 goes to the dungeon: seven floors with goblins, mimics, The Beholder, a lich, a demogorgon, a red dragon, and
+The very big die on floor 5 goes to the dungeon: seven floors with goblins, mimics, The Eye Demon, a lich, a demogorgon, a red dragon, and
 Dungeon Master Santa (`dungeon.js`). A gnome lets you choose a class: fighter, wizard, cleric or rogue. Each has its own power, on USE
 (`classes.js`), and the suits are yours to keep. In the inns there are a shop, small quests, and people you can talk round by rolling a die that really
 rolls (`inn.js`, `die.js`). Both places open once Christmas has been saved.
