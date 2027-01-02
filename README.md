@@ -96,6 +96,11 @@ people and lessons in `numbers.js`.
 roulette, all properly random. The coins are chocolate and have nothing to do with the rest of the game. "What are my chances?" helps you count, and "100 quick
 turns" shows why the house always wins in the end.
 
+**The rocket builder** (`rocket.js`, open after your first win): choose who flies, a nose, a slim or a fat body, fins, one to five engines on each stage, up to three stages,
+boosters and the paint. The way it flies is in `flight.js` and is close to the real thing: push against weight, the rocket equation, wind in front of or behind the weight, and
+7.8 km a second sideways for an orbit. During a flight the 📊 button (or USE) brings up live numbers, fuel, a dial and three graphs (`dials.js`), in a headset too. After every
+flight it says what happened and asks a question. The clouds, space and an orbit each give you new parts. The last place is the Moon.
+
 **Ghost mode:** beat Master Santa once more after Krampus is beaten, and everybody comes back as a ghost. A button on the title page turns
 ghost mode on and off, and it uses the same saved game. A faded ghost cannot be hit with a sword, but magic, special items, bells, cocoa and
 the cat each do something else to it (`ghost.js`). The first four boss ghosts guard
@@ -254,6 +259,9 @@ These are built files, so they are not in git. Make them (after `npm install` in
 
 `cd tests && npm run lesson` builds every MakeCode program with the real compiler and plays them
 in the real simulator (needs internet).
+
+This is a family project, just for fun and for personal use: please do not copy it or pass it on. Any likeness to
+people, characters or brands is coincidental. See [LICENSE](LICENSE).
 
 Three.js (MIT) and the fonts Mountains of Christmas (Apache 2.0) and Fredoka (OFL) are included. Their
 licences are in `game/lib/` and `game/fonts/`.

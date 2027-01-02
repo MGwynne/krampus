@@ -23,6 +23,7 @@ export const GAMES = {
   tower: { icon: '🗼', name: 'Endless tower', text: 'How high can you climb?', step: 2 },
   mask: { icon: '🎭', name: 'The Mask', text: "Krampus's mask has woken up", step: 3 },
   hack: { icon: '💻', name: 'Hacker Elves', text: 'Mend the code, crack the combo!', step: 3 },
+  rocket: { icon: '🚀', name: 'Rocket builder', text: 'Build it, launch it, find out why it fell down', step: 1, late: true },
   casino: { icon: '🎰', name: 'The Lucky Snowflake', text: 'Cards and roulette, for chocolate', late: true, how: 'Find the casino. It is somewhere you can count on' },
   baddie: { icon: '😈', name: 'Baddie Mode', text: 'Be Krampus or Master Santa!', krampus: true },
   castle: { icon: '🏰', name: "Krampus's Castle", text: 'Place baddies, and stop the elves!', krampus: true },
@@ -40,7 +41,7 @@ export function loadProgress(saves) {
 export const keepProgress = game => { if (!game.sandbox) unsaved = !writeProgress(progress); };
 // How many times you have seen a film, so that the next time is a bit different.
 export const takeOf = (game, id, least = 0) => { const n = game.take ?? Math.max(least, progress.seen[id] || 0); progress.seen[id] = n + 1; keepProgress(game); return n; };
-export const isOpen = id => { const o = GAMES[id]; return o.late ? !!progress.found[id] : o.krampus ? progress.krampus : progress.steps >= o.step; };      // late: it came after the castle did, so nobody needs it for the 100%
+export const isOpen = id => { const o = GAMES[id]; return o.late && !o.step ? !!progress.found[id] : o.krampus ? progress.krampus : progress.steps >= o.step; };      // late: it came after the castle did, so nobody needs it for the 100%. Without a step, you have to find it somewhere
 // The Advent calendar (advent.js) is there in December, and the first one is in 2027. After the 24th you can still open what is left.
 export const calendar = (d = new Date()) => { const y = d.getFullYear(), on = d.getMonth() === 11 && y >= 2027; return { on, year: Math.max(2027, y), day: on ? Math.min(24, d.getDate()) : 0 }; };
 // The story is finished once more. Says what is new.
@@ -52,7 +53,7 @@ const how = o => (o.how ? o.how : o.krampus ? 'Beat Krampus, in the secret place
 export function showGames(game) {
   $('games-list').replaceChildren(...Object.entries(GAMES).map(([id, o]) => { const b = document.createElement('button'), ok = isOpen(id), best = record(id), big = id === 'house' && game.hundred; b.dataset.game = id; b.className = 'game' + (ok ? '' : ' locked'); for (const [tag, t] of [['span', ok ? big ? '🏰' : o.icon : '🔒'], ['b', ok ? big ? "Santa's castle" : o.name : '???'], ['small', ok ? big ? 'You found everything! Come in!' : best || o.text : how(o)]]) b.appendChild(Object.assign(document.createElement(tag), { textContent: t })); b.onclick = () => { if (!isOpen(id)) { sfx('no'); return; } sfx('menu'); game.startExtra(id); }; return b; }));
 }
-export function record(id) { const n = progress.best[id], w = progress.found.pillow; return id === 'brothers' && w ? `🧝 Elves ${w[0]} · 👹 Bosses ${w[1]}` : id === 'eve' && n ? `${n} quiet ${n === 1 ? 'night' : 'nights'}` : id === 'tower' && n ? `Your best: floor ${n}` : id === 'casino' && n ? `🪙 Your best: ${n} coins` : id === 'sleigh' && n ? `Your best: ${n} points` : id === 'castle' && n && n < 5 ? `Next: level ${n + 1} of 5` : progress.done[id] ? '🏆 You did it!' : ''; }
+export function record(id) { const n = progress.best[id], w = progress.found.pillow; return id === 'brothers' && w ? `🧝 Elves ${w[0]} · 👹 Bosses ${w[1]}` : id === 'eve' && n ? `${n} quiet ${n === 1 ? 'night' : 'nights'}` : id === 'tower' && n ? `Your best: floor ${n}` : id === 'rocket' && n ? `Your best: ${['', '🏠 over the roof', '☁️ the clouds', '✨ space', '🛰️ an orbit', '🌙 the Moon'][n] || n}` : id === 'casino' && n ? `🪙 Your best: ${n} coins` : id === 'sleigh' && n ? `Your best: ${n} points` : id === 'castle' && n && n < 5 ? `Next: level ${n + 1} of 5` : progress.done[id] ? '🏆 You did it!' : ''; }
 
 // ------------------------------------------------------ what they share ---
 export const plainRoom = (W, H, o, seed) => drawRoom(W, H, o, seed).map(r => [...r]);

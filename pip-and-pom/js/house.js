@@ -13,7 +13,7 @@ import { gallery } from './drawn.js';
 import { adventTree, newest } from './advent.js';
 import { sfx, music } from './audio.js';
 
-const SONGS = ['title', 'dungeon', 'boss', 'victory', 'dark', 'glitch', 'ghost', 'spain', 'dinner', 'dungeons', 'numbers', 'casino'], PRIZE = { duel: 'snowball', brothers: 'pillow', eve: 'nightcap', sleigh: 'bell', tower: 'arch', mask: 'mask', baddie: 'giant', sack: 'present', castle: 'bigball', hack: 'computer', casino: 'chipstack' };
+const SONGS = ['title', 'dungeon', 'boss', 'victory', 'dark', 'glitch', 'ghost', 'spain', 'dinner', 'dungeons', 'numbers', 'casino'], PRIZE = { duel: 'snowball', brothers: 'pillow', eve: 'nightcap', sleigh: 'bell', tower: 'arch', mask: 'mask', baddie: 'giant', sack: 'present', castle: 'bigball', hack: 'computer', casino: 'chipstack', rocket: 'rocket' };
 export class House extends Extra {
   wardrobe = true;
   start() {

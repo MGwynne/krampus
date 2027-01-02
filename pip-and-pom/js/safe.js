@@ -113,7 +113,7 @@ export function setState(game, s, c) {
   startOver(game.count, { floor: c.floor, best, won: c.wins > 0, round: c.wins === was.wins ? s?.round ?? c.wins : c.wins, ...Object.assign({}, ...AREAS.map(A => { const k = A.cheat[0], at = areaOf(c.floor) === A ? c.floor - A.from + 1 : 0; return { [A.best]: c[k] ? A.to - A.from : Math.max(0, at, was[k] ? 0 : s?.[A.best] || 0), [A.won]: !!c[k], [A.found]: !!c[k] || at > 0 || (!was[k] && !!s?.[A.found]) }; })), easiest: MODE_ORDER.indexOf(c.mode), stage: '', ...(s && c.floor === s.floor ? { stage: s.stage, over: s.over, twist: s.twist } : {}), owed: s?.owed, stats });          // cards you have not picked yet are still yours
   if (c.mode === 'extreme' && !game.canPlay('extreme')) game.beaten.push('hard'); game.setMode(c.mode); progress.steps = c.steps; progress.krampus = c.more; progress.ghost = !!c.ghost; progress.found.camera = !!c.camera; if (!c.ghost) { game.ghosts = false; put('pip-and-pom-ghost', ''); } if (c.all) {
     Object.assign(progress, { steps: STEPS, krampus: true, ghost: true }); Object.assign(progress.found, { floors: MAIN, ...Object.fromEntries(AREAS.map(A => [A.id, A.to - A.from])), outfits: [...COSTUMES], spells: Object.keys(SPELLS), weapons: [...WEAPON], friends: ['cat', 'snowman'] });
-    for (const id of Object.keys(GAMES)) { progress.done[id] = true; if (GAMES[id].late) progress.found[id] = true; } game.beaten = [...MODE_ORDER];
+    for (const id of Object.keys(GAMES)) { progress.done[id] = true; if (GAMES[id].late && !GAMES[id].step) progress.found[id] = true; } game.beaten = [...MODE_ORDER];
   }
   setProgress(progress, game.beaten);
 }
