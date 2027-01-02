@@ -7,7 +7,7 @@
 const PARTS = {
   live: ['coder', 'LiveCode'], shop: ['workshop', 'Workshop'], skit: ['skits', 'Skit'], ending: ['ending', 'Ending'],
   house: ['house', 'House'], duel: ['duel', 'Duel'], brothers: ['brothers', 'Brothers'], eve: ['eve', 'Eve'], sleigh: ['sleigh', 'Sleigh'], tower: ['tower', 'Tower'], mask: ['mask', 'Mask'], baddie: ['baddies', 'Baddies'], castle: ['castle', 'Castle'], catapult: ['catapult', 'Siege'], sack: ['sack', 'Sack'],
-  hack: ['hack', 'Hack'], dark: ['darkfilm', 'DarkFilm'], final: ['finalfilm', 'FinalFilm'], glitch: ['glitch', 'Glitch'], spain: ['spain', 'Spain'], dinner: ['dinner', 'Dinner'], dungeon: ['dungeon', 'Dungeon'], ghost: ['ghost', 'Ghost'], home: ['santahome', 'SantaHome'], photos: ['photos', 'Photos'], robots: ['robots', 'Robots'], control: ['control', 'Control'], advent: ['advent', 'Advent'],
+  hack: ['hack', 'Hack'], dark: ['darkfilm', 'DarkFilm'], final: ['finalfilm', 'FinalFilm'], glitch: ['glitch', 'Glitch'], spain: ['spain', 'Spain'], dinner: ['dinner', 'Dinner'], dungeon: ['dungeon', 'Dungeon'], casino: ['casino', 'CasinoGame'], maths: ['numbers', 'Numbers'], ghost: ['ghost', 'Ghost'], home: ['santahome', 'SantaHome'], photos: ['photos', 'Photos'], robots: ['robots', 'Robots'], control: ['control', 'Control'], advent: ['advent', 'Advent'],
 };
 const got = {}, box = () => document.getElementById('loading');
 export const ALL = Object.keys(PARTS), part = id => got[id], ready = ids => ids.every(id => got[id]);

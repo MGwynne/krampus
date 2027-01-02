@@ -85,6 +85,7 @@ const SOUNDS = {
   firework: () => { tone(500, 1500, 0.22, 0.04, 'sine'); noise(0.4, 0.13, 2400, 'bandpass', 0.22); },
   friend: () => notes([784, 988, 1319, 1568], 0.06, 0.22, 0.12, 'triangle'),
   dizzy: () => { for (let i = 0; i < 5; i++) tone(700 + (i % 2) * 260, 500 + (i % 2) * 260, 0.13, 0.08, 'sine', i * 0.1); },
+  tick: () => tone(1500, 900, 0.04, 0.16, 'square'),
   purr: () => { for (let i = 0; i < 14; i++) tone(i % 7 < 4 ? 62 : 54, 48, 0.05, 0.3, 'sawtooth', i * 0.07); },
   meow: () => { tone(520, 880, 0.12, 0.12, 'triangle'); tone(880, 480, 0.28, 0.12, 'triangle', 0.12); },
   chirp: () => { tone(900, 1500, 0.07, 0.12, 'triangle'); tone(1100, 1700, 0.08, 0.12, 'triangle', 0.1); },
@@ -150,6 +151,10 @@ const SONGS = {
   dinner:  { tune: parse('C5 E5:0.5 E5:0.5 G5 E5 F5 D5:0.5 D5:0.5 B4:2 C5 E5:0.5 E5:0.5 G5 A5 G5:0.5 F5:0.5 E5:0.5 D5:0.5 C5:2 A4 C5:0.5 C5:0.5 F5 A5 G5 E5:0.5 E5:0.5 C5:2 D5 D5:0.5 E5:0.5 F5 D5 G5:0.5 A5:0.5 G5:0.5 F5:0.5 D5 B4 C5 G4 E4 G4 C5:2 -:2'), bass: parse('C3 G3 C3 G3 D3 G3 G2 G3 C3 G3 E3 G3 G2 G3 C3 G3 F2 C3 F3 C3 C3 G3 E3 G3 D3 A3 D3 A3 G2 D3 G3 D3 C3 G3 C3 G3 C3:2 G2:2'), beat: 0.3, wave: 'triangle' },
   // Made up for the dungeon: a march for very brave people with very short legs
   dungeons: { tune: parse('D4:1.5 D4:0.5 F4 A4 G4:1.5 F4:0.5 E4:2 D4:1.5 D4:0.5 F4 A4 D5:3 C5 Bb4:1.5 A4:0.5 G4 Bb4 A4:1.5 G4:0.5 F4:2 E4:1.5 F4:0.5 G4 E4 A4:3 -:1 D5:1.5 C5:0.5 Bb4 D5 C5:1.5 Bb4:0.5 A4:2 G4:1.5 A4:0.5 Bb4 G4 A4:2 F4 E4 D4:1.5 D4:0.5 F4 A4 G4 E4 C#4 E4 D4:3 -:1'), bass: parse('D2 D3 A2 D3 C3 G2 C3 G2 D2 D3 A2 D3 Bb2 F2 Bb2 C3 G2 D3 G2 D3 F2 C3 F2 C3 C3 G2 C3 G2 A2 E3 A2 C#3'), beat: 0.36, wave: 'triangle' },
+  // Made up for the Number Kingdom: it counts up, and then it counts down again
+  numbers: { tune: parse('C4:0.5 D4:0.5 E4:0.5 F4:0.5 G4 C5 B4:0.5 A4:0.5 G4:0.5 F4:0.5 E4:2 D4:0.5 E4:0.5 F4:0.5 G4:0.5 A4 D5 C5:0.5 B4:0.5 A4:0.5 B4:0.5 G4:2 E4:0.5 F4:0.5 G4:0.5 A4:0.5 B4 E5 D5:0.5 C5:0.5 B4:0.5 A4:0.5 G4:2 F4 A4 G4:0.5 F4:0.5 E4:0.5 D4:0.5 C4 G4 C4 -'), bass: parse('C3 G3 C3 G3 C3 G3 C3 E3 D3 A3 D3 A3 G2 D3 G2 B2 E3 B3 E3 B3 C3 G3 E3 C3 F3 C3 G3 G2 C3 G2 C3 G2'), beat: 0.34, wave: 'triangle' },
+  // And for the casino: somebody in the corner has a piano, and plenty of time
+  casino: { tune: parse('E5:0.75 D5:0.25 C5 A4 C5 G4:0.75 A4:0.25 C5 E5:2 D5:0.75 C5:0.25 A4 C5 D5 G#4:0.75 A4:0.25 C5 D5:2 E5:0.75 F5:0.25 F#5 G5 E5 C5:0.75 A4:0.25 G4 C5:2 A4:0.75 C5:0.25 D5 E5 D5 C5:0.75 A4:0.25 C5 -:2'), bass: parse('C3 E3 G3 A3 Bb3 A3 G3 E3 D3 F#3 A3 C4 G2 B2 D3 F3 C3 E3 G3 A3 F3 A3 G3 E3 D3 F3 G3 B3 C3 G2 C3 G2'), beat: 0.36, wave: 'triangle' },
   // Jingle Bells, but somebody has dropped it
   glitch:  { tune: parse(JINGLE.replace(/B4/g, 'Bb4').replace(/E5/g, 'Eb5').replace(/A4/g, 'G#4')), bass: parse('G2:0.5 G3:0.5 G2:0.5 G3:0.5 G2:0.5 G3:0.5 F2:0.5 F3:0.5 Eb2:0.5 Eb3:0.5 Eb2:0.5 Eb3:0.5 D2:0.5 D3:0.5 D2:0.5 F#3:0.5'), beat: 0.24, wave: 'square' },
   // The Carol of the Bells, by candlelight

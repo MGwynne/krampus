@@ -23,7 +23,7 @@ export const newRun = () => 'r' + Date.now().toString(36) + Math.floor(Math.rand
 // --------------------------------------------------------------- rewards ---
 // What a milestone is worth, for every elf who was there. It is looked up each time, so a reward that is added later is given to
 // everybody who has already done it.
-export const REWARDS = { krampus: ['outfit:krampus'], glitch: ['outfit:glitch'], spain: ['outfit:sombrero'], dinner: ['outfit:pudding'], dungeon: ['outfit:master20'], ghostsanta: ['outfit:ghost'], sack: ['outfit:santa'], legend: ['outfit:gold'] };
+export const REWARDS = { krampus: ['outfit:krampus'], glitch: ['outfit:glitch'], spain: ['outfit:sombrero'], dinner: ['outfit:pudding'], dungeon: ['outfit:master20'], maths: ['outfit:infinity'], ghostsanta: ['outfit:ghost'], sack: ['outfit:santa'], legend: ['outfit:gold'] };
 const PROOF = Object.fromEntries(AREAS.map(A => [A.won, A.done]));                     // what a saved game says, and the milestone it proves
 const LISTS = { outfit: 'outfits', spell: 'spells', weapon: 'weapons' }, SETS = Object.values(LISTS), CARRY = ['sword', ...ARMS], KNOWN = { outfits: id => !!OUTFITS[id], spells: id => !!SPELLS[id], weapons: id => CARRY.includes(id) };
 // The one and only way to give somebody something to keep. True if it is new.

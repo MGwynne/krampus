@@ -119,6 +119,10 @@ export const OUTFITS = {
   cleric: { name: 'Cleric', text: 'Hearts help you more. Press USE for a healing circle, for your friend too!', icon: '✨', sword: 1.1, heal: 1.4, use: 'bless', wait: 12, range: 3.4, amount: 30 },
   rogue: { name: 'Rogue', text: 'Fast! Press USE to vanish. Your next hit is a sneaky one: three times as hard!', icon: '🗡️', speed: 1.15, use: 'vanish', wait: 8, time: 3, damage: 3 },
   master20: { name: "Dungeon Master's Cloak", text: 'Press USE to roll the big die. Something happens. A 20 is VERY good!', icon: '🎲', sword: 1.4, power: 1.2, use: 'roll', wait: 7 },
+  // Only in the Number Kingdom, behind the blackboard
+  double: { name: 'Times Two Suit', text: 'Every 3rd swing counts TWICE. That is multiplying!', icon: '✖️', sword: 1.15, every: 3, times: 2 },
+  roller: { name: 'High Roller', text: 'Each swing rolls a die. A 6 hits three times as hard, and a 1 only half. Is that a good deal?', icon: '🎰', sword: 1.15, low: 0.5, high: 3 },
+  infinity: { name: 'Infinity Suit', text: 'Every 3rd swing echoes: a half more, then a quarter, then an eighth... It never quite stops', icon: '♾️', sword: 1.4, every: 3, range: 2.3, echoes: 5 },
   // Mixed out of two other suits, in the washing tub in Santa's castle (tub.js). They are extra: they are not in the % of what you found
   firenado: { name: 'Fire Tornado', text: 'Baddies fly up AND catch fire. Every 5th hit sends out a whirl of flames', icon: '🌋', mix: ['flame', 'tornado'], sword: 1.25, speed: 1.12, every: 5 },
   snowstorm: { name: 'Snowstorm', text: 'Lightning jumps from baddie to baddie, and freezes them', icon: '🌩️', mix: ['blizzard', 'storm'], sword: 1.25, speed: 1.08 },
@@ -133,7 +137,7 @@ export const DARK_ORDER = ['lantern', 'mushroom', 'bramble', 'moth', 'owl', 'kra
 export const GLITCH_ORDER = ['robot', 'sock', 'jet', 'arcade', 'glitch'];
 export const GHOST_ORDER = ['flame', 'blizzard', 'tornado', 'storm', 'ghost']; // from the ghosts of the bosses, in ghost mode
 export const SPAIN_ORDER = ['king', 'sombrero'];                                                 // only in the Spanish world
-export const DINNER_ORDER = ['chef', 'blanket', 'stinky', 'pudding'], DUNGEON_ORDER = ['fighter', 'wizard', 'cleric', 'rogue', 'master20'], CLASSES = DUNGEON_ORDER.slice(0, 4);      // at the Christmas dinner, and in the dungeon
+export const DINNER_ORDER = ['chef', 'blanket', 'stinky', 'pudding'], DUNGEON_ORDER = ['fighter', 'wizard', 'cleric', 'rogue', 'master20'], CLASSES = DUNGEON_ORDER.slice(0, 4), MATHS_ORDER = ['double', 'roller', 'infinity'];      // at the Christmas dinner, in the dungeon, and in the Number Kingdom
 export const MIX_ORDER = Object.keys(OUTFITS).filter(id => OUTFITS[id].mix), COSTUMES = Object.keys(OUTFITS).filter(id => id !== 'plain' && !OUTFITS[id].mix && !OUTFITS[id].bonus);      // COSTUMES = all the ones you can find
 export const BONUS_ORDER = Object.keys(OUTFITS).filter(id => OUTFITS[id].bonus);
 export const GAME_ORDER = ['santa'];                                                           // won in the extra games
@@ -214,6 +218,20 @@ export const MINIONS = {
   soulgem: { family: 'gem', brain: 'swing', hp: 55, damage: 0, speed: 0, windup: 1, rest: 1, xp: 0, radius: 0.4, colors: [0x6af0e0, 0xffffff] },
   diceling: { family: 'dice', brain: 'roll', hp: 84, damage: 12, speed: 2.3, windup: 0.85, rest: 1.4, xp: 28, radius: 0.42, leap: 6, colors: [0xe2273b, 0xffffff] },
   figurine: { family: 'figurine', brain: 'swing', hp: 90, damage: 13, speed: 2.2, windup: 0.75, rest: 1.1, xp: 28, radius: 0.42, blocks: 0.3, colors: [0xb9c4d6, 0xffc93c] },
+  // the Number Kingdom. Their looks are in numbers.js.
+  plus: { family: 'sign', brain: 'pounce', hp: 54, damage: 9, speed: 2.4, windup: 0.8, rest: 1.3, xp: 20, radius: 0.42, blast: 1.05, leap: 3.5, colors: [0xe2273b, 0xffffff] },
+  minus: { family: 'minus', brain: 'shoot', hp: 52, damage: 9, speed: 2.1, windup: 0.8, rest: 1.9, xp: 20, radius: 0.42, what: 'minusShot', shotSpeed: 6, floats: true, colors: [0x2f8bff, 0xffffff] },
+  multiply: { family: 'sign', brain: 'swing', hp: 66, damage: 10, speed: 2.1, windup: 0.8, rest: 1.2, xp: 21, radius: 0.42, splits: 'timeslet', colors: [0x9a5fe0, 0xffffff] },
+  timeslet: { family: 'sign', brain: 'swing', hp: 20, damage: 6, speed: 2.8, windup: 0.6, rest: 1.1, xp: 8, radius: 0.28, size: 0.62, colors: [0x9a5fe0, 0xffffff] },
+  divide: { family: 'sign', brain: 'lob', hp: 64, damage: 10, speed: 1.7, windup: 0.6, rest: 2.2, xp: 21, radius: 0.42, what: 'dotShot', blast: 1.25, colors: [0x23a558, 0xffffff] },
+  nine: { family: 'sign', brain: 'swing', hp: 70, damage: 11, speed: 2.3, windup: 0.75, rest: 1.2, xp: 22, radius: 0.42, colors: [0xff8a1f, 0xffffff] },
+  setsquare: { family: 'square', brain: 'roll', hp: 72, damage: 11, speed: 2.1, windup: 0.9, rest: 1.5, xp: 23, radius: 0.45, leap: 5.5, colors: [0x6fe0d8, 0x2a1a2e] },
+  compass: { family: 'compass', brain: 'spin', hp: 74, damage: 11, speed: 2.2, windup: 0.9, rest: 1.5, xp: 24, radius: 0.42, blast: 1.85, colors: [0xb9c4d6, 0xffc93c] },
+  chip: { family: 'chip', brain: 'roll', hp: 76, damage: 11, speed: 2.3, windup: 0.85, rest: 1.4, xp: 25, radius: 0.42, leap: 6, colors: [0xe2273b, 0xffffff] },
+  cardman: { family: 'cardman', brain: 'shoot', hp: 78, damage: 11, speed: 2, windup: 0.8, rest: 1.9, xp: 25, radius: 0.42, what: 'cardShot', shotSpeed: 6, fan: 2, colors: [0xffffff, 0xe2273b] },
+  joker: { family: 'joker', brain: 'pounce', hp: 82, damage: 12, speed: 2.7, windup: 0.75, rest: 1.2, xp: 26, radius: 0.4, blast: 1.15, leap: 4, circles: true, colors: [0x9a5fe0, 0x23a558] },
+  pawn: { family: 'pawn', brain: 'swing', hp: 86, damage: 12, speed: 2.2, windup: 0.75, rest: 1.1, xp: 27, radius: 0.42, blocks: 0.3, colors: [0xfff1d0, 0xffc93c] },
+  knave: { family: 'pawn', brain: 'lob', hp: 88, damage: 12, speed: 1.9, windup: 0.65, rest: 2, xp: 28, radius: 0.42, what: 'lieShot', blast: 1.35, colors: [0x4a3a6a, 0xffc93c] },
   snake: { family: 'snake', brain: 'snake', hp: 480, damage: 15, speed: 2.4, windup: 1, rest: 1, xp: 90, radius: 0.5, colors: [0x4be07a, 0xe2273b] },
 };
 
@@ -248,6 +266,11 @@ export const BOSSES = {
   cinderclaw: { name: 'Cinderclaw the Red Dragon', hp: 1150, xp: 420, radius: 1.25, speed: 1.9, damage: 16, phases: 2, change: ['Cinderclaw takes a VERY deep breath!', 'Is it getting warm in here?'], colors: [0xc22a22, 0xffb040] },
   demogorgon: { name: 'The Demogorgon', hp: 1080, xp: 380, radius: 1.1, speed: 1.9, damage: 15, phases: 2, change: ['Demi and Gorgon stopped arguing!', 'Now they BOTH want to eat you.'], colors: [0x4a7a6a, 0xff5fa8] },
   dungeonSanta: { name: 'Dungeon Master Santa', hp: 1650, xp: 520, radius: 1.05, speed: 1.8, damage: 17, phases: 3, change: ['"Roll for initiative!"', 'The Dungeon Master turned the page.'], change2: ['"Ho ho ho! NATURAL TWENTY!"', 'The last page. It is VERY big.'], colors: [0x5a2f8a, 0xffc93c] },
+  bigX: { name: 'Big X', hp: 760, xp: 210, radius: 1, speed: 1.8, damage: 13, colors: [0xff7a1f, 0xffc93c] },
+  exwhy: { name: 'X and Y', hp: 900, xp: 250, radius: 1.1, speed: 1.9, damage: 13, colors: [0xff6fa8, 0x39b8e8] },
+  triangus: { name: 'Tri-Angus MacSlope', hp: 1020, xp: 290, radius: 1.05, speed: 1.9, damage: 14, colors: [0x2fa89a, 0xb3202f] },
+  theHouse: { name: 'The House', hp: 1160, xp: 340, radius: 1.1, speed: 1.8, damage: 14, colors: [0x1f8a52, 0xffc93c] },
+  infinity: { name: 'Infinity', hp: 1800, xp: 480, radius: 1.15, speed: 1.8, damage: 16, phases: 3, change: ['"Infinity minus one is... INFINITY!"', 'He says that it did not hurt at all.'], change2: ['"Now for BOTH infinities!"', 'There is a bigger one? That is not fair.'], colors: [0xffc93c, 0x9a5fe0] },
   gameOver: { name: 'GAME OVER', hp: 2700, xp: 600, radius: 1.05, speed: 1.9, damage: 21, phases: 3, change: ['LEVEL 2!', 'It says: "That was only the easy bit!"'], change2: ['CONTINUE? 3... 2... 1...', 'It put another coin in!'], colors: [0x39f3ff, 0xff3fd0] },
 };
 

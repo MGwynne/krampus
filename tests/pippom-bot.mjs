@@ -52,6 +52,7 @@ export function installBots() {
   stats.play = (seconds, until) => {
     for (let n = 0; n < seconds * 60; n++) {
       for (const i of g.players.keys()) if (g.hud.menus[i]) { g.hud.menus[i].at = Math.floor(Math.random() * g.hud.menus[i].cards.length); stats.cards++; press(i, 'attack'); }
+      if (g.desk && !g.desk.over && n % 30 === 0) { const D = g.desk; if (D.page.fire) { D.close(); D.page.fire({ hit: 'tower', far: D.page.q.along, text: '' }, 45, 5, x => x * 0.3); } else D.win('The robot knows!'); }      // a page with a sum on it
       if (g.state === 'playing' && n % 5 === 0) for (const i of g.players.keys()) if (stats.only === null || stats.only === i) think(i); const was = g.players.map(p => p.down), floor = g.floorIndex; g.step(1 / 60); if (g.state === 'playing') stats.time += 1 / 60;
       if (g.floorIndex === floor) g.players.forEach((p, i) => { if (p.down && !was[i]) stats.down++; if (!p.down && was[i] && p.downTime < 25 && g.state === 'playing') stats.revived++; });
       if (until === 'floor' && g.floorIndex !== floor) break; if (g.state === 'victory' || g.open === 'fallen') break;

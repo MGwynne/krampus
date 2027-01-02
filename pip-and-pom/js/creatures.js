@@ -147,6 +147,7 @@ export function nightwhisper() {                            // a broken moon mas
 
 // ---------------------------------------------------------- small things ---
 export const SMALL = {
+  chipstack: () => { const g = new T.Group(); for (let i = 0; i < 6; i++) add(g, 'cyl', [0.24, 0.24, 0.08, 18], i % 2 ? WHITE : [RED, GOLD, 0x2f8bff][i / 2], [i % 2 * 0.03, 0.04 + i * 0.085, 0]); return g; },
   nightcap: () => { const g = new T.Group(); add(g, 'cone', [0.34, 0.75, 14], 0x5a7ad8, [0, 0.5, 0], { rot: [0, 0, -0.25] }); add(g, 'tor', [0.32, 0.09], WHITE, [0, 0.14, 0], { rot: [Math.PI / 2, 0, 0] }); add(g, 'sph', [0.12, 10], WHITE, [0.13, 0.9, 0]); for (const [x, y] of [[-0.12, 0.35], [0.1, 0.5], [0, 0.68]]) add(g, 'sph', [0.045, 8], 0xffd35c, [x, y, 0.24 - y * 0.12], { glow: 1 }); return g; },
   pillow: () => { const g = new T.Group(); add(g, 'sph', [0.34, 14], 0xffffff, [0, 0, 0], { scale: [1.15, 0.42, 0.85] }); for (const x of [-1, 1]) for (const z of [-1, 1]) add(g, 'sph', [0.1, 8], 0xf3f6ff, [x * 0.31, 0, z * 0.22]); add(g, 'raw', [0.1, 0.02, 0.5], 0xff8fb0, [-0.12, 0.13, 0]); add(g, 'raw', [0.1, 0.02, 0.5], 0x7fc4ff, [0.12, 0.13, 0]); return g; },
   boomerang: () => { const g = new T.Group(); for (const s of SIDES) { const c = candyCane(0.42, 0.055, s > 0 ? RED : 0x23a558); c.rotation.y = s * 0.85; g.add(c); } add(g, 'sph', [0.085], GOLD, [0, 0, 0]); return g; },

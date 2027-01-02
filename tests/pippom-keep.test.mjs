@@ -85,12 +85,12 @@ test('what was found before there were records can be brought back too', () => {
 });
 
 test('a milestone on its own is enough: the win, the suit and the extra games all come back from it', () => {
-  for (const [id, flag, suit] of [['krampus', 'darkWon', 'krampus'], ['glitch', 'glitchWon', 'glitch'], ['spain', 'spainWon', 'sombrero'], ['dinner', 'dinnerWon', 'pudding'], ['dungeon', 'dungeonWon', 'master20']]) { box.clear(); const s = start(2); K.writeSave(2, s); K.mark(2, s.run, id); const q = K.loadSave(2); assert.equal(q[flag], true); assert.ok(q.stats.every(e => e.outfits.includes(suit))); }
+  for (const [id, flag, suit] of [['krampus', 'darkWon', 'krampus'], ['glitch', 'glitchWon', 'glitch'], ['spain', 'spainWon', 'sombrero'], ['dinner', 'dinnerWon', 'pudding'], ['dungeon', 'dungeonWon', 'master20'], ['maths', 'mathsWon', 'infinity']]) { box.clear(); const s = start(2); K.writeSave(2, s); K.mark(2, s.run, id); const q = K.loadSave(2); assert.equal(q[flag], true); assert.ok(q.stats.every(e => e.outfits.includes(suit))); }
   box.clear(); K.writeProgress({ ...K.BLANK(), steps: 2, krampus: true, ghost: true, done: { tower: true }, found: { camera: true } }); K.writeBeaten(['normal']); for (const k of [K.EXTRAS, K.EXTRAS + S.TWIN, K.BEATEN]) S.del(k); const p = K.readProgress(); assert.deepEqual([p.steps, p.krampus, p.ghost, p.done, p.found, K.readBeaten()], [2, true, true, { tower: true }, { camera: true }, ['normal']]);
 });
 
 test('no item is ever renamed or taken out of the game: that would take it away from somebody', () => {
-  const EVER = { OUTFITS: 'plain explorer master reindeer snowman ginger guardian toy pirate clock frost dragon unicorn lantern mushroom bramble moth owl krampus robot sock jet arcade glitch flame blizzard tornado storm ghost king sombrero santa firenado snowstorm blueflame gold chef stinky blanket pudding fighter wizard cleric rogue master20', SPELLS: 'missile ice sleep fire bolt time giant' }; for (const [k, L] of Object.entries(EVER)) { for (const id of L.split(' ')) assert.ok(C[k][id], `${id} is gone from ${k}`); for (const id of Object.keys(C[k])) assert.ok(L.split(' ').includes(id), `${id} is new: add it to this list`); }
+  const EVER = { OUTFITS: 'plain explorer master reindeer snowman ginger guardian toy pirate clock frost dragon unicorn lantern mushroom bramble moth owl krampus robot sock jet arcade glitch flame blizzard tornado storm ghost king sombrero santa firenado snowstorm blueflame gold chef stinky blanket pudding fighter wizard cleric rogue master20 double roller infinity', SPELLS: 'missile ice sleep fire bolt time giant' }; for (const [k, L] of Object.entries(EVER)) { for (const id of L.split(' ')) assert.ok(C[k][id], `${id} is gone from ${k}`); for (const id of Object.keys(C[k])) assert.ok(L.split(' ').includes(id), `${id} is new: add it to this list`); }
   for (const L of Object.values(K.REWARDS)) for (const g of L) assert.ok(C.OUTFITS[g.split(':')[1]], g);
 });
 

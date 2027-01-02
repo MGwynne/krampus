@@ -87,6 +87,15 @@ Dungeon Master Santa (`dungeon.js`). A gnome lets you choose a class: fighter, w
 (`classes.js`), and the suits are yours to keep. In the inns there are a shop, small quests, and people you can talk round by rolling a die that really
 rolls (`inn.js`, `die.js`). Both places open once Christmas has been saved.
 
+**And one for thinking:** on floor 4 there is a blackboard with a sum that is not finished. Behind it is the Number Kingdom: five floors, and each has a
+lesson that explains first and then lets you find out. Scales show what x is, price lists need two clues for x and y, angles knock down a tower with a catapult,
+a casino has a cheating die to catch, and in the last castle everybody tells the truth or lies. The numbers are different every time. A wrong answer says why it cannot be right, never
+what is right. The bosses shout a sum, and you run to the answer. The thinking is in `sums.js` (no drawing, easy to test), the pages in `desk.js`, and the
+people and lessons in `numbers.js`.
+**The Lucky Snowflake** (`casino.js`) is there too, and once you have sat at a table it is one of the games on the title page: blackjack, poker with Bluffing Bob, and
+roulette, all properly random. The coins are chocolate and have nothing to do with the rest of the game. "What are my chances?" helps you count, and "100 quick
+turns" shows why the house always wins in the end.
+
 **Ghost mode:** beat Master Santa once more after Krampus is beaten, and everybody comes back as a ghost. A button on the title page turns
 ghost mode on and off, and it uses the same saved game. A faded ghost cannot be hit with a sword, but magic, special items, bells, cocoa and
 the cat each do something else to it (`ghost.js`). The first four boss ghosts guard
@@ -163,7 +172,7 @@ The spec is `docs/PIP-AND-POM-SPEC.md`. Every number is in `pip-and-pom/js/confi
 `floors.js`. It borrows three.js, the fonts and a few models from `game/`, so keep the folders side by side.
 To look around without touching the save: `?floor=3`, `&players=1`, `&outfit=ginger`, `&mode=extreme`, `&friend`, `&again` (as if you have won before),
 `&cat`, `&magic`, `&level=15`, and `&boss` (start in the boss's room). The secret floors are 6, 7 and 8, the glitch world is 9 to 13,
-the Spanish world is 14 to 18, the Christmas dinner is 19 to 23, the dungeon is 24 to 30, and
+the Spanish world is 14 to 18, the Christmas dinner is 19 to 23, the dungeon is 24 to 30, the Number Kingdom is 31 to 35, and
 `?floor=8&stage=krampus` is the last battle. To watch only the ending film: `?ending` or `?ending&players=1`,
 `?ending=dark` for the film in the Tanglewood, and `?ending=krampus` for the last film of all.
 The voices of Master Santa and Krampus were made with `tools/make-voice.py` (espeak-ng), and are in `pip-and-pom/sound/`.

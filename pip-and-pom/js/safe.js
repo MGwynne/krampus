@@ -60,6 +60,7 @@ export function giveFile(file, say) {
 
 // ------------------------------------------------------- how much is done ---
 // Whoever finishes on Hard has done Easy and Normal as well. Extreme is extra: it is for the Golden Star Suit.
+const EARLY = Object.keys(GAMES).filter(id => !GAMES[id].late);                     // the games that count
 const HARD = MODE_ORDER.indexOf('hard') + 1;
 // Everything anybody has ever found on this device. A new game does not make it smaller.
 export function countFound(saves, beaten) {
@@ -67,7 +68,7 @@ export function countFound(saves, beaten) {
   for (const s of saves) if (s) { f.floors = Math.max(f.floors || 0, s.won ? MAIN : s.best || 0); for (const A of AREAS) f[A.id] = Math.max(f[A.id] || 0, s[A.won] ? A.to - A.from : (s[A.best] || 1) - 1); for (const q of s.stats) { add('outfits', q.outfits.filter(o => COSTUMES.includes(o))); add('spells', q.spells.filter(o => SPELLS[o])); add('weapons', q.weapons.filter(o => WEAPON.includes(o))); add('friends', [q.pet && 'cat', q.friend && 'snowman'].filter(Boolean)); } }
   const n = k => (f[k] || []).length;
   const places = AREAS.map(A => { const known = f[A.id] || (A.id === 'dark' ? progress.krampus : saves.some(s => s?.[A.found])); return [known ? A.row[0] : '❓', A.row[known ? 1 : 2], f[A.id] || 0, A.to - A.from]; });
-  return [['🚪', 'Floors', f.floors || 0, MAIN], ...places, ['👕', 'Costumes', n('outfits'), COSTUMES.length], ['🔮', 'Spells', n('spells'), Object.keys(SPELLS).length], ['🪄', 'Weapons', n('weapons'), WEAPON.length], ['🐱', 'Friends', n('friends'), 2], ['🏆', 'Finished up to Hard', Math.min(HARD, Math.max(-1, ...beaten.map(m => MODE_ORDER.indexOf(m))) + 1), HARD], ['🎁', 'More games', Object.keys(GAMES).filter(id => progress.done[id]).length, Object.keys(GAMES).length]];
+  return [['🚪', 'Floors', f.floors || 0, MAIN], ...places, ['👕', 'Costumes', n('outfits'), COSTUMES.length], ['🔮', 'Spells', n('spells'), Object.keys(SPELLS).length], ['🪄', 'Weapons', n('weapons'), WEAPON.length], ['🐱', 'Friends', n('friends'), 2], ['🏆', 'Finished up to Hard', Math.min(HARD, Math.max(-1, ...beaten.map(m => MODE_ORDER.indexOf(m))) + 1), HARD], ['🎁', 'More games', EARLY.filter(id => progress.done[id]).length, EARLY.length]];
 }
 export const percent = L => { const all = L.reduce((t, [, , a, b]) => t + Math.min(1, a / b), 0) / L.length; return all >= 1 ? 100 : Math.min(99, Math.floor(all * 100)); };
 
@@ -112,7 +113,7 @@ export function setState(game, s, c) {
   startOver(game.count, { floor: c.floor, best, won: c.wins > 0, round: c.wins === was.wins ? s?.round ?? c.wins : c.wins, ...Object.assign({}, ...AREAS.map(A => { const k = A.cheat[0], at = areaOf(c.floor) === A ? c.floor - A.from + 1 : 0; return { [A.best]: c[k] ? A.to - A.from : Math.max(0, at, was[k] ? 0 : s?.[A.best] || 0), [A.won]: !!c[k], [A.found]: !!c[k] || at > 0 || (!was[k] && !!s?.[A.found]) }; })), easiest: MODE_ORDER.indexOf(c.mode), stage: '', ...(s && c.floor === s.floor ? { stage: s.stage, over: s.over, twist: s.twist } : {}), owed: s?.owed, stats });          // cards you have not picked yet are still yours
   if (c.mode === 'extreme' && !game.canPlay('extreme')) game.beaten.push('hard'); game.setMode(c.mode); progress.steps = c.steps; progress.krampus = c.more; progress.ghost = !!c.ghost; progress.found.camera = !!c.camera; if (!c.ghost) { game.ghosts = false; put('pip-and-pom-ghost', ''); } if (c.all) {
     Object.assign(progress, { steps: STEPS, krampus: true, ghost: true }); Object.assign(progress.found, { floors: MAIN, ...Object.fromEntries(AREAS.map(A => [A.id, A.to - A.from])), outfits: [...COSTUMES], spells: Object.keys(SPELLS), weapons: [...WEAPON], friends: ['cat', 'snowman'] });
-    for (const id of Object.keys(GAMES)) progress.done[id] = true; game.beaten = [...MODE_ORDER];
+    for (const id of Object.keys(GAMES)) { progress.done[id] = true; if (GAMES[id].late) progress.found[id] = true; } game.beaten = [...MODE_ORDER];
   }
   setProgress(progress, game.beaten);
 }

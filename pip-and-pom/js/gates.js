@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// gates.js: two ways in. A big silver dish on floor 1 (it smells of gravy), and a very big die on floor 5. Both open once
+// gates.js: three ways in. A big silver dish on floor 1 (it smells of gravy), a very big die on floor 5, and a blackboard on floor 4. They open once
 // Christmas is saved. The older ways in are in dark.js.
 // ---------------------------------------------------------------------------
 import * as T from '../../game/lib/three.module.js';
@@ -36,4 +36,16 @@ export function addDie(game, m) {
     open: () => { hole.visible = true; game.fx.explosion(m.x, m.z, 1.6, [0xffc93c, 0x8a4fd1, 0xffffff]); game.hud.banner('A natural twenty!', 'There is a hole under the die. Somebody down there says: "Your turn..."', 4); } });
   gate2.tick = dt => { t += dt; spin = Math.max(0, spin - dt); away = Math.min(1, away + (gate2.open ? dt * 1.5 : 0)); die.position.set(-away * 0.55, 0.56 + Math.sin(spin / 0.8 * 3.14) * 0.8 + away * 0.15, -away * 0.3); die.rotation.set(0.3 + spin * 16, t * 0.25 + spin * 12, spin * 6); sign.position.set(-away * 0.55, die.position.y + 0.06, 0.62 - away * 0.3); sign.visible = spin <= 0; if (Math.random() < dt * (gate2.open ? 9 : near(game, m) < 4 ? 3 : 1)) game.fx.burst(m.x + (Math.random() - 0.5), 0.3, m.z, { n: 1, colors: [0xffc93c, 0x8a4fd1, 0xffffff], speed: 0.6, up: 3, grav: 0.6, life: 1.2 }); };
   return gate2;
+}
+// The blackboard: a sum that is not finished. Each time you use it, x gets one bigger, until it is right.
+export function addBoard(game, m) {
+  const g = new T.Group(), W = 0xa8683a, c = document.createElement('canvas'), x = c.getContext('2d'), map = new T.CanvasTexture(c); c.width = 256; c.height = 176; map.colorSpace = T.SRGBColorSpace; const a = 2 + Math.floor(Math.random() * 3), right = 3 + Math.floor(Math.random() * 3); let n = 0, open = 0, t = 0;
+  const draw = () => { x.fillStyle = '#24503f'; x.fillRect(0, 0, 256, 176); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.font = '700 50px Body, sans-serif'; x.fillText(`x + ${a} = ${right + a}`, 128, 58); x.font = '700 40px Body, sans-serif'; x.fillStyle = gate3?.open ? '#8dffb8' : '#ffe27a'; x.fillText(n ? `x = ${n}${gate3?.open ? ' !' : ''}` : 'x = ?', 128, 124); map.needsUpdate = true; };
+  for (const s of [-1, 1]) add(g, 'cyl', [0.045, 0.055, 1.6], W, [s * 0.62, 0.8, -0.1], { rot: [0.08, 0, -s * 0.05] }); add(g, 'box', [1.6, 1.1, 0.1, 0.03], W, [0, 1.05, 0]); add(g, 'raw', [0.7, 0.05, 0.14], W, [0, 0.52, 0.08]); add(g, 'raw', [0.14, 0.04, 0.04], 0xffffff, [-0.1, 0.56, 0.1]); melt(g); const face = new T.Mesh(new T.PlaneGeometry(1.44, 0.95), new T.MeshBasicMaterial({ map })), hole = new T.Group(); face.position.set(0, 1.05, 0.06); g.add(face);
+  for (let i = 0; i < 4; i++) add(hole, 'raw', [1.2 - i * 0.24, 0.9 - i * 0.18, 0.02], [0x1a1040, 0x5a2f9a, 0x9a5fe0, 0xffe27a][i], [0, 1.05, 0.07 + i * 0.006], { glow: i > 1 ? 1 : 0.3 }); hole.visible = false; g.add(hole); g.position.set(m.x, 0, m.z - 0.1); game.scene.add(g); game.extras.push(g);
+  const gate3 = gate(game, m, 'maths', { range: 1.7, label: () => 'x is 1 bigger', go: 'Climb into the blackboard!', closed: () => { sfx('no'); game.hud.toastAll('"First things first," says the blackboard. (Save Christmas first.)', 5); },
+    press: () => { n = n >= 9 ? 1 : n + 1; sfx('tick'); draw(); if (n === right) return true; game.hud.toastAll(`✏️ If x is ${n}, then x + ${a} is ${n + a}. It should be ${right + a}.`, 3.5); return false; },
+    open: () => { hole.visible = true; draw(); game.after(0.9, () => { face.visible = false; }); game.fx.explosion(m.x, m.z, 1.5, [0xffffff, 0xffe27a, 0x9a5fe0]); game.hud.banner(`x is ${right}!`, 'The blackboard is opening. Somebody in there is counting...', 4); } });
+  draw(); document.fonts?.ready.then(draw); gate3.tick = dt => { t += dt; open = Math.min(1, open + (gate3.open ? dt : 0)); hole.scale.set(1, Math.max(0.01, open), 1); hole.position.y = 1.05 * (1 - Math.max(0.01, open)); if (Math.random() < dt * (gate3.open ? 8 : near(game, m) < 4 ? 3 : 1)) game.fx.burst(m.x + (Math.random() - 0.5) * 1.2, 0.9, m.z + 0.1, { n: 1, colors: [0xffffff, 0xffe27a, 0xb0a0ff], speed: 0.3, up: 1.6, grav: -0.2, life: 1.2 }); };
+  return gate3;
 }

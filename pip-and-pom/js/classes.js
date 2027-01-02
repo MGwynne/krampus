@@ -39,7 +39,11 @@ export function stepClass(p, dt) {
 export function show(p) { if (p.hidden === undefined) return; p.hidden = 0; p.paint.veil(null); }
 // How much harder this swing is: out of hiding it is a sneaky one, and in the dungeon the dice can help you.
 export function luck(p) {
-  const { game: g } = p; if (p.hidden > 0) { show(p); sfx('good'); g.fx.text(p.x, 2.2, p.z, 'Sneaky!', 'xp'); return OUTFITS.rogue.damage; }
+  const { game: g } = p, o = OUTFITS[p.outfit];
+  if (p.outfit === 'double' && (p.turns = (p.turns || 0) + 1) % o.every === 0) { sfx('good'); g.fx.text(p.x, 2.2, p.z, '× 2', 'xp'); return o.times; }
+  if (p.outfit === 'roller') { const n = 1 + Math.floor(Math.random() * 6); g.fx.text(p.x, 2.2, p.z, `🎲 ${n}`, n === 6 ? 'xp' : 'ice'); if (n === 6) sfx('good'); return n === 6 ? o.high : n === 1 ? o.low : 1; }
+  if (p.outfit === 'infinity' && (p.turns = (p.turns || 0) + 1) % o.every === 0) for (let i = 1; i <= o.echoes; i++) g.after(i * 0.16, () => { if (p.down || g.state !== 'playing') return; const k = 0.5 ** i; g.fx.ring(p.x, p.z, o.range, i % 2 ? GOLD : 0x9a5fe0, 0.25); if (i < 4) g.fx.text(p.x + (i - 2) * 0.5, 2 + i * 0.12, p.z, ['½', '¼', '⅛'][i - 1], 'xp'); hitAll(p, o.range, k, 2); });
+  if (p.hidden > 0) { show(p); sfx('good'); g.fx.text(p.x, 2.2, p.z, 'Sneaky!', 'xp'); return OUTFITS.rogue.damage; }
   if (g.floor?.dice && !g.mine && !g.extra && Math.random() < 0.05) { sfx('good'); g.fx.text(p.x, 2.2, p.z, '🎲 20!', 'xp'); return 2; } return 1;
 }
 // The Christmas Pudding Suit: whoosh, blue flames all round you.
