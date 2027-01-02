@@ -6,6 +6,7 @@
 import * as T from '../../game/lib/three.module.js';
 import { FX } from '../../game/js/fx.js';
 import { detail, spotOf } from '../../game/js/models.js';
+import { Coat } from './coat.js';
 
 export const SOLID = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
 export const GLOW = new T.MeshBasicMaterial({ vertexColors: true }); GLOW.userData.shared = true;
@@ -79,12 +80,15 @@ export function copyOf(key, make) {
 }
 // Turns a character white for a blink, or icy blue while frozen.
 export class Paint {
-  constructor(root) { this.list = []; this.t = 0; this.ice = false; root.traverse(m => { if (m.isMesh) this.list.push([m, m.material]); }); }
+  constructor(root) { this.root = root; this.list = []; this.t = 0; this.ice = false; root.traverse(m => { if (m.isMesh) this.list.push([m, m.material]); }); }
   flash() { this.t = 0.09; this.show(); }
   freeze(on) { this.ice = on; this.show(); }
   veil(name) { this.sheet = VEIL[name]; this.show(); }                      // eyes that glow go on glowing
-  show() { for (const [m, own] of this.list) m.material = this.t > 0 ? WHITE : this.ice ? ICE : this.sheet && own.vertexColors && own !== GLOW ? this.sheet : own; }
-  update(dt) { if (this.t > 0 && (this.t -= dt) <= 0) this.show(); }
+  show() { const c = this.coat?.on ? this.coat : null; for (const [m, own] of this.list) m.material = this.t > 0 ? WHITE : this.ice ? ICE : this.sheet && own.vertexColors && own !== GLOW ? this.sheet : c ? c.of(own) : own; }
+  // Gravy on the head, or green in the face: see coat.js.
+  pour(n) { (this.coat ??= new Coat(this.root)).pour(n); this.show(); }
+  sicken(on) { if (!on && !this.coat) return; (this.coat ??= new Coat(this.root)).sick = on ? 1 : 0; this.show(); }
+  update(dt) { const c = this.coat; if (c) { c.update(dt); if (!c.on) { this.coat = null; this.show(); c.dispose(); } } if (this.t > 0 && (this.t -= dt) <= 0) this.show(); }
 }
 
 // Sparks, warnings and explosions come from the Krampus game. Two things differ with two views:

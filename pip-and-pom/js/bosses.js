@@ -28,7 +28,7 @@ export class Boss extends Enemy {
   *play() { for (const m of (this.cfg.moves || MOVES[this.type])[this.phase - 1]) { yield* this.chase(1.3 / this.speed, 2.4); if (!this.target) { yield 0.3; continue; } yield* m(this); this.act2 = 'rest'; yield 0.9 / this.speed; this.act2 = ''; } }
   // Walk towards the nearest elf for a while (or until close).
   *chase(seconds, near) {
-    this.every = dt => { const who = this.target; if (who) { this.angle = turnTo(this.angle, angleTo(this, who), dt * 6); if (dist(this, who) > near) { this.moving = true; this.game.world.move(this, Math.sin(this.angle) * this.cfg.speed * this.speed * dt, Math.cos(this.angle) * this.cfg.speed * this.speed * dt); } } };
+    this.every = dt => { const who = this.target; if (who) { this.angle = turnTo(this.angle, angleTo(this, who), dt * 6); if (dist(this, who) > near) { this.moving = true; this.game.world.move(this, Math.sin(this.angle) * this.cfg.speed * this.speed * (this.sticky > this.game.clock ? 0.7 : 1) * dt, Math.cos(this.angle) * this.cfg.speed * this.speed * dt); } } };
     yield seconds; this.every = null;
   }
   // Show a shape on the floor, wait until it is full, then hit whoever is still inside.
@@ -50,7 +50,7 @@ export class Boss extends Enemy {
     this.act2 = 'throw';
     for (let i = 0; i < n; i++) { const all = this.elves; if (!all.length) return; const who = all[i % all.length], miss = i < all.length ? 0 : spread; this.angle = angleTo(this, who); this.act2 = 'throw!'; const at = this.clamp(who.x + (Math.random() - 0.5) * 2 * miss, who.z + (Math.random() - 0.5) * 2 * miss); this.game.items.lob({ from: this, to: at, model, r, damage, size, ice, snow: this.cfg.snow, time: 1.25 / Math.sqrt(this.speed), y: 2 }); yield gap / this.speed; }
   }
-  get elves() { return this.game.players.filter(p => !p.down && this.game.world.roomAt(p.x, p.z) === this.room).sort((a, b) => dist(this, a) - dist(this, b)); }
+  get elves() { return this.game.players.filter(p => !p.down && !(p.hidden > 0) && this.game.world.roomAt(p.x, p.z) === this.room).sort((a, b) => dist(this, a) - dist(this, b)); }
   clamp(x, z) { const r = this.room; return { x: Math.max(r.x0, Math.min(r.x1, x)), z: Math.max(r.z0, Math.min(r.z1, z)) }; }
   front(d, r) { return { x: this.x + Math.sin(this.angle) * d, z: this.z + Math.cos(this.angle) * d, r }; }
   cancel() { for (const w of this.warnings || []) w.remove(); this.warnings = []; this.every = null; this.wind = 0; this.leaping = false; this.trail = null; this.dig = 0; this.y = 0; if (this.state === 'fight') this.invincible = false; if (this.ride) { this.game.scene.remove(this.ride); this.ride = null; } super.cancel(); }
@@ -74,6 +74,7 @@ export class Boss extends Enemy {
     if (p.legL) { p.legL.rotation.x = s * go; p.legR.rotation.x = -s * go; } if (p.legs) p.legs.forEach((l, i) => { l.rotation.x = s * go * (i % 3 ? -1 : 1); });
     if (p.armL) { p.armL.rotation.x = -s * go; p.armR.rotation.x = s * go - 0.2; }
     if (p.jaw) p.jaw.rotation.x = /^(swing|charge|magic|howl)/.test(a) ? 0.7 : 0.15 + s * 0.08; if (p.tail) p.tail.rotation.z = s * 0.12; if (p.ring) p.ring.rotation.y += dt * (a === 'magic' ? 5 : 0.9); if (this.type === 'nightwhisper') B.position.y = 0.22 + s * 0.08;
+    POSE[this.type]?.(this);
     if (a === 'howl') { p.head.rotation.x = -0.8; B.rotation.x = -0.15; if (p.armL) p.armL.rotation.x = p.armR.rotation.x = -2; } root.scale.y = 1; root.position.y = this.y - this.dig * 4.2;
     if (a === 'swing') { if (p.armR) p.armR.rotation.x = -2.8 * Math.min(1, w * 1.8); else p.head.rotation.x = 0.7 * w; B.rotation.x = -0.2 * w; }
     if (a === 'swing!') { if (p.armR) p.armR.rotation.x = -0.3; else p.head.rotation.x = -0.6; B.rotation.x = 0.35; }
@@ -175,6 +176,7 @@ function* starRing(b) { b.act2 = 'magic'; yield* b.face(0.7); for (let i = 0; i 
 // --------------------------------------------------------------- goodbyes ---
 const fling = (b, name, vx, up) => { const o = thing(name); o.scale.setScalar(1.3); b.game.fx.play(o, 2, k => { o.position.set(b.x + vx * k, 2.4 + up * k - 9 * k * k * 0.9, b.z + k); o.position.y = Math.max(0.3, o.position.y); o.rotation.z = k * 9; }); };
 const once = (b, key, fn) => { b.did ??= {}; if (!b.did[key]) { b.did[key] = 1; fn(); } };
+export const POSE = {};                                  // a boss that moves in its own way: see dungeon.js
 export const GOODBYE = {
   // bosses from the Workshop: wobble, spin, and shoot up like a rocket
   mine(b, k) { const { root } = b; if (k < 0.45) { root.rotation.z = Math.sin(k * 60) * 0.22; b.game.fx.burst(b.x, 1.2, b.z, { n: 1, colors: b.colors, speed: 4, up: 4 }); } else { once(b, 'up', () => sfx('dash')); const q = (k - 0.45) / 0.55; root.rotation.z = 0; root.rotation.y += 0.45; root.position.y = q * q * 5; root.scale.setScalar(Math.max(0.01, b.size * (1 - q * q))); } },

@@ -9,7 +9,7 @@ export function installBots() {
   const blocksAt = () => (g.puzzle.blocks || []).map(b => ({ x: b.x, z: b.z, r: 0.62 }));
   // How many steps from every tile to the goal?
   const field = (gx, gz) => {
-    const w = g.world, H = w.rows, W = w.cols, D = Array.from({ length: H }, () => Array(W).fill(99)), bumps = [...w.bumpers, ...blocksAt()], bump = (c, r) => bumps.some(b => Math.hypot(b.x - c, b.z - r) < b.r + 0.3), todo = [[Math.round(gx), Math.round(gz), 0]];
+    const w = g.world, H = w.rows, W = w.cols, D = Array.from({ length: H }, () => Array(W).fill(99)), bumps = [...w.bumpers, ...blocksAt()], bump = (c, r) => bumps.some(b => Math.hypot(b.x - c, b.z - r) < b.r + 0.3), todo = [[Math.round(gx), Math.round(gz), 0]]; if (bump(...todo[0])) { const [[c, r]] = todo; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (!w.grid[r + j]?.[c + i] && !bump(c + i, r + j)) todo.push([c + i, r + j, Math.hypot(i, j)]); }
     for (let i = 0; i < todo.length; i++) { const [c, r, d] = todo[i]; if (c < 0 || r < 0 || c >= W || r >= H || D[r][c] <= d || (d && (w.grid[r][c] || bump(c, r)))) continue; D[r][c] = d; todo.push([c + 1, r, d + 1], [c - 1, r, d + 1], [c, r + 1, d + 1], [c, r - 1, d + 1]); }
     return (x, z) => { const c = Math.round(x), r = Math.round(z), d = D[r]?.[c] ?? 99; let best = d >= 99 ? 99 : d + 0.2 * Math.hypot(x - c, z - r); for (const [a, b] of Object.values(DIR)) { const e = D[r + b]?.[c + a] ?? 99; if (e < 99) best = Math.min(best, e + Math.abs(x - c - a) + Math.abs(z - r - b)); } return best; };
   };
@@ -41,10 +41,11 @@ export function installBots() {
       if (goal.door && Math.abs(goal.x - p.x) + Math.abs(goal.z - p.z) < 3 && Math.min(Math.abs(goal.x - p.x), Math.abs(goal.z - p.z)) < 0.9) dir = { e: 'right', w: 'left', n: 'up', s: 'down' }[goal.side];
       else if (goal.block) {
         if (i === 0) { const b = goal.block, s = goal.spot, dx = s.x - b.x, dz = s.z - b.z, flat = Math.abs(dx) > 0.3, k = Math.sign(flat ? dx : dz), at = flat ? { x: b.x - k * 1.25, z: b.z } : { x: b.x, z: b.z - k * 1.25 }, off = flat ? Math.abs(p.z - b.z) : Math.abs(p.x - b.x), behind = flat ? (b.x - p.x) * k : (b.z - p.z) * k; dir = off < 0.45 && behind > 0.5 && behind < 1.8 ? (flat ? (k > 0 ? 'right' : 'left') : (k > 0 ? 'down' : 'up')) : goTo(p, bot, at.x, at.z); }
-      } else if (goal.use && p.near && Math.hypot(p.near.x - goal.x, p.near.z - goal.z) < 1.6 && p.near.label(p) !== 'Locked') { if (!(bot.wait > g.clock)) { bot.wait = g.clock + 0.5; press(i, 'use'); } } else dir = goTo(p, bot, goal.x, goal.z);
+      } else if (goal.use && p.near && Math.hypot(p.near.x - goal.x, p.near.z - goal.z) < 1.95 && p.near.label(p) !== 'Locked') { if (!(bot.wait > g.clock)) { bot.wait = g.clock + 0.5; press(i, 'use'); } } else dir = goTo(p, bot, goal.x, goal.z);
     }
     // Stuck for three seconds? Do what a person does: try another way for a moment.
     if (foes.length || !bot.spot || Math.hypot(p.x - bot.spot.x, p.z - bot.spot.z) > 0.3) bot.spot = { x: p.x, z: p.z, since: g.clock }; else if (g.clock - bot.spot.since > 3) { bot.nudge = { dir: NAMES[Math.floor(Math.random() * 4)], end: g.clock + 0.5 }; bot.spot = null; }
+    if (foes.length || !bot.home || Math.hypot(p.x - bot.home.x, p.z - bot.home.z) > 1.5) bot.home = { x: p.x, z: p.z, since: g.clock }; else if (g.clock - bot.home.since > 9) { bot.nudge = { dir: NAMES[Math.floor(Math.random() * 4)], end: g.clock + 1.2 }; bot.home = null; }      // or going to and fro on the same spot
     if (bot.nudge?.end > g.clock && !foes.length) dir = bot.nudge.dir; if (dir && p.dizzy > 0) dir = { up: 'down', down: 'up', left: 'right', right: 'left' }[dir]; hands.held = dir ? [dir] : []; if (foes.length && p.s.friend && p.friendWait <= 0) press(i, 'friend'); if (p.s.jingle && p.jingleWait <= 0 && foes.filter(e => Math.hypot(e.x - p.x, e.z - p.z) < 3.4).length > (g.boss?.room === p.room ? 0 : 1)) press(i, 'jingle');
   };
   const stats = window.bots = { cards: 0, down: 0, revived: 0, time: 0, only: null };

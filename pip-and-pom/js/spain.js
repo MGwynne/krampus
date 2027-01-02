@@ -13,11 +13,10 @@ import { Puzzle, PUZZLES } from './puzzles.js';
 import { WORDS, TALK, LESSONS, COUNT, speak, learn, quiz, chat, lesson, someOf, toSpanish, fresh, newVisit, showWords } from './words.js';
 import { FILL, fresher, pair, sentences, table, investigate, theCase } from './frases.js';
 import { sfx } from './audio.js';
+import { eyes, feet, one, picture, pick, shuffle, lob, ring, once, fly, shrink, spray as sprayOf } from './jobs.js';
 
 const RED = 0xe2273b, GOLD = 0xffc93c, BLUE = 0x2f6bff, GREEN = 0x23a558, PINK = 0xff5fa8, WHITE = 0xffffff, INK = 0x2a1a2e, DOUGH = 0xd9964a, SUGAR = 0xfff1dc, NUT = 0xa8632f, SAND = 0xd9b07a, SAND2 = 0xb98a52, VINO = 0x7a2f8a, WOOD = 0x8a5a34, WOOD2 = 0x6b4526, SIDES = [-1, 1], glow = { glow: 1 }, FIESTA = [RED, GOLD, PINK, GREEN, BLUE, WHITE];
 const PAPER = [PINK, GOLD, 0x39c8e8, 0x7ad04a, 0xff8a1f], COLOR = { rojo: RED, azul: BLUE, amarillo: GOLD, verde: GREEN };
-const eyes = (g, x, y, z, r = 0.07, cross = 0.4) => { for (const s of SIDES) { add(g, 'sph', [r], WHITE, [s * x, y, z]); add(g, 'sph', [r * 0.55], INK, [s * x * 0.9, y, z + r * 0.75]); if (cross) add(g, 'raw', [r * 2.2, r * 0.5, r * 0.6], INK, [s * x, y + r * 1.35, z + r * 0.5], { rot: [0, 0, s * cross] }); } };
-const feet = (p, color, gap = 0.14, y = 0.22) => legs(p, { trouser: color, boot: INK, gap, y });
 export function sombrero(g, y, s = 1, color = 0xe8b04a, band = RED) { const h = pivot(g, 0, y, 0); add(h, 'cyl', [0.5 * s, 0.46 * s, 0.05 * s, 22], color, [0, 0, 0]); add(h, 'tor', [0.49 * s, 0.045 * s], band, [0, 0.03 * s, 0], { rot: [Math.PI / 2, 0, 0] }); add(h, 'cone', [0.23 * s, 0.4 * s, 16], color, [0, 0.2 * s, 0]); add(h, 'cyl', [0.215 * s, 0.235 * s, 0.07 * s, 16], band, [0, 0.07 * s, 0]); for (let i = 0; i < 8; i++) { const a = i * 0.785; add(h, 'sph', [0.035 * s], i % 2 ? GREEN : WHITE, [Math.sin(a) * 0.49 * s, 0.07 * s, Math.cos(a) * 0.49 * s]); } return h; }
 const crown = (g, y, s = 1) => { const c = pivot(g, 0, y, 0); add(c, 'cyl', [0.24 * s, 0.21 * s, 0.14 * s, 14], GOLD, [0, 0, 0]); for (let i = 0; i < 6; i++) { const a = i * 1.047; add(c, 'cone', [0.06 * s, 0.16 * s, 6], GOLD, [Math.sin(a) * 0.2 * s, 0.13 * s, Math.cos(a) * 0.2 * s]); add(c, 'sph', [0.03 * s], i % 2 ? RED : BLUE, [Math.sin(a) * 0.24 * s, 0, Math.cos(a) * 0.24 * s]); } return c; };
 
@@ -49,7 +48,6 @@ function medianoche() { const m = start(), { p } = m, B = p.body; add(B, 'cone',
 Object.assign(PEOPLE2, { churro, turroncito, castanuela, pinata, caramelo, abanico, tioncito: () => tio(false), cactus, camellito: () => camello(false), uvita, racimo, campanita, donTurron, granPinata, granTio, reyCamello, medianoche, burrito: () => { const m = burro([0x9a8fa8, 0x877c96, 0x9a8fa8, 0xb0a6bd], false); santaHat(m.p, 0.3, 0.6); return m; }, gazpacho, vendedora: () => { const m = abanico(); m.p.star.visible = false; return m; } });
 
 // ------------------------------------------------------------ small things ---
-const G = () => new T.Group(), one = fn => () => { const g = G(); fn(g); return g; };
 Object.assign(SMALL, {
   almendra: one(g => add(g, 'sph', [0.17], NUT, [0, 0, 0], { scale: [1.3, 0.8, 0.8] })), dulce: one(g => { add(g, 'sph', [0.15], PINK, [0, 0, 0]); for (const s of SIDES) add(g, 'cone', [0.1, 0.16, 6], GOLD, [s * 0.2, 0, 0], { rot: [0, 0, s * 1.57] }); }), espina: one(g => { add(g, 'cone', [0.06, 0.42, 6], 0x9bd35a, [0, 0, 0], { rot: [Math.PI / 2, 0, 0] }); add(g, 'sph', [0.07], WHITE, [0, 0, -0.16]); }),
   baba: one(g => { add(g, 'sph', [0.16], 0xa8e0c8, [0, 0, 0], { scale: [1, 0.8, 1.3] }); add(g, 'sph', [0.08], WHITE, [0.05, 0.07, 0.1]); }), uva: one(g => { add(g, 'sph', [0.17], VINO, [0, 0, 0]); add(g, 'sph', [0.05], 0xd9a8e6, [-0.05, 0.08, 0.12]); }), nota: one(g => { add(g, 'sph', [0.1], INK, [0, -0.1, 0], { scale: [1.2, 0.8, 0.8], glow: 0.2 }); add(g, 'raw', [0.03, 0.34, 0.03], INK, [0.1, 0.06, 0]); add(g, 'raw', [0.14, 0.05, 0.03], INK, [0.16, 0.22, 0], { rot: [0, 0, -0.4] }); }),
@@ -59,14 +57,9 @@ Object.assign(SMALL, {
 });
 for (const [c, color] of Object.entries(COLOR)) SMALL['cesta' + c] = one(g => { add(g, 'cyl', [0.46, 0.36, 0.36, 16], 0xb9793e, [0, 0.18, 0]); add(g, 'tor', [0.46, 0.05], WOOD, [0, 0.36, 0], { rot: [Math.PI / 2, 0, 0] }); for (let i = 0; i < 3; i++) { const s = pivot(g, (i - 1) * 0.24, 0.48 + (i === 1 ? 0.1 : 0), 0); s.rotation.x = -0.5; star(s, 0.2, color, 0.25); } });
 // A word or a picture that always looks at you.
-const PIC = new Map(); function picture(text, size = 0.9, words = false) {
-  const key = text + words; let t = PIC.get(key); if (!t) { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = words ? 512 : 128; c.height = 128; x.textAlign = 'center'; x.textBaseline = 'middle'; if (words) { x.font = '700 58px Body, sans-serif'; const w = Math.min(500, x.measureText(text).width + 60); x.fillStyle = '#fff'; x.strokeStyle = '#2a1a2e'; x.lineWidth = 8; x.beginPath(); x.roundRect(256 - w / 2, 14, w, 100, 40); x.fill(); x.stroke(); x.fillStyle = '#2a1a2e'; x.fillText(text, 256, 68, 460); } else { x.font = '100px sans-serif'; x.fillText(text, 64, 72); } t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; PIC.set(key, t); }
-  const s = new T.Sprite(new T.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); s.scale.set(words ? size * 4 : size, size, 1); return s;
-}
 
 // ------------------------------------------------------------------- moves ---
-const pick = a => a[Math.floor(Math.random() * a.length)], shuffle = a => a.map(q => [Math.random(), q]).sort((x, y) => x[0] - y[0]).map(q => q[1]);
-const lob = (what, n, r, o) => b => b.lobs(what, n, r, o), ring = (n, model) => moons(n, 1, { model, dizzy: false }), help = (types, most) => helpers(types, most, FIESTA);
+const help = (types, most) => helpers(types, most, FIESTA), spray = (b, y, n = 1) => sprayOf(b, y, n, FIESTA);
 // The boss shouts a word. Three pictures appear on the floor. Whoever stands on the right one makes the boss dizzy, and then
 // it is your turn to hit. The wrong one never hurts: you hear what it was.
 export const shout = groups => function* (b) {
@@ -98,7 +91,6 @@ Object.assign(MOVES, {
   ],
 });
 // ---------------------------------------------------------------- goodbyes ---
-const once = (b, key, fn) => { b.did ??= {}; if (!b.did[key]) { b.did[key] = 1; fn(); } }, spray = (b, y, n = 1) => b.game.fx.burst(b.x, y, b.z, { n, colors: FIESTA, speed: 4, up: 4 }), fly = (b, what, vx, size = 1.6) => { const o = thing(what); o.scale.setScalar(size); b.game.fx.play(o, 1.6, k => { o.position.set(b.x + vx * k, Math.max(0.2, 2 + 5 * k - 8 * k * k), b.z + k); o.rotation.z = k * 9; }); }, shrink = (root, k, from) => { if (k > from) root.scale.setScalar(Math.max(0.01, 1 - (k - from) / (1 - from))); };
 Object.assign(GOODBYE, {
   // somebody takes a bite, and another one, and there is nothing left
   donTurron(b, k) { [0.2, 0.4, 0.6, 0.8].forEach((t, i) => { if (k > t) once(b, i, () => { sfx('pop'); b.game.fx.text(b.x + i - 1.5, 3, b.z, ['¡Ñam!', '¡Ñam!', '¡Crac!', '¡Qué rico!'][i], 'xp'); fly(b, 'almendra', i % 2 ? 2.5 : -2.5); b.root.scale.setScalar(1 - (i + 1) * 0.2); }); }); b.root.rotation.z = Math.sin(k * 40) * 0.05; shrink(b.root, k, 0.92); },

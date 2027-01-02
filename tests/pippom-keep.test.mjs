@@ -6,7 +6,7 @@ class Box { constructor() { this.m = new Map(); this.max = Infinity; } get lengt
 const box = globalThis.localStorage = new Box(); Object.defineProperty(globalThis, 'localStorage', { value: box, configurable: true, writable: true });
 const JS = new URL('../pip-and-pom/js/', import.meta.url), K = await import(new URL('keep.js', JS)), S = await import(new URL('store.js', JS)), C = await import(new URL('config.js', JS)), { FLOORS } = await import(new URL('floors.js', JS));
 const dice = seed => () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; }, pick = (r, L) => L[Math.floor(r() * L.length)], copy = o => JSON.parse(JSON.stringify(o));
-const IDS = [...Object.keys(C.OUTFITS).filter(id => id !== 'plain').map(id => `outfit:${id}`), ...Object.keys(C.SPELLS).map(id => `spell:${id}`), 'weapon:wand', 'weapon:boomerang', 'weapon:staff', 'pet', 'friend'];
+const IDS = [...Object.keys(C.OUTFITS).filter(id => id !== 'plain').map(id => `outfit:${id}`), ...Object.keys(C.SPELLS).map(id => `spell:${id}`), 'weapon:wand', 'weapon:boomerang', 'weapon:staff', 'weapon:gravy', 'pet', 'friend'];
 const has = (s, g) => { const [k, id] = g.split(':'); return k === 'pet' ? !!s.pet : k === 'friend' ? s.friend > 0 : s[{ outfit: 'outfits', spell: 'spells', weapon: 'weapons' }[k]].includes(id); };
 const start = n => ({ floor: 0, best: 0, won: false, round: 0, stage: '', run: K.newRun(), stats: Array.from({ length: n }, K.newStats) });
 
@@ -85,12 +85,12 @@ test('what was found before there were records can be brought back too', () => {
 });
 
 test('a milestone on its own is enough: the win, the suit and the extra games all come back from it', () => {
-  for (const [id, flag, suit] of [['krampus', 'darkWon', 'krampus'], ['glitch', 'glitchWon', 'glitch'], ['spain', 'spainWon', 'sombrero']]) { box.clear(); const s = start(2); K.writeSave(2, s); K.mark(2, s.run, id); const q = K.loadSave(2); assert.equal(q[flag], true); assert.ok(q.stats.every(e => e.outfits.includes(suit))); }
+  for (const [id, flag, suit] of [['krampus', 'darkWon', 'krampus'], ['glitch', 'glitchWon', 'glitch'], ['spain', 'spainWon', 'sombrero'], ['dinner', 'dinnerWon', 'pudding'], ['dungeon', 'dungeonWon', 'master20']]) { box.clear(); const s = start(2); K.writeSave(2, s); K.mark(2, s.run, id); const q = K.loadSave(2); assert.equal(q[flag], true); assert.ok(q.stats.every(e => e.outfits.includes(suit))); }
   box.clear(); K.writeProgress({ ...K.BLANK(), steps: 2, krampus: true, ghost: true, done: { tower: true }, found: { camera: true } }); K.writeBeaten(['normal']); for (const k of [K.EXTRAS, K.EXTRAS + S.TWIN, K.BEATEN]) S.del(k); const p = K.readProgress(); assert.deepEqual([p.steps, p.krampus, p.ghost, p.done, p.found, K.readBeaten()], [2, true, true, { tower: true }, { camera: true }, ['normal']]);
 });
 
 test('no item is ever renamed or taken out of the game: that would take it away from somebody', () => {
-  const EVER = { OUTFITS: 'plain explorer master reindeer snowman ginger guardian toy pirate clock frost dragon unicorn lantern mushroom bramble moth owl krampus robot sock jet arcade glitch flame blizzard tornado storm ghost king sombrero santa firenado snowstorm blueflame gold', SPELLS: 'missile ice sleep fire bolt time giant' }; for (const [k, L] of Object.entries(EVER)) { for (const id of L.split(' ')) assert.ok(C[k][id], `${id} is gone from ${k}`); for (const id of Object.keys(C[k])) assert.ok(L.split(' ').includes(id), `${id} is new: add it to this list`); }
+  const EVER = { OUTFITS: 'plain explorer master reindeer snowman ginger guardian toy pirate clock frost dragon unicorn lantern mushroom bramble moth owl krampus robot sock jet arcade glitch flame blizzard tornado storm ghost king sombrero santa firenado snowstorm blueflame gold chef stinky blanket pudding fighter wizard cleric rogue master20', SPELLS: 'missile ice sleep fire bolt time giant' }; for (const [k, L] of Object.entries(EVER)) { for (const id of L.split(' ')) assert.ok(C[k][id], `${id} is gone from ${k}`); for (const id of Object.keys(C[k])) assert.ok(L.split(' ').includes(id), `${id} is new: add it to this list`); }
   for (const L of Object.values(K.REWARDS)) for (const g of L) assert.ok(C.OUTFITS[g.split(':')[1]], g);
 });
 

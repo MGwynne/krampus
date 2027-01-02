@@ -8,6 +8,7 @@ import { person } from './models.js';
 import { Paint } from './build.js';
 import { LEAN } from './player.js';
 import { dist, angleTo, turnTo, inside } from '../../game/js/actor.js';
+import { taint } from './elements.js';
 import { sfx } from './audio.js';
 
 const COLORS = { santa: [0xe2273b, 0xffffff], elf: [0x8a4fd1, 0xffc93c], snowman: [0xffffff, 0xbfe4ff], tree: [0x1f9a4c, 0xffc93c], gift: [0x8c4fd1, 0xffc93c], card: [0xfff6e0, 0xe2273b], thorn: [0x5c4658, 0xb3202f], puff: [0x3d1c30, 0xb3202f], dream: [0xc9bfa6, 0xb3202f] };
@@ -23,10 +24,10 @@ export class Enemy {
   }
   makeModel() { return person(this.type); }
   // The same character with better or simpler shapes, in the middle of the game. Not once a boss has changed: then it keeps what it has.
-  remodel() { if (!this.made || this.phase > 1 || ['change', 'dying'].includes(this.state)) return; const { root, p } = this.makeModel(), { ice, sheet } = this.paint, hat = this.p.hat?.visible; this.made.forEach(o => this.root.remove(o)); this.made = [...root.children]; this.root.add(...this.made); this.p = p; if (p.hat) p.hat.visible = hat; this.paint = new Paint(this.root); Object.assign(this.paint, { ice, sheet }); if (ice || sheet) this.paint.show(); this.pose(0); }
+  remodel() { if (!this.made || this.phase > 1 || ['change', 'dying'].includes(this.state)) return; const { root, p } = this.makeModel(), { ice, sheet, coat } = this.paint, hat = this.p.hat?.visible; this.made.forEach(o => this.root.remove(o)); this.made = [...root.children]; this.root.add(...this.made); this.p = p; if (p.hat) p.hat.visible = hat; this.paint = new Paint(this.root); Object.assign(this.paint, { ice, sheet, coat }); if (ice || sheet || coat) this.paint.show(); this.pose(0); }
   set(state) { this.state = state; this.t = 0; }
   // The nearest elf who is in this room and standing up.
-  get target() { let best = null; for (const p of this.game.players) if (!p.down && this.game.world.roomAt(p.x, p.z) === this.room && (!best || dist(this, p) < dist(this, best))) best = p; return best; }
+  get target() { let best = null; for (const p of this.game.players) if (!p.down && !(p.hidden > 0) && this.game.world.roomAt(p.x, p.z) === this.room && (!best || dist(this, p) < dist(this, best))) best = p; return best; }
 
   update(dt) {
     this.paint.update(dt);
@@ -50,7 +51,7 @@ export class Enemy {
     else { if (d > far) this.go(angleTo(this, who), cfg.speed, dt); else if (d < 2.6) this.go(angleTo(who, this), cfg.speed, dt); else if (cfg.circles) this.go(angleTo(this, who) + 1.5, cfg.speed * 0.8, dt); else this.angle = turnTo(this.angle, angleTo(this, who), dt * 6); if (d < 7.5 && this.wait <= 0) this.windup(who); }
   }
   go(angle, speed, dt) {
-    if (this.slow > this.game.clock) speed *= 0.5;                                            // next to somebody in a Blizzard Suit
+    if (this.slow > this.game.clock || this.sticky > this.game.clock) speed *= 0.5;                                            // next to somebody in a Blizzard Suit, or covered in gravy
     if (this.cfg.lag) {                                                                       // a bad connection: it stands still, and then it is suddenly closer. It is a ghost, so it goes through everything but the outside walls
       this.angle = angle; if ((this.late = (this.late || 0) + dt) < this.cfg.lag) return; this.late = 0; const puff = () => this.game.fx.burst(this.x, 0.8, this.z, { n: 8, colors: this.colors, speed: 2 }); puff(); const who = this.target, far = Math.min(speed * this.cfg.lag, who ? Math.max(0.3, dist(this, who) - 1) : 9) / 6; for (let i = 0; i < 6; i++) this.game.world.move(this, Math.sin(angle) * far, Math.cos(angle) * far, true); puff(); return;
     }
@@ -83,7 +84,7 @@ export class Enemy {
     if (how === 'sword' && this.cfg.blocks && this.state === 'walk' && this.blockWait <= 0 && this.cold <= 0 && Math.random() < this.cfg.blocks) { this.blockWait = 2.5; this.blocking = 0.5; sfx('block'); this.game.fx.text(this.x, 1.7, this.z, 'Clonk!', 'ice'); return; }
     this.nap = 0; damage = Math.round(damage); this.hp -= damage; this.game.tally.hit(this, damage, how); this.paint.flash(); sfx('hit'); this.game.fx.text(this.x, this.tall || 1.6, this.z, damage, 'dmg'); this.game.fx.burst(this.x, 0.8, this.z, { n: 7, colors: this.colors, speed: 3 });
     if (!this.isBoss) { const a = Math.atan2(this.x - fromX, this.z - fromZ); this.pushX = Math.sin(a) * push; this.pushZ = Math.cos(a) * push; }
-    if (this.hp <= 0) this.defeat();
+    if (this.hp <= 0) this.defeat(); else taint(this, damage, how);
   }
   freeze(seconds) { if (this.state === 'dying' || this.state === 'sleep') return; this.cold = seconds; this.cancel(); this.paint.freeze(true); this.game.fx.text(this.x, 1.9, this.z, 'Brrr!', 'ice'); }
   doze(seconds, text = 'Zzz...') { if (this.state === 'dying' || this.state === 'sleep') return; this.nap = seconds; this.jig = text !== 'Zzz...'; this.cancel(); this.game.fx.text(this.x, 1.9, this.z, text, 'ice'); }

@@ -47,7 +47,7 @@ export function addTile(game, m) {
     if (tile.open && Math.random() < dt * 12) game.fx.burst(m.x, 0.2, m.z, { n: 1, colors: C, speed: 1, up: 5, grav: 1, life: 1 });
   };
   tile.label = () => !m.room.cleared ? '' : tile.open ? (tile.grow === 1 ? 'Jump in!' : '') : 'Is this broken?';
-  tile.use = () => { if (tile.open) { game.enterGlitch(); return; } tile.open = true; game.glitchFound = true; game.save(); sfx('bzzt'); sfx('portal'); game.fx.bump(0.3, m); game.fx.explosion(m.x, m.z, 1.6, C); game.hud.banner('The floor is broken!', 'Something down there says "BEEP".', 4); };
+  tile.use = () => { if (tile.open) { game.enterArea('glitch'); return; } tile.open = true; game.glitchFound = true; game.save(); sfx('bzzt'); sfx('portal'); game.fx.bump(0.3, m); game.fx.explosion(m.x, m.z, 1.6, C); game.hud.banner('The floor is broken!', 'Something down there says "BEEP".', 4); };
   return game.addThing(tile);
 }
 // The way into the Spanish world: a flag on the wall of floor 3. It waves, although there is no wind, and it says hello.
@@ -60,7 +60,7 @@ export function addFlag(game, m) {
   };
   flag.label = () => (!m.room.cleared ? '' : flag.open ? 'Go behind the flag!' : 'A flag? Say "¡Hola!"');
   flag.use = () => {
-    if (!game.spainOpen) { sfx('no'); game.hud.toastAll('"¡Hasta luego!" says the flag. That means: see you later! (Save Christmas first.)', 5); return; } if (flag.open) { game.enterSpain(); return; }
+    if (!game.won) { sfx('no'); game.hud.toastAll('"¡Hasta luego!" says the flag. That means: see you later! (Save Christmas first.)', 5); return; } if (flag.open) { game.enterArea('spain'); return; }
     flag.open = true; flag.range = 1.8; game.spainFound = true; game.save(); sfx('solve'); sfx('drum1'); game.fx.bump(0.2, m); game.fx.explosion(m.x, m.z, 1.6, [0xc8102e, 0xffc72c, 0xffffff]); game.hud.banner('¡Hola, elfos!', 'There is a door behind the flag, and you can hear guitars...', 4);
   };
   return game.addThing(flag);

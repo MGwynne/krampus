@@ -146,6 +146,10 @@ const SILENT = 'G4:1.5 A4:0.5 G4 E4:3 G4:1.5 A4:0.5 G4 E4:3 D5:2 D5 B4:3 C5:2 C5
 const SONGS = {
   night:   { tune: parse(SILENT), bass: parse(('C3 G3 E3 '.repeat(4) + 'G2 D3 B3 '.repeat(2) + 'C3 G3 E3 '.repeat(2) + ('F2 C3 A3 '.repeat(2) + 'C3 G3 E3 '.repeat(2)).repeat(2) + 'G2 D3 B3 '.repeat(2) + 'C3 G3 E3 '.repeat(3) + 'G2 D3 B3 ' + 'C3 G3 E3 '.repeat(2))), beat: 0.56, wave: 'triangle' },
   spain:   { tune: parse(OLE), bass: parse('A2 E3:0.5 E3:0.5 A2 E3 G2 D3:0.5 D3:0.5 G2 D3 F2 C3:0.5 C3:0.5 F2 C3 E2 B2:0.5 B2:0.5 E2 G#2'), beat: 0.33, wave: 'triangle' },
+  // Made up for the Christmas dinner: a fat, happy tune that bounces like a plate of sprouts
+  dinner:  { tune: parse('C5 E5:0.5 E5:0.5 G5 E5 F5 D5:0.5 D5:0.5 B4:2 C5 E5:0.5 E5:0.5 G5 A5 G5:0.5 F5:0.5 E5:0.5 D5:0.5 C5:2 A4 C5:0.5 C5:0.5 F5 A5 G5 E5:0.5 E5:0.5 C5:2 D5 D5:0.5 E5:0.5 F5 D5 G5:0.5 A5:0.5 G5:0.5 F5:0.5 D5 B4 C5 G4 E4 G4 C5:2 -:2'), bass: parse('C3 G3 C3 G3 D3 G3 G2 G3 C3 G3 E3 G3 G2 G3 C3 G3 F2 C3 F3 C3 C3 G3 E3 G3 D3 A3 D3 A3 G2 D3 G3 D3 C3 G3 C3 G3 C3:2 G2:2'), beat: 0.3, wave: 'triangle' },
+  // Made up for the dungeon: a march for very brave people with very short legs
+  dungeons: { tune: parse('D4:1.5 D4:0.5 F4 A4 G4:1.5 F4:0.5 E4:2 D4:1.5 D4:0.5 F4 A4 D5:3 C5 Bb4:1.5 A4:0.5 G4 Bb4 A4:1.5 G4:0.5 F4:2 E4:1.5 F4:0.5 G4 E4 A4:3 -:1 D5:1.5 C5:0.5 Bb4 D5 C5:1.5 Bb4:0.5 A4:2 G4:1.5 A4:0.5 Bb4 G4 A4:2 F4 E4 D4:1.5 D4:0.5 F4 A4 G4 E4 C#4 E4 D4:3 -:1'), bass: parse('D2 D3 A2 D3 C3 G2 C3 G2 D2 D3 A2 D3 Bb2 F2 Bb2 C3 G2 D3 G2 D3 F2 C3 F2 C3 C3 G2 C3 G2 A2 E3 A2 C#3'), beat: 0.36, wave: 'triangle' },
   // Jingle Bells, but somebody has dropped it
   glitch:  { tune: parse(JINGLE.replace(/B4/g, 'Bb4').replace(/E5/g, 'Eb5').replace(/A4/g, 'G#4')), bass: parse('G2:0.5 G3:0.5 G2:0.5 G3:0.5 G2:0.5 G3:0.5 F2:0.5 F3:0.5 Eb2:0.5 Eb3:0.5 Eb2:0.5 Eb3:0.5 D2:0.5 D3:0.5 D2:0.5 F#3:0.5'), beat: 0.24, wave: 'square' },
   // The Carol of the Bells, by candlelight

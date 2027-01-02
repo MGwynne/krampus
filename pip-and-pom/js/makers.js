@@ -11,7 +11,7 @@ import { MADE_OF, POWERS, WEAPONS } from './parts.js';
 
 const SIDES = [-1, 1], WHITE = 0xffffff, INK = 0x2a1a2e, GOLD = 0xffc93c, BONE = 0xf0e4c8, RED = 0xe2273b, PIT = 0x1a1020;
 const darker = (c, k = 0.7) => new T.Color(c).multiplyScalar(k).getHex();
-const MAGIC = { none: 0, freeze: 0x8fdcff, fire: 0xff7a2c, zap: 0xffe14a, boom: 0xff5fa8, hug: 0xff4460, shrink: 0xb48cff, scare: 0xe8d8ff, roots: 0x5cffd8, glitch: 0xff3fd0 };
+const MAGIC = { none: 0, freeze: 0x8fdcff, fire: 0xff7a2c, zap: 0xffe14a, boom: 0xff5fa8, hug: 0xff4460, poison: 0x6fd63a, shrink: 0xb48cff, scare: 0xe8d8ff, roots: 0x5cffd8, glitch: 0xff3fd0 };
 const CYAN = 0x39f3ff, PINK = 0xff3fd0, bits = (g, n, put, s = 0.07) => { for (let i = 0; i < n; i++) { const k = s * (0.6 + i * 37 % 5 * 0.2); add(g, 'raw', [k * 1.6, k, k], [CYAN, PINK, WHITE][i % 3], put(i), { glow: 1 }); } };       // loose pixels
 const BARK = 0x4c3552, BARK2 = 0x6a4a72, MEAT = 0x7a1a28, SAP = 0xff3b4a;
 
@@ -29,6 +29,7 @@ export function weaponModel(d) {
   if (d.weapon === 'boomerang') { for (const s of SIDES) add(g, 'box', [0.12, 0.07, 0.5, 0.03], s < 0 ? A : B, [s * 0.14, 0, 0.32], { rot: [0, s * 0.75, 0], ...o }); tip = 0.15; }
   if (d.weapon === 'scythe') { stick(1.15, 0.04); vine(g, [[0, 0, 1.1], [-0.25, 0, 1.2], [-0.5, 0, 1.1], [-0.68, 0, 0.88], [-0.76, 0, 0.62]], 0.1, 0.012, A, 0, o); add(g, 'gem', [0.09], B, [0, 0, 1.12], o); tip = 1.2; }
   if (d.weapon === 'staff') { vine(g, [[0, 0, -0.1], [0.04, 0, 0.3], [-0.04, 0, 0.65], [0.05, 0, 0.95], [0.2, 0, 1.05], [0.24, 0, 0.9]], 0.05, 0.025, B, 0, o); vine(g, [[0.02, 0, 0.9], [-0.12, 0, 1.02], [-0.08, 0, 1.18], [0.06, 0, 1.2]], 0.035, 0.012, B, 0, o); add(g, 'sph', [0.1, 12], m.glow ? A : 0x5cffd8, [0.06, 0, 1.06], { glow: 1 }); tip = 1.05; }
+  if (d.weapon === 'gravy') { stick(0.3); add(g, 'sph', [0.2, 16], B, [0, 0.05, 0.42], { scale: [0.85, 0.8, 1.3], ...o }); add(g, 'cyl', [0.15, 0.15, 0.03, 16], 0x7a3f18, [0, 0.2, 0.4]); add(g, 'tor', [0.15, 0.025], A, [0, 0.2, 0.4], { rot: [Math.PI / 2, 0, 0], ...o }); add(g, 'cyl', [0.05, 0.085, 0.3, 12], B, [0, 0.08, 0.74], along); add(g, 'tor', [0.06, 0.025], A, [0, 0.08, 0.89], o); add(g, 'cyl', [0.042, 0.042, 0.02, 10], 0x7a3f18, [0, 0.08, 0.895], along); add(g, 'sph', [0.04, 8], 0x7a3f18, [0, 0.0, 0.9], { scale: [1, 1.7, 1] }); tip = 0.9; }
   if (d.made === 'thorn') for (let i = 0; i < 6; i++) add(g, 'cone', [0.025, 0.14, 4], 0xd9ccb0, [Math.sin(i * 2.4) * 0.07, Math.cos(i * 2.4) * 0.07, tip * (0.3 + i * 0.12)], { rot: [Math.cos(i * 2.4) * 1.2, 0, -Math.sin(i * 2.4) * 1.2] });
   if (d.made === 'pixel') bits(g, 9, i => [Math.sin(i * 2.4) * 0.1, Math.cos(i * 2.4) * 0.1, tip * (0.2 + i * 0.09)], 0.05);
   if (d.made === 'shadow') for (let i = 0; i < 4; i++) add(g, 'sph', [0.028, 6], 0xb48cff, [Math.sin(i * 1.7) * 0.1, Math.cos(i * 1.7) * 0.1, tip * (0.35 + i * 0.2)], { glow: 1 });

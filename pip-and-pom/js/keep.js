@@ -11,8 +11,9 @@
 //
 // To add a reward: a line in REWARDS, and game.earn('its name') where it is won. Never push to s.outfits yourself: use give().
 // ---------------------------------------------------------------------------
-import { AGAIN_GIFTS, ITEMS, MODE_ORDER, OUTFITS, PLAYER, SPELLS, xpFor } from './config.js';
+import { ITEMS, MODE_ORDER, OUTFITS, PLAYER, SPELLS, xpFor, ARMS } from './config.js';
 import { FLOORS, MAIN } from './floors.js';
+import { AREAS, BESTS, FLAGS } from './areas.js';
 import { get, json, put, putTwice, readTwice } from './store.js';
 
 export const SAVES = { 1: 'pip-and-pom-save-1', 2: 'pip-and-pom-save-2' }, EXTRAS = 'pip-and-pom-extras', BEATEN = 'pip-and-pom-beaten', TIMES = 'pip-and-pom-times', EARNED = 'pip-and-pom-earned', MILES = 'pip-and-pom-milestones';
@@ -22,9 +23,9 @@ export const newRun = () => 'r' + Date.now().toString(36) + Math.floor(Math.rand
 // --------------------------------------------------------------- rewards ---
 // What a milestone is worth, for every elf who was there. It is looked up each time, so a reward that is added later is given to
 // everybody who has already done it.
-export const REWARDS = { krampus: ['outfit:krampus'], glitch: ['outfit:glitch'], spain: ['outfit:sombrero'], ghostsanta: ['outfit:ghost'], sack: ['outfit:santa'], legend: ['outfit:gold'] };
-const PROOF = { darkWon: 'krampus', glitchWon: 'glitch', spainWon: 'spain' };                     // what a saved game says, and the milestone it proves
-const LISTS = { outfit: 'outfits', spell: 'spells', weapon: 'weapons' }, SETS = Object.values(LISTS), ARMS = ['sword', ...AGAIN_GIFTS.filter(g => g.startsWith('weapon:')).map(g => g.slice(7))], KNOWN = { outfits: id => !!OUTFITS[id], spells: id => !!SPELLS[id], weapons: id => ARMS.includes(id) };
+export const REWARDS = { krampus: ['outfit:krampus'], glitch: ['outfit:glitch'], spain: ['outfit:sombrero'], dinner: ['outfit:pudding'], dungeon: ['outfit:master20'], ghostsanta: ['outfit:ghost'], sack: ['outfit:santa'], legend: ['outfit:gold'] };
+const PROOF = Object.fromEntries(AREAS.map(A => [A.won, A.done]));                     // what a saved game says, and the milestone it proves
+const LISTS = { outfit: 'outfits', spell: 'spells', weapon: 'weapons' }, SETS = Object.values(LISTS), CARRY = ['sword', ...ARMS], KNOWN = { outfits: id => !!OUTFITS[id], spells: id => !!SPELLS[id], weapons: id => CARRY.includes(id) };
 // The one and only way to give somebody something to keep. True if it is new.
 export function give(s, gift) {
   const [kind, id] = gift.split(':'), k = LISTS[kind]; if (k) { if ((s[k] ??= []).includes(id)) return false; s[k].push(id); return true; }
@@ -39,7 +40,7 @@ export function joinElf(a, b) {
   const o = {}; for (const k of SETS) o[k] = [...new Set([...words(a?.[k]), ...words(b?.[k])])]; for (const k of MOST) { const v = [a?.[k], b?.[k]].filter(good); if (v.length) o[k] = Math.max(...v); }
   const w = [a?.wait, b?.wait].filter(v => good(v) && v > 0); if (w.length) o.wait = Math.min(...w); for (const k of ['pet', 'jingle']) if (a?.[k] || b?.[k]) o[k] = true; return o;
 }
-const YES = ['won', 'darkWon', 'found', 'glitchWon', 'glitchFound', 'spainWon', 'spainFound'], FAR = ['best', 'round', 'darkBest', 'glitchBest', 'spainBest'];
+const YES = ['won', ...FLAGS], FAR = ['best', 'round', ...BESTS];
 const joinFlags = (a, b) => { const o = {}; for (const k of YES) if (a?.[k] || b?.[k]) o[k] = true; for (const k of FAR) { const v = [a?.[k], b?.[k]].filter(good); if (v.length) o[k] = Math.max(...v); } return o; };
 const each = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)), joinWho = (n, a, b) => each(n, i => joinElf(a?.[i], b?.[i]));
 const joinMarks = (a = {}, b = {}) => { const o = { ...a }; for (const [id, m] of Object.entries(b || {})) o[id] = o[id] ? { t: Math.min(o[id].t || m.t, m.t || o[id].t), g: each(2, i => [...new Set([...words(o[id].g?.[i]), ...words(m?.g?.[i])])]) } : m; return o; };

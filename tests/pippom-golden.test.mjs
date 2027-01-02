@@ -19,7 +19,7 @@ check('it changes nothing else: the level, the costumes, the floor and the cards
 check('a whole minute in the middle of the last boss, standing still: not a scratch', '&floor=5&boss&players=1&golden', async p => {
   const r = await p.evaluate(() => { const a = g.players[0]; let low = a.s.health; for (let i = 0; i < 60; i++) { a.x = g.boss.x + 0.8; a.z = g.boss.z + 0.8; step(1); low = Math.min(low, a.s.health); } return [low === a.maxHealth, a.down, g.state]; }); assert.deepEqual(r, [true, false, 'playing']); await shot(p, 'gold-boss');
 });
-for (const f of [8, 13, 18]) check(`the boss of floor ${f} cannot hurt a golden elf either, and can still be beaten`, `&floor=${f}&boss&players=1&golden&level=20`, async p => {
+for (const f of [8, 13, 18, 23, 30]) check(`the boss of floor ${f} cannot hurt a golden elf either, and can still be beaten`, `&floor=${f}&boss&players=1&golden&level=20`, async p => {
   const r = await p.evaluate(() => { const a = g.players[0]; let ok = true; for (let i = 0; i < 25; i++) { a.x = g.boss.x + 0.9; a.z = g.boss.z + 0.9; step(1); ok &&= a.s.health >= a.maxHealth && !a.down; } return ok; }); assert.equal(r, true);
 });
 check('in the Workshop and the other games too, but a game against your brother stays fair', '&game=tower&players=2', async p => {

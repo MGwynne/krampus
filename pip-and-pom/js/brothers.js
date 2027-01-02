@@ -13,6 +13,7 @@ import { FLOORS } from './floors.js';
 import { GAME_BOSSES } from './parts.js';
 import { person, thing } from './models.js';
 import { petDesign } from './makers.js';
+import { AREAS } from './areas.js';
 import { CATS, wag } from './pet.js';
 import { ROPES, drawRing } from './ring.js';
 import { sfx, music } from './audio.js';
@@ -25,13 +26,15 @@ const KITS = {
   gnarlwick: ['quake', 'Root stomp', 'twirl', 'Whirling branches'], mamaBramble: ['ring', 'Pillow seeds', 'blink', 'Dig under'], nightwhisper: ['blanket', 'Sleepy blanket', 'blink', 'Into the dark'], krampus: ['rain', 'Naughty pillows', 'twirl', 'Chain spin'],
   foreman: ['fan', 'Pillow machine', 'dash', 'Turbo'], washer: ['ring', 'Spin cycle', 'twirl', 'Extra rinse'], santa2: ['fan', 'Update: pillows', 'dash', 'Rocket boots'], kingPixel: ['rain', 'Falling blocks', 'hop', 'Super jump'], gameOver: ['ring', 'Extra lives', 'blink', 'Lag'],
   donTurron: ['quake', 'Nutty stomp', 'dash', 'Slide'], granPinata: ['ring', 'Fiesta!', 'twirl', 'Party spin'], granTio: ['rain', 'Presents. Oh dear.', 'hop', 'Log roll'], reyCamello: ['blanket', 'Camel blanket', 'dash', 'Gallop'], medianoche: ['ring', 'Twelve bells', 'blink', 'Tick, tock'],
+  gravyBoat: ['rain', 'Gravy shower', 'dash', 'Full sail'], kingEdward: ['roll', 'Potato roll', 'hop', 'Royal hop'], bigPig: ['blanket', 'The biggest blanket', 'twirl', 'Piggy spin'], brusselMuscle: ['quake', 'Parp!', 'dash', 'Star jump'], baronPudding: ['ring', 'Pudding party', 'twirl', 'Flaming twirl'],
+  goblinKing: ['fan', 'Stolen pillows', 'dash', 'Sneak off'], megaMimic: ['quake', 'Lid slam', 'hop', 'Hungry hop'], beholder: ['ring', 'Ten little looks', 'blink', 'Blink'], archlich: ['rain', 'Books everywhere', 'blink', 'Turn invisible'], cinderclaw: ['fan', 'Hot pillows', 'hop', 'Flap'], demogorgon: ['fan', 'Two heads throw', 'twirl', 'Tentacle twirl'], dungeonSanta: ['rain', 'Roll for pillows', 'blink', 'Turn the page'],
 };
-const FACE = { megaElf: '🧝', smallSanta: '🎅', snowman: '⛄', reindeer: '🦌', masterSanta: '👑', gnarlwick: '🌳', mamaBramble: '🌿', nightwhisper: '🌙', krampus: '😈', foreman: '🤖', washer: '🧦', santa2: '🚀', kingPixel: '👾', gameOver: '🕹️', donTurron: '🍫', granPinata: '🪅', granTio: '🪵', reyCamello: '🐪', medianoche: '🕛' };
+const FACE = { megaElf: '🧝', smallSanta: '🎅', snowman: '⛄', reindeer: '🦌', masterSanta: '👑', gnarlwick: '🌳', mamaBramble: '🌿', nightwhisper: '🌙', krampus: '😈', foreman: '🤖', washer: '🧦', santa2: '🚀', kingPixel: '👾', gameOver: '🕹️', donTurron: '🍫', granPinata: '🪅', granTio: '🪵', reyCamello: '🐪', medianoche: '🕛', gravyBoat: '⛵', archlich: '💀', cinderclaw: '🐉', kingEdward: '🥔', bigPig: '🐷', brusselMuscle: '🥬', baronPudding: '🍮', goblinKing: '👺', megaMimic: '🧰', beholder: '👁️', demogorgon: '🐙', dungeonSanta: '🎲' };
 const ICON = { quake: '💥', fan: '🪶', blanket: '🛌', roll: '🦌', rain: '🌧️', ring: '🌟' };
 export const canBe = Object.keys(KITS);
 // The bosses you have beaten, in the story, the secret places, or the boxing ring. Everybody has at least Mega Elf.
 export function beatenBosses() {
-  const f = progress.found, L = new Set(['megaElf', ...(f.ring || [])]), upTo = (from, n) => { for (let i = 0; i < (n || 0); i++) L.add(FLOORS[from + i]?.boss); }; upTo(0, f.floors); upTo(5, f.dark); upTo(8, f.glitch); upTo(13, f.spain); if (progress.krampus) L.add('krampus'); return GAME_BOSSES.filter(o => KITS[o.id] && L.has(o.id));
+  const f = progress.found, L = new Set(['megaElf', ...(f.ring || [])]), upTo = (from, n) => { for (let i = 0; i < (n || 0); i++) L.add(FLOORS[from + i]?.boss); }; upTo(0, f.floors); for (const A of AREAS) upTo(A.from, f[A.id]); if (progress.krampus) L.add('krampus'); return GAME_BOSSES.filter(o => KITS[o.id] && L.has(o.id));
 }
 
 // ------------------------------------------------------------- bonking ---

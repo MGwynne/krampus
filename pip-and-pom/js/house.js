@@ -13,17 +13,17 @@ import { gallery } from './drawn.js';
 import { adventTree, newest } from './advent.js';
 import { sfx, music } from './audio.js';
 
-const SONGS = ['title', 'dungeon', 'boss', 'victory', 'dark', 'glitch', 'ghost', 'spain'], PRIZE = { duel: 'snowball', brothers: 'pillow', eve: 'nightcap', sleigh: 'bell', tower: 'arch', mask: 'mask', baddie: 'giant', sack: 'present', castle: 'bigball', hack: 'computer' };
+const SONGS = ['title', 'dungeon', 'boss', 'victory', 'dark', 'glitch', 'ghost', 'spain', 'dinner', 'dungeons'], PRIZE = { duel: 'snowball', brothers: 'pillow', eve: 'nightcap', sleigh: 'bell', tower: 'arch', mask: 'mask', baddie: 'giant', sack: 'present', castle: 'bigball', hack: 'computer' };
 export class House extends Extra {
   wardrobe = true;
   start() {
-    const { game: g } = this, map = plainRoom(21, 19, { layout: 'open', amount: 0 }, 4); for (const row of map) for (let c = 0; c < row.length; c++) if (row[c] !== '.') row[c] = '.'; map[0][0] = map[0][20] = map[18][0] = map[18][20] = 'O'; map[11][10] = '@'; for (const [x, z] of [[6, 11], [14, 11], [10, 15]]) map[z][x] = ',';
-    this.floor({ name: 'Your house', theme: 'workshop', size: [21, 19], rooms: { boss: { at: [0, 0], map: written(map) } } }, this.mine(), { song: 'title' }); this.settle(); const R = this.room = g.world.rooms.boss; this.costumes(R); this.trophies(R, R.z0 + 10); gallery(this, [-2, 2, -4, 4, -6, 6].map(x => [R.x + x, R.z0 + 13.4])); this.jukebox(R.x - 3, R.z1 - 0.6); this.bed(R.x + 3.4, R.z1 - 1.2); this.mat(R.x, R.z1); this.tree(R.x + 6.4, R.z1 - 1);
+    const { game: g } = this, rows = Math.ceil((COSTUMES.length + 1) / 10), deep = 10 + rows * 3, map = plainRoom(21, deep, { layout: 'open', amount: 0 }, 4); for (const row of map) for (let c = 0; c < row.length; c++) if (row[c] !== '.') row[c] = '.'; map[0][0] = map[0][20] = map[deep - 1][0] = map[deep - 1][20] = 'O'; map[deep - 8][10] = '@'; for (const [x, z] of [[6, deep - 8], [14, deep - 8], [10, deep - 4]]) map[z][x] = ',';
+    this.floor({ name: 'Your house', theme: 'workshop', size: [21, deep], rooms: { boss: { at: [0, 0], map: written(map) } } }, this.mine(), { song: 'title' }); this.settle(); const R = this.room = g.world.rooms.boss; this.costumes(R); this.trophies(R, R.z1 - 8); gallery(this, [-2, 2, -4, 4, -6, 6].map(x => [R.x + x, R.z1 - 4.6])); this.jukebox(R.x - 3, R.z1 - 0.6); this.bed(R.x + 3.4, R.z1 - 1.2); this.mat(R.x, R.z1); this.tree(R.x + 6.4, R.z1 - 1);
     g.hud.banner('Your house', 'Welcome home!'); if (!progress.done.house) { progress.done.house = true; this.best(1); } g.after(2.6, () => g.hud.toastAll('Walk up to a costume to try it on. It stays on in the story!', 5));
   }
   // Each of these puts one part of the house in its place. Santa's castle (santahome.js) has them too, in more rooms.
-  costumes(R, across = 10) {
-    ['plain', ...COSTUMES].forEach((id, i) => this.costume(id, R.x0 + (across < 10 ? 0.6 : 1) + (i % across) * 2, R.z0 + 1 + Math.floor(i / across) * 3, i));
+  costumes(R, across = 10, L = ['plain', ...COSTUMES], top = 1) {
+    L.forEach((id, i) => this.costume(id, R.x0 + (across < 10 ? 0.6 : 1) + (i % across) * 2, R.z0 + top + Math.floor(i / across) * 3, i));
   }
   costume(id, x, z, i = 0) {
     const { game: g } = this, own = id => g.stats.some(s => s.outfits.includes(id)), o = OUTFITS[id], has = own(id), m = has ? heroModel(0, HEROES[0].color, id).root : thing('box' + (i % 3 + 1)); this.stand(x, z, m, has ? 0.8 : 0.7, has ? 0xe2273b : 0x8f8a9a); g.addThing({ x, z: z + 0.6, range: 1.15, label: p => (!has ? (o.bonus ? '🌟 For whoever finishes on Extreme too!' : '??? Not found yet') : !p.s.outfits.includes(id) ? `${o.name}: not yours yet` : p.outfit === id ? `${o.icon} You are wearing this` : `Try on ${o.name}`), use: p => { if (!p.s.outfits.includes(id)) { sfx('no'); return; } if (p.outfit !== id) { p.wear(id); g.patchSave((s, k) => { if (k === p.i && s.outfits.includes(id)) s.outfit = id; }); g.hud.toast(p.i, `${o.icon} ${o.name}: ${o.text}`, 4); } } });

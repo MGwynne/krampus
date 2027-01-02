@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// elements.js: the suits made of fire, ice, wind and lightning. The ghosts of the first four bosses have them.
+// elements.js: the suits made of fire, ice, wind and lightning, and the one that stinks. The ghosts of the first four bosses have them.
 //   wiggle(p, t)          makes the flames flicker and the tornado turn. p = the moving parts of the model
 //   aura(player, dt)      what happens all the time while you wear one
 //   strikeWith(player, e, damage)   what your weapon does as well, every time it hits
@@ -46,6 +46,20 @@ export function twister(p, damage) {
     for (const e of [...game.enemies]) if (!met.has(e) && !['dying', 'sleep'].includes(e.state) && gap(e, x, z) < 1.1 + e.radius) { met.add(e); burn(p, e, damage, 1); lift(p, e, damage); }
   }, () => { rings.forEach(w => w.children[0].geometry.dispose()); M.forEach(m => m.dispose()); });
 }
+// Poison: it goes on hurting for a while, and every new hit makes it worse (up to three times as bad). Bosses too.
+const SICK = [0x6fd63a, 0xb6f05a, 0x3f8a1f];
+export function poison(e, damage) {
+  const { game } = e; if (e.state === 'dying' || e.invincible) return; const each = Math.max(1, damage * 0.13); if (e.ill) { e.ill.left = 4; e.ill.each = Math.min(Math.max(each, e.ill.most), e.ill.each + each); e.ill.most = Math.max(e.ill.most, each * 3); return; }
+  const ill = e.ill = { left: 4, each, most: each * 3 }, src = game.tally.src; let t = 0; e.paint.sicken(true); game.fx.text(e.x, e.tall || 1.9, e.z, '🤢 Urgh!', 'ice'); sfx('splat');
+  const well = () => { if (e.ill === ill) e.ill = null; if (e.state !== 'dying') e.paint.sicken(false); };
+  const h = game.fx.play(null, 600, (k, dt) => { if (e.ill !== ill) { h.remove(); return; } dt ||= 1 / 60; if (e.state === 'dying' || !game.enemies.includes(e) || (ill.left -= dt) <= 0) { well(); return; } if (e.invincible) return; if (Math.random() < dt * 9) game.fx.burst(e.x, (e.tall || 1.5) * (0.4 + Math.random() * 0.4), e.z, { n: 1, colors: SICK, speed: 0.4, up: 1.4, grav: -1.2, life: 0.8, size: 0.1, spread: e.radius }); if ((t += dt) > 0.7) { t = 0; game.tally.as(src, () => e.hurt(ill.each, 'poison', e.x, e.z, 0)); } });
+}
+// Somebody is hurt. Was it by an elf in a Stinky Sprout Suit? Then whatever it was (a sword, a snowball, a spell) was poisonous.
+export function taint(e, damage, how) {
+  if (how === 'poison' || how === 'pet') return; const { game } = e, L = game.players.filter(p => p.outfit === 'stinky' && !p.down && !p.s.design && !p.s.body); if (!L.length) return; const who = game.tally.src?.p; if (!who || L.includes(who)) poison(e, damage);
+}
+// Gravy! It runs down all over you, and it is very hard to walk in.
+export function drench(e, n = 0.3) { const { game } = e; if (e.state === 'dying') return; if (!(e.sticky > game.clock)) { game.fx.text(e.x, e.tall || 1.9, e.z, 'Splosh!', 'xp'); } e.sticky = game.clock + 4.5; e.paint.pour(n); game.fx.burst(e.x, (e.tall || 1.5) * 0.75, e.z, { n: 9, colors: [0x7a3f18, 0x9a5526, 0xc27a3c], speed: 2.2, up: 3, size: 0.12, life: 0.6 }); }
 const HIT = {
   firenado: (p, e, damage) => { burn(p, e, damage, 2); lift(p, e, damage); if ((p.blows = (p.blows || 0) + 1) % 5 === 0) twister(p, damage); },
   snowstorm: (p, e, damage) => { HIT.blizzard(p, e); HIT.storm(p, e, damage, q => { if (q.state !== 'dying' && !(q.warm > p.game.clock)) { q.warm = p.game.clock + (q.isBoss ? 8 : 3.5); q.freeze(q.isBoss ? 0.7 : 1.5); } }); },
@@ -58,6 +72,8 @@ const HIT = {
 export const strikeWith = (p, e, damage) => { if (!p.s.design && !p.s.body) HIT[p.outfit]?.(p, e, damage); };
 
 const AURA = {
+  // Flies like you. Nobody else does.
+  stinky: (p, dt) => { if (Math.random() < dt * 5) p.game.fx.burst(p.x, 0.5 + Math.random() * 0.9, p.z, { n: 1, colors: SICK, speed: 0.3, up: 1, grav: -0.8, life: 0.9, size: 0.08, spread: 0.35 }); },
   flame: (p, dt) => { if (Math.random() < dt * 16) p.game.fx.burst(p.x, 0.5 + Math.random() * 0.8, p.z, { n: 1, colors: FIRE, speed: 0.5, up: 2.6, grav: -1, life: 0.55, size: 0.1, spread: 0.3 }); },
   // Brrr! Everybody who comes near you is slow.
   blizzard: (p, dt) => { const { game } = p; if (Math.random() < dt * 14) { const a = Math.random() * 6.283, r = 0.5 + Math.random() * 1.8; game.fx.burst(p.x + Math.sin(a) * r, 1.7, p.z + Math.cos(a) * r, { n: 1, colors: SNOW, speed: 1.2, up: 0.1, grav: 2.4, life: 1, size: 0.07 }); } for (const e of game.enemies) if (e.room === p.room && dist(e, p) < 2.6 + e.radius) e.slow = game.clock + 0.4; },

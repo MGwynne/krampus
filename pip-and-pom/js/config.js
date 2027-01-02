@@ -30,7 +30,7 @@ export const xpFor = level => 100 + 150 * (level - 1) + 12 * Math.max(0, level -
 
 // The usual level on each floor, the first time you play. Play again with a higher level, and the baddies are stronger too:
 // see growth() in game/js/stronger.js. On a floor you have never finished you may be a few levels ahead before that starts.
-export const USUAL = [1, 2, 4, 6, 9, 11, 14, 17, 19, 21, 23, 25, 27, 9, 10, 11, 12, 14], SPARE = 5;
+export const USUAL = [1, 2, 4, 6, 9, 11, 14, 17, 19, 21, 23, 25, 27, 9, 10, 11, 12, 14, 10, 11, 12, 13, 15, 12, 13, 14, 15, 16, 17, 19], SPARE = 5;
 
 export const ITEMS = {
   snowball: { name: 'Magic Snowball', text: 'Throw it at them!', icon: '❄️', wait: 3, damage: 22 },
@@ -57,6 +57,7 @@ export const SPELLS = {
   time: { name: 'Time Stop', text: 'Every baddie stands still, even a boss', icon: '⏳', mana: 80, time: 5, color: 0xfff1a8 },
   giant: { name: 'Giant Pet', text: 'Your pet gets ENORMOUS!', icon: '🐾', mana: 60, damage: 1.1, reach: 1.7, time: 10, every: 0.9, color: 0xff8a1f },     // on floor 4 when you play again, if you have a pet
 };
+export const ARMS = ['wand', 'boomerang', 'staff', 'gravy'], LATE_ARMS = ['gravy'];      // the weapons you can find, and the ones from places that came after the castle
 // In the chests of floors 1, 3 and 5, a bit more each time you play again.
 export const AGAIN_GIFTS = ['weapon:wand', 'spell:missile', 'spell:ice', 'weapon:boomerang', 'spell:sleep', 'spell:fire', 'weapon:staff', 'spell:bolt', 'spell:time'];
 
@@ -107,6 +108,17 @@ export const OUTFITS = {
   // Only in the Spanish world, behind the flag
   king: { name: 'Three Kings Cloak', text: 'Hearts help you more, and you get more stars', icon: '🤴', heal: 1.6, xp: 1.25 },
   sombrero: { name: 'Sombrero Suit', text: 'Every 4th swing you shake your maracas, and everybody has to dance!', icon: '💃', sword: 1.35, every: 4, range: 3.4, time: 2 },
+  // Only at the Christmas dinner
+  chef: { name: 'Head Chef', text: 'Hearts help you more, and your special item is ready sooner', icon: '👨‍🍳', sword: 1.1, heal: 1.5, itemWait: 0.7 },
+  stinky: { name: 'Stinky Sprout Suit', text: 'Pooh! Everything you do poisons them: your weapon, your items and your magic', icon: '🥬', sword: 1.15 },
+  blanket: { name: 'Pig in a Blanket', text: 'So snug! Much more health, and much less ouch', icon: '🐷', health: 35, tough: 2 },
+  pudding: { name: 'Christmas Pudding Suit', text: 'Hits hard! Every 4th swing you burst into blue flames', icon: '🍮', sword: 1.4, every: 4, range: 2.6, damage: 0.9 },
+  // Only in the dungeon. These are your class: each one can do something nobody else can, with USE (classes.js)
+  fighter: { name: 'Fighter', text: 'Strong and tough. Press USE to spin your sword round and round!', icon: '⚔️', sword: 1.35, tough: 2, use: 'whirl', wait: 5, range: 2.4, damage: 0.8 },
+  wizard: { name: 'Wizard', text: 'Strong magic. Press USE for three magic missiles, for free!', icon: '🧙', power: 1.4, use: 'missiles', wait: 4, damage: 1.1 },
+  cleric: { name: 'Cleric', text: 'Hearts help you more. Press USE for a healing circle, for your friend too!', icon: '✨', sword: 1.1, heal: 1.4, use: 'bless', wait: 12, range: 3.4, amount: 30 },
+  rogue: { name: 'Rogue', text: 'Fast! Press USE to vanish. Your next hit is a sneaky one: three times as hard!', icon: '🗡️', speed: 1.15, use: 'vanish', wait: 8, time: 3, damage: 3 },
+  master20: { name: "Dungeon Master's Cloak", text: 'Press USE to roll the big die. Something happens. A 20 is VERY good!', icon: '🎲', sword: 1.4, power: 1.2, use: 'roll', wait: 7 },
   // Mixed out of two other suits, in the washing tub in Santa's castle (tub.js). They are extra: they are not in the % of what you found
   firenado: { name: 'Fire Tornado', text: 'Baddies fly up AND catch fire. Every 5th hit sends out a whirl of flames', icon: '🌋', mix: ['flame', 'tornado'], sword: 1.25, speed: 1.12, every: 5 },
   snowstorm: { name: 'Snowstorm', text: 'Lightning jumps from baddie to baddie, and freezes them', icon: '🌩️', mix: ['blizzard', 'storm'], sword: 1.25, speed: 1.08 },
@@ -121,6 +133,7 @@ export const DARK_ORDER = ['lantern', 'mushroom', 'bramble', 'moth', 'owl', 'kra
 export const GLITCH_ORDER = ['robot', 'sock', 'jet', 'arcade', 'glitch'];
 export const GHOST_ORDER = ['flame', 'blizzard', 'tornado', 'storm', 'ghost']; // from the ghosts of the bosses, in ghost mode
 export const SPAIN_ORDER = ['king', 'sombrero'];                                                 // only in the Spanish world
+export const DINNER_ORDER = ['chef', 'blanket', 'stinky', 'pudding'], DUNGEON_ORDER = ['fighter', 'wizard', 'cleric', 'rogue', 'master20'], CLASSES = DUNGEON_ORDER.slice(0, 4);      // at the Christmas dinner, and in the dungeon
 export const MIX_ORDER = Object.keys(OUTFITS).filter(id => OUTFITS[id].mix), COSTUMES = Object.keys(OUTFITS).filter(id => id !== 'plain' && !OUTFITS[id].mix && !OUTFITS[id].bonus);      // COSTUMES = all the ones you can find
 export const BONUS_ORDER = Object.keys(OUTFITS).filter(id => OUTFITS[id].bonus);
 export const GAME_ORDER = ['santa'];                                                           // won in the extra games
@@ -173,6 +186,34 @@ export const MINIONS = {
   racimo: { family: 'grape', brain: 'swing', hp: 72, damage: 10, speed: 1.9, windup: 0.8, rest: 1.2, xp: 23, radius: 0.45, splits: 'uvita', colors: [0x7a2f8a, 0x23a558] },
   uvita: { family: 'grape', brain: 'swing', hp: 20, damage: 6, speed: 2.7, windup: 0.6, rest: 1.1, xp: 8, radius: 0.3, size: 0.8, colors: [0x7a2f8a, 0x23a558] },
   campanita: { family: 'bell', brain: 'spin', hp: 64, damage: 10, speed: 2.3, windup: 0.85, rest: 1.5, xp: 23, radius: 0.42, blast: 1.75, floats: true, colors: [0xffc93c, 0xffffff] },
+  // the Christmas dinner. Their looks are in dinner.js.
+  yorkie: { family: 'yorkie', brain: 'pounce', hp: 46, damage: 8, speed: 2.3, windup: 0.8, rest: 1.3, xp: 18, radius: 0.42, blast: 1.05, leap: 3.4, colors: [0xd9964a, 0x6b3a1e] },
+  gravyBlob: { family: 'gravy', brain: 'lob', hp: 48, damage: 8, speed: 1.5, windup: 0.6, rest: 2.3, xp: 18, radius: 0.42, what: 'gravy', blast: 1.25, colors: [0x6b3a1e, 0x9a5a30] },
+  spud: { family: 'spud', brain: 'roll', hp: 52, damage: 9, speed: 2, windup: 0.9, rest: 1.5, xp: 19, radius: 0.42, leap: 5.5, colors: [0xe0a83c, 0xfff1c4] },
+  carrot: { family: 'carrot', brain: 'shoot', hp: 48, damage: 8, speed: 2, windup: 0.8, rest: 1.9, xp: 19, radius: 0.38, what: 'carrotShot', shotSpeed: 6, colors: [0xff8a1f, 0x3fae5a] },
+  piglet: { family: 'piglet', brain: 'swing', hp: 56, damage: 9, speed: 2.5, windup: 0.7, rest: 1.1, xp: 20, radius: 0.4, colors: [0xffb0b8, 0xb3402f] },
+  cracker: { family: 'cracker', brain: 'spin', hp: 54, damage: 9, speed: 2.1, windup: 0.9, rest: 1.6, xp: 20, radius: 0.42, blast: 1.85, colors: [0xe2273b, 0xffc93c] },
+  sprout: { family: 'sprout', brain: 'swing', hp: 60, damage: 9, speed: 2, windup: 0.8, rest: 1.2, xp: 20, radius: 0.42, splits: 'sproutlet', colors: [0x5fae35, 0xb8e07a] },
+  sproutlet: { family: 'sprout', brain: 'swing', hp: 18, damage: 5, speed: 2.8, windup: 0.6, rest: 1.1, xp: 7, radius: 0.28, size: 0.62, colors: [0x5fae35, 0xb8e07a] },
+  parsnip: { family: 'parsnip', brain: 'shoot', hp: 58, damage: 9, speed: 1.6, windup: 0.85, rest: 2.1, xp: 21, radius: 0.4, what: 'pea', shotSpeed: 5.5, fan: 3, colors: [0xf3e0b0, 0x5fae35] },
+  custard: { family: 'custard', brain: 'lob', hp: 66, damage: 10, speed: 1.6, windup: 0.6, rest: 2.2, xp: 22, radius: 0.42, what: 'custardBlob', blast: 1.3, colors: [0xffe06a, 0xffffff] },
+  mincepie: { family: 'pie', brain: 'pounce', hp: 68, damage: 10, speed: 2.3, windup: 0.75, rest: 1.3, xp: 22, radius: 0.42, blast: 1.1, leap: 3.6, colors: [0xe0b070, 0x5a2436] },
+  // the dungeon. Their looks are in dungeon.js.
+  goblin: { family: 'goblin', brain: 'swing', hp: 58, damage: 9, speed: 2.6, windup: 0.65, rest: 1.1, xp: 20, radius: 0.38, colors: [0x6fbf3f, 0x8a5a34] },
+  goblinSling: { family: 'goblin', brain: 'shoot', hp: 54, damage: 9, speed: 2.1, windup: 0.8, rest: 1.9, xp: 20, radius: 0.38, what: 'pebble', shotSpeed: 6, colors: [0x6fbf3f, 0x7a2f8a] },
+  mimic: { family: 'mimic', brain: 'pounce', hp: 70, damage: 11, speed: 2.4, windup: 0.75, rest: 1.3, xp: 23, radius: 0.45, blast: 1.15, leap: 3.8, colors: [0x9a6236, 0xffc93c] },
+  jelly: { family: 'jelly', brain: 'swing', hp: 74, damage: 10, speed: 1.5, windup: 0.85, rest: 1.3, xp: 23, radius: 0.48, splits: 'jellyBit', colors: [0x7ee07a, 0xd8ffd0] },
+  jellyBit: { family: 'jelly', brain: 'pounce', hp: 20, damage: 6, speed: 2.4, windup: 0.65, rest: 1.1, xp: 8, radius: 0.28, size: 0.55, blast: 0.8, leap: 2.8, colors: [0x7ee07a, 0xd8ffd0] },
+  eyebat: { family: 'eyebat', brain: 'shoot', hp: 64, damage: 10, speed: 2.4, windup: 0.8, rest: 1.8, xp: 24, radius: 0.38, what: 'glare', shotSpeed: 5.5, circles: true, floats: true, dizzy: true, colors: [0x8a4fd1, 0xffffff] },
+  skeleton: { family: 'bones', brain: 'swing', hp: 72, damage: 11, speed: 2.1, windup: 0.75, rest: 1.2, xp: 24, radius: 0.4, blocks: 0.35, colors: [0xf3ecd8, 0x8a8fa8] },
+  hoodie: { family: 'hoodie', brain: 'lob', hp: 76, damage: 11, speed: 1.6, windup: 0.7, rest: 2.2, xp: 26, radius: 0.4, what: 'gloom', blast: 1.35, colors: [0x5a2f8a, 0xff5fa8] },
+  cavebat: { family: 'cavebat', brain: 'pounce', hp: 70, damage: 11, speed: 3, windup: 0.7, rest: 1.1, xp: 26, radius: 0.36, blast: 1, leap: 4, floats: true, colors: [0x4a3a6a, 0xff7a9a] },
+  lich: { family: 'lich', brain: 'shoot', hp: 96, damage: 13, speed: 1.5, windup: 0.95, rest: 2, xp: 34, radius: 0.4, what: 'gloom', shotSpeed: 5, fan: 3, circles: true, floats: true, colors: [0xd8cfae, 0x6af0e0] },
+  owlbear: { family: 'owlbear', brain: 'swing', hp: 98, damage: 13, speed: 2.3, windup: 0.8, rest: 1.2, xp: 29, radius: 0.5, colors: [0x7a5233, 0xd8b88a] },
+  redDragon: { family: 'dragon', brain: 'shoot', hp: 100, damage: 14, speed: 1.9, windup: 0.95, rest: 1.9, xp: 34, radius: 0.5, what: 'ember', shotSpeed: 6, fan: 3, colors: [0xc22a22, 0xffb040] },
+  soulgem: { family: 'gem', brain: 'swing', hp: 55, damage: 0, speed: 0, windup: 1, rest: 1, xp: 0, radius: 0.4, colors: [0x6af0e0, 0xffffff] },
+  diceling: { family: 'dice', brain: 'roll', hp: 84, damage: 12, speed: 2.3, windup: 0.85, rest: 1.4, xp: 28, radius: 0.42, leap: 6, colors: [0xe2273b, 0xffffff] },
+  figurine: { family: 'figurine', brain: 'swing', hp: 90, damage: 13, speed: 2.2, windup: 0.75, rest: 1.1, xp: 28, radius: 0.42, blocks: 0.3, colors: [0xb9c4d6, 0xffc93c] },
   snake: { family: 'snake', brain: 'snake', hp: 480, damage: 15, speed: 2.4, windup: 1, rest: 1, xp: 90, radius: 0.5, colors: [0x4be07a, 0xe2273b] },
 };
 
@@ -195,6 +236,18 @@ export const BOSSES = {
   granTio: { name: 'El Gran Tió', hp: 660, xp: 240, radius: 1.05, speed: 1.7, damage: 13, colors: [0x8a5a34, 0xe2273b] },
   reyCamello: { name: 'El Rey Camello', hp: 760, xp: 270, radius: 1, speed: 2.1, damage: 14, colors: [0xd9b07a, 0xffc93c] },
   medianoche: { name: 'Doña Medianoche', hp: 1200, xp: 420, radius: 1.05, speed: 1.9, damage: 15, phases: 3, change: ['¡Son las once!|It is eleven o\'clock!', '¡Más música! ¡Más rápido!|More music! Faster!'], change2: ['¡Medianoche!|Midnight!', '¡Doce campanadas y doce uvas!|Twelve bells and twelve grapes!'], colors: [0xe2273b, 0xffffff, 0xffc93c] },
+  gravyBoat: { name: 'Captain Gravy', hp: 500, xp: 190, radius: 1.05, speed: 1.7, damage: 12, colors: [0x6b3a1e, 0xffffff] },
+  kingEdward: { name: 'King Edward', hp: 580, xp: 215, radius: 1.05, speed: 1.7, damage: 12, colors: [0xe0a83c, 0xffc93c] },
+  bigPig: { name: 'Lord Snorington', hp: 680, xp: 245, radius: 1.05, speed: 1.8, damage: 13, colors: [0xffb0b8, 0xb3402f] },
+  brusselMuscle: { name: 'Brussel Muscle', hp: 780, xp: 275, radius: 1, speed: 2.1, damage: 14, colors: [0x5fae35, 0xb8e07a] },
+  baronPudding: { name: 'Baron von Pudding', hp: 1250, xp: 430, radius: 1.1, speed: 1.8, damage: 15, phases: 3, change: ['Somebody lit the pudding!', 'Blue flames! Keep away from the fire!'], change2: ['The Baron wants seconds!', 'And thirds. And custard.'], colors: [0x4a2418, 0xffffff, 0x2f8bff] },
+  goblinKing: { name: 'The Goblin King', hp: 660, xp: 220, radius: 0.95, speed: 2, damage: 13, colors: [0x6fbf3f, 0xffc93c] },
+  megaMimic: { name: 'The Grand Mimic', hp: 780, xp: 260, radius: 1.1, speed: 1.9, damage: 14, colors: [0x9a6236, 0xffc93c] },
+  beholder: { name: 'The Beholder', hp: 900, xp: 310, radius: 1.05, speed: 1.7, damage: 14, colors: [0xe2273b, 0xffc93c] },
+  archlich: { name: 'Vexamon the Lich', hp: 960, xp: 350, radius: 0.85, speed: 1.6, damage: 14, phases: 2, change: ['Vexamon has lost his place!', 'Now he has to start the book AGAIN.'], colors: [0xd8cfae, 0x6af0e0] },
+  cinderclaw: { name: 'Cinderclaw the Red Dragon', hp: 1150, xp: 420, radius: 1.25, speed: 1.9, damage: 16, phases: 2, change: ['Cinderclaw takes a VERY deep breath!', 'Is it getting warm in here?'], colors: [0xc22a22, 0xffb040] },
+  demogorgon: { name: 'The Demogorgon', hp: 1080, xp: 380, radius: 1.1, speed: 1.9, damage: 15, phases: 2, change: ['Demi and Gorgon stopped arguing!', 'Now they BOTH want to eat you.'], colors: [0x4a7a6a, 0xff5fa8] },
+  dungeonSanta: { name: 'Dungeon Master Santa', hp: 1650, xp: 520, radius: 1.05, speed: 1.8, damage: 17, phases: 3, change: ['"Roll for initiative!"', 'The Dungeon Master turned the page.'], change2: ['"Ho ho ho! NATURAL TWENTY!"', 'The last page. It is VERY big.'], colors: [0x5a2f8a, 0xffc93c] },
   gameOver: { name: 'GAME OVER', hp: 2700, xp: 600, radius: 1.05, speed: 1.9, damage: 21, phases: 3, change: ['LEVEL 2!', 'It says: "That was only the easy bit!"'], change2: ['CONTINUE? 3... 2... 1...', 'It put another coin in!'], colors: [0x39f3ff, 0xff3fd0] },
 };
 

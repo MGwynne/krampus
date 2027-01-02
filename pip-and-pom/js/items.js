@@ -53,7 +53,7 @@ export class Items {
       if (s.friendly) { const e = game.enemies.find(q => q.state !== 'dying' && gap(q, s.x, s.z) < q.radius + s.r); if (e) { game.tally.as(s.src, () => { e.hurt(s.damage, 'item', s.x - s.vx, s.z - s.vz, 7); s.hit?.(e); }); gone = true; } }
       else for (const p of game.targets(s.owner)) if (p !== s.by && !p.down && Math.hypot(p.x - s.x, p.z - s.z) < p.radius + s.r) { game.tally.foe = s.owner; (p.struck || p.hurt).call(p, s.damage, s.x - s.vx, s.z - s.vz, { snow: s.snow, dizzy: s.dizzy }); game.tally.foe = null; gone = true; }
       s.obj.position.set(s.x, s.y + (s.model === 'bauble' ? Math.abs(Math.sin(s.life * 6)) * 0.35 - 0.2 : 0), s.z); if (s.model === 'arrow') s.obj.rotation.y = Math.atan2(s.vx, s.vz); else { s.obj.rotation.x += dt * 5; s.obj.rotation.z += dt * 4; }
-      if (gone) { if (s.onGone) game.tally.as(s.src, () => s.onGone(s)); game.scene.remove(s.obj); fx.burst(s.x, s.y, s.z, { n: 10, colors: s.model.includes('ball') ? [0xffffff, 0xcfeaff] : s.model === 'moonbeam' ? [0xfff0a8, 0xb48cff] : [0xffc93c, 0xe2273b], speed: 2.5 }); if (s.friendly || s.model.includes('ball')) sfx('splat'); }
+      if (gone) { if (s.onGone) game.tally.as(s.src, () => s.onGone(s)); game.scene.remove(s.obj); fx.burst(s.x, s.y, s.z, { n: 10, colors: s.model.includes('ball') ? [0xffffff, 0xcfeaff] : s.model === 'gravyshot' ? [0x7a3f18, 0x9a5526, 0xc27a3c] : s.model === 'moonbeam' ? [0xfff0a8, 0xb48cff] : [0xffc93c, 0xe2273b], speed: 2.5 }); if (s.friendly || s.model.includes('ball')) sfx('splat'); }
       return !gone;
     });
     this.lobs = this.lobs.filter(l => {
@@ -66,8 +66,8 @@ export class Items {
       return false;
     });
   }
-  icePatch(x, z, r, seconds) {                          // slippery for a while, then it melts
-    const patch = { x, z, r }, { game } = this, world = game.world, m = new T.Mesh(new T.CircleGeometry(r, 28), new T.MeshBasicMaterial({ color: 0x7cc8f2, transparent: true, opacity: 0.75, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.025, z);
+  icePatch(x, z, r, seconds, color = 0x7cc8f2) {                          // slippery for a while, then it melts
+    const patch = { x, z, r }, { game } = this, world = game.world, m = new T.Mesh(new T.CircleGeometry(r, 28), new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.025, z);
     world.patches.push(patch); game.fx.play(m, seconds, k => { m.material.opacity = 0.75 * Math.min(1, (1 - k) * 4); }, () => { world.patches = world.patches.filter(p => p !== patch); });
   }
   clear() { [...this.shots, ...this.lobs, ...this.rangs].forEach(s => this.game.scene.remove(s.obj)); this.shots = []; this.lobs = []; this.rangs = []; }

@@ -79,6 +79,14 @@ each floor, and the last one is about yesterday. A wrong answer says why it is w
 It is the Spanish of Spain. The words and what the game says are in `words.js`, the sentences, verbs and the mystery in `frases.js` (easy to add to), and
 the characters and puzzles in `spain.js`.
 
+**And two more:** the big silver dish on floor 1 smells of gravy. Under it is the Christmas dinner: five floors of puddings, potatoes, pigs in
+blankets and sprouts (`dinner.js`). The first boss drops the Gravy Blaster, which really covers the baddies in gravy (`coat.js`) and slows them down.
+Brussel Muscle, on the fourth floor, has the Stinky Sprout Suit: everything you do is poison.
+The very big die on floor 5 goes to the dungeon: seven floors with goblins, mimics, The Beholder, a lich, a demogorgon, a red dragon, and
+Dungeon Master Santa (`dungeon.js`). A gnome lets you choose a class: fighter, wizard, cleric or rogue. Each has its own power, on USE
+(`classes.js`), and the suits are yours to keep. In the inns there are a shop, small quests, and people you can talk round by rolling a die that really
+rolls (`inn.js`, `die.js`). Both places open once Christmas has been saved.
+
 **Ghost mode:** beat Master Santa once more after Krampus is beaten, and everybody comes back as a ghost. A button on the title page turns
 ghost mode on and off, and it uses the same saved game. A faded ghost cannot be hit with a sword, but magic, special items, bells, cocoa and
 the cat each do something else to it (`ghost.js`). The first four boss ghosts guard
@@ -155,7 +163,7 @@ The spec is `docs/PIP-AND-POM-SPEC.md`. Every number is in `pip-and-pom/js/confi
 `floors.js`. It borrows three.js, the fonts and a few models from `game/`, so keep the folders side by side.
 To look around without touching the save: `?floor=3`, `&players=1`, `&outfit=ginger`, `&mode=extreme`, `&friend`, `&again` (as if you have won before),
 `&cat`, `&magic`, `&level=15`, and `&boss` (start in the boss's room). The secret floors are 6, 7 and 8, the glitch world is 9 to 13,
-the Spanish world is 14 to 18, and
+the Spanish world is 14 to 18, the Christmas dinner is 19 to 23, the dungeon is 24 to 30, and
 `?floor=8&stage=krampus` is the last battle. To watch only the ending film: `?ending` or `?ending&players=1`,
 `?ending=dark` for the film in the Tanglewood, and `?ending=krampus` for the last film of all.
 The voices of Master Santa and Krampus were made with `tools/make-voice.py` (espeak-ng), and are in `pip-and-pom/sound/`.
