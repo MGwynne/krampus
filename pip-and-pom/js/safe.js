@@ -85,8 +85,10 @@ export function showProgress(game, L) {
 
 // ---------------------------------------------------------------- cheats ---
 // Enough for the castle: everything, or everything but the places that came later (they have "late" in areas.js). Once it is a
-// castle it stays one.
-export const enough = L => percent(L) === 100 || percent(L.filter(([, name]) => !['Costumes', 'Weapons'].includes(name) && !AREAS.some(A => A.late && A.row.includes(name)))) === 100 && COSTUMES.every(o => AREAS.some(A => A.late && A.costumes.includes(o)) || progress.found.outfits?.includes(o)) && ARMS.every(o => LATE_ARMS.includes(o) || progress.found.weapons?.includes(o));
+// castle it stays one. The very first castle did not write that down yet, and it asked for Extreme, but not for the two games
+// that came just after it. Whoever had that one has a castle too.
+const AFTER = ['brothers', 'eve'], first = beaten => beaten.includes('extreme') && EARLY.every(id => AFTER.includes(id) || progress.done[id]);
+export const enough = (L, beaten = []) => percent(L) === 100 || percent(L.filter(([, name]) => !['Costumes', 'Weapons', ...(first(beaten) ? ['More games'] : [])].includes(name) && !AREAS.some(A => A.late && A.row.includes(name)))) === 100 && COSTUMES.every(o => AREAS.some(A => A.late && A.costumes.includes(o)) || progress.found.outfits?.includes(o)) && ARMS.every(o => LATE_ARMS.includes(o) || progress.found.weapons?.includes(o));
 const WHO = { 1: [['', 'No'], ['0', 'Yes']], 2: [['', 'Nobody'], ['0', HEROES[0].name], ['1', HEROES[1].name], ['01', 'Both']] };
 const YES = [[false, 'No'], [true, 'Yes']], LEVELS = [1, 3, 5, 8, 10, 15, 20, 25, 30, 40];
 const main = OUTFIT_ORDER, sets = [[], main, [...main, ...AGAIN_ORDER], [...main, ...AGAIN_ORDER, ...AREAS.flatMap(A => A.costumes), ...GHOST_ORDER, ...GAME_ORDER, ...MIX_ORDER, ...BONUS_ORDER]], magics = [0, 1, 3, 5, Object.keys(SPELLS).length], SAME = ['same', 'No change'];
