@@ -16,7 +16,8 @@ import { FLOORS, MAIN, GLITCH, SPAIN, DINNER, DUNGEON, MATHS } from './floors.js
 
 export const AREAS = [
   { id: 'dark', from: MAIN, to: GLITCH, best: 'darkBest', won: 'darkWon', found: 'found', done: 'krampus', song: 'dark', costumes: DARK_ORDER, icons: ['🌀', '🌿', '🌙'], css: ['dark'], banner: (n, all) => `Dark floor ${n} of ${all}`,
-    row: ['🌀', 'Secret floors', 'Something secret'], cheat: ['krampus', '😈 Krampus beaten'], where: ['In the Tanglewood', 'Somewhere secret'], films: {} },
+    row: ['🌀', 'Secret floors', 'Something secret'], cheat: ['krampus', '😈 Krampus beaten'], where: ['In the Tanglewood', 'Somewhere secret'], films: {},
+    look: '🌀 A dark door is hidden on one of the floors. Look for something that flickers purple.', waiting: '🌀 The Tanglewood is still waiting behind the dark door on floor 4...' },
   { id: 'glitch', part: 'glitch', from: GLITCH, to: SPAIN, best: 'glitchBest', won: 'glitchWon', found: 'glitchFound', done: 'glitch', song: 'glitch', gate: 'Z', costumes: GLITCH_ORDER, icons: ['🤖', '🧦', '🎅', '🕹️', '👾'], css: ['dark', 'glitchy'], banner: (n, all) => `Glitch floor ${n} of ${all}`,
     row: ['👾', 'Glitch floors', 'Something else'], cheat: ['glitch', '👾 Glitch world beaten'], where: ['In the glitch world', 'Somewhere secret'], films: { in: 'glitch-in', 1: 'glitch-socks', 3: 'glitch-fall', 4: 'glitch-over', end: 'glitch-end', after: 'glitch-glass' },
     clue: 'Bzzt! ...Is the floor broken?', sound: ['bzzt'], look: '📺 Bzzt... something is wrong with the floor on floor 2. It flickers.', waiting: '🤖 The robots are still down there, under floor 2...', suit: '👾 New costume: the Glitch Suit! Every 5th swing, a copy of you helps.' },
